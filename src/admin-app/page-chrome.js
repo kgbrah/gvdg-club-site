@@ -9,14 +9,19 @@ import { PlayerThemeToggle } from "../shared/player-theme-chrome.js";
 const h = React.createElement;
 const MESSAGES_HREF = "gvdg-members.html" + appHref("member", "messages");
 const REFRESH_MS = 60_000;
+const FOCUS_COOLDOWN_MS = 20_000;
 
 // Unread messages and new notifications for the signed-in admin, the same counts the member app's top bar shows.
 function useAdminInbox() {
   const [inbox, setInbox] = React.useState({ unread: 0, unseen: 0 });
   React.useEffect(() => {
     let live = true;
-    async function load() {
+    let lastAt = 0;
+    async function load(force = false) {
       if (!adminToken() || document.visibilityState === "hidden") return;
+      const now = Date.now();
+      if (!force && now - lastAt < FOCUS_COOLDOWN_MS) return;
+      lastAt = now;
       try {
         const data = await adminJson("/me/messages/summary");
         if (live) setInbox({ unread: Number(data?.unread) || 0, unseen: Number(data?.unseen) || 0 });
@@ -24,13 +29,14 @@ function useAdminInbox() {
         /* the icons still open Messages */
       }
     }
-    void load();
-    const timer = window.setInterval(load, REFRESH_MS);
-    window.addEventListener("focus", load);
+    void load(true);
+    const timer = window.setInterval(() => { void load(true); }, REFRESH_MS);
+    const onFocus = () => { void load(false); };
+    window.addEventListener("focus", onFocus);
     return () => {
       live = false;
       window.clearInterval(timer);
-      window.removeEventListener("focus", load);
+      window.removeEventListener("focus", onFocus);
     };
   }, []);
   return inbox;

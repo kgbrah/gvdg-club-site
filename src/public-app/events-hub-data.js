@@ -2,7 +2,6 @@ import React from "react";
 
 import {
   bucketEvents,
-  buildCourseIndex,
   eventCourseSummary,
   formatEventDate,
   isPastClubCalendarEvent,
@@ -20,7 +19,7 @@ import {
   publishEventsStatus,
   publishEventsView,
 } from "./events-state.js";
-import { fetchPublicJson, publicApiBase } from "./public-api.js";
+import { fetchPublicJson, loadPublicCourses, publicApiBase } from "./public-api.js";
 
 const EMPTY_HUB = { feedClub: [], feedEvents: [], hasMainContent: false, live: [], upcoming: [] };
 const EVENTS_PAGE_LIMIT = 2000;
@@ -280,21 +279,7 @@ function filterDuplicateFeed(feedItems, clubEvents) {
 }
 
 async function loadCourseData(api) {
-  if (!state.courseData || state.courseData.api !== api) {
-    state.courseData = {
-      api,
-      promise: fetchPublicJson(api, "/courses")
-        .then((data) => {
-          const courses = Array.isArray(data?.courses) ? data.courses : [];
-          return { courses, index: buildCourseIndex(courses) };
-        })
-        .catch(() => {
-          if (state.courseData?.api === api) state.courseData = null;
-          return { courses: [], index: new Map() };
-        }),
-    };
-  }
-  return state.courseData.promise;
+  return loadPublicCourses(api);
 }
 
 function attachOpenFields(events, openEvents) {
@@ -337,7 +322,6 @@ function publishLoadedHub(feed, events, courseIndex) {
   notifyPreviousResults();
   publishEventsView("hub");
   publishEventsLastUpdated(new Date());
-  window.dispatchEvent(new CustomEvent(REGISTRATION_REFRESH_EVENT));
   void refreshLiveSnapshots();
 }
 
@@ -347,22 +331,54 @@ async function loadHub({ quiet = false } = {}) {
   state.loading = true;
   const generation = state.routeGeneration;
   const api = publicApiBase();
+  const isStale = () => {
+    const route = currentEventsRoute();
+    return requestId !== state.loadRequestId || generation !== state.routeGeneration || route?.view === "event" || route?.view === "league";
+  };
   if (!quiet) {
     publishEventsView("status");
     publishEventsStatus({ message: "Loading…", retry: null, tone: "loading" });
   }
   try {
-    const courseData = await loadCourseData(api);
     let okCount = 0;
-    const [feed, eventsData, openData] = await Promise.all([
-      fetchPublicJson(api, "/club-feed").then((data) => { okCount += 1; return data; }).catch(() => ({ events: [], clubEvents: [] })),
-      fetchPublicJson(api, `/events?limit=${EVENTS_PAGE_LIMIT}&offset=0`).then((data) => { okCount += 1; return data; }).catch(() => ({ events: [] })),
-      fetchPublicJson(api, "/registration/open").then((data) => { okCount += 1; return data; }).catch(() => ({ events: [] })),
+    let feedResolved = null;
+    const feedPromise = fetchPublicJson(api, "/club-feed")
+      .then((data) => {
+        okCount += 1;
+        feedResolved = data;
+        return data;
+      })
+      .catch(() => ({ events: [], clubEvents: [] }));
+
+    // Fetch courses, events, open registrations, and club feed concurrently; render as soon as the core D1
+    // endpoints settle so a slow external Google Sheet refresh never blocks the Events page.
+    const [courseData, eventsData, openData] = await Promise.all([
+      loadCourseData(api),
+      (quiet
+        ? fetchPublicJson(api, `/events?limit=${EVENTS_PAGE_LIMIT}&offset=0`, { fresh: true })
+        : fetchPublicJson(api, `/events?limit=${EVENTS_PAGE_LIMIT}&offset=0`))
+        .then((data) => { okCount += 1; return data; })
+        .catch(() => ({ events: [] })),
+      fetchPublicJson(api, "/registration/open", { fresh: quiet })
+        .then((data) => { okCount += 1; return data; })
+        .catch(() => ({ events: [] })),
     ]);
+
+    if (isStale()) return;
+    const mergedEvents = attachOpenFields(eventsData?.events || [], openData?.events || []);
+    const hasEarlyCore = okCount > 0 && (mergedEvents.length > 0 || feedResolved != null);
+    if (hasEarlyCore) {
+      publishLoadedHub(feedResolved || { events: [], clubEvents: [] }, mergedEvents, courseData.index);
+      if (quiet) window.dispatchEvent(new CustomEvent(REGISTRATION_REFRESH_EVENT));
+    }
+
+    const feed = await feedPromise;
     if (okCount === 0) throw new Error("hub_load_failed");
-    const route = currentEventsRoute();
-    if (requestId !== state.loadRequestId || generation !== state.routeGeneration || route?.view === "event" || route?.view === "league") return;
-    publishLoadedHub(feed, attachOpenFields(eventsData?.events || [], openData?.events || []), courseData.index);
+    if (isStale()) return;
+    if (!hasEarlyCore || (feed && ((feed.events && feed.events.length) || (feed.clubEvents && feed.clubEvents.length)))) {
+      publishLoadedHub(feed, mergedEvents, courseData.index);
+      if (!hasEarlyCore && quiet) window.dispatchEvent(new CustomEvent(REGISTRATION_REFRESH_EVENT));
+    }
   } catch {
     const route = currentEventsRoute();
     if (!quiet && requestId === state.loadRequestId && generation === state.routeGeneration && route?.view !== "event" && route?.view !== "league") {

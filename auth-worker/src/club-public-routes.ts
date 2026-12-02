@@ -205,7 +205,7 @@ export async function handleClubPublic(
       return json({ error: "location_required" }, 400, origin);
     }
     try {
-      const events = await listNearbyPdgaEvents(env, { lat, lng });
+      const events = await listNearbyPdgaEvents(env, { lat, lng }, Date.now(), ctx);
       return json({ events, miles: PDGA_EVENT_MILES }, 200, origin, { "Cache-Control": "private, max-age=300" });
     } catch {
       return json({ events: [], miles: PDGA_EVENT_MILES }, 200, origin, { "Cache-Control": "no-store" });
@@ -216,32 +216,62 @@ export async function handleClubPublic(
     const events = await readD1OrFallback(() => db.listLeagueSchedule(env.DB), () => []);
     return json({ events }, 200, origin);
   }
-  // Club standings for member dashboards: active leagues (with team + player standings) + any live events.
-  if (method === "GET" && pathname === "/leagues/active") {
+  // Single-call summary of current (120-day) leagues + standings + events so member Home avoids an N+1 fan-out.
+  if (method === "GET" && pathname === "/leagues/current") {
     const leagues = await readD1OrFallback(
       async () => {
-        const active = (await db.listActiveLeagues(env.DB)) as { id: number }[];
-        return Promise.all(
-          active.map(async (lg) => {
-            const rows = (await db.leagueResultRows(env.DB, lg.id)) as { event_id?: number | null; member_id: string | null; name: string; place: number | null; to_par: number | null; match_result?: string | null; scoring_group?: string | null }[];
-            return { league: lg, teamStandings: computeTeamStandings(rows), standings: computeLeagueStandings(rows), roundWinners: computeRoundWinners(rows) };
-          }),
-        );
+        const current = (await db.listCurrentLeagues(env.DB)) as { id: number }[];
+        const ids = current.map((lg) => Number(lg.id)).filter(Number.isSafeInteger);
+        const [rowsByLeague, eventsByLeague] = await Promise.all([
+          db.leagueResultRowsForLeagues(env.DB, ids),
+          db.listEventsForLeagues(env.DB, ids),
+        ]);
+        return current.map((lg) => {
+          const rows = (rowsByLeague.get(Number(lg.id)) ?? []) as { event_id?: number | null; member_id: string | null; name: string; place: number | null; to_par: number | null; match_result?: string | null; scoring_group?: string | null }[];
+          return {
+            league: lg,
+            standings: computeLeagueStandings(rows),
+            events: eventsByLeague.get(Number(lg.id)) ?? [],
+          };
+        });
       },
       () => [],
     );
-    const liveEvents = await readD1OrFallback(() => db.listLiveEvents(env.DB), () => []);
+    return json({ leagues }, 200, origin);
+  }
+  // Club standings for member dashboards: active leagues (with team + player standings) + any live events.
+  if (method === "GET" && pathname === "/leagues/active") {
+    const [leagues, liveEvents] = await Promise.all([
+      readD1OrFallback(
+        async () => {
+          const active = (await db.listActiveLeagues(env.DB)) as { id: number }[];
+          const rowsByLeague = await db.leagueResultRowsForLeagues(
+            env.DB,
+            active.map((lg) => Number(lg.id)).filter(Number.isSafeInteger),
+          );
+          return active.map((lg) => {
+            const rows = (rowsByLeague.get(Number(lg.id)) ?? []) as { event_id?: number | null; member_id: string | null; name: string; place: number | null; to_par: number | null; match_result?: string | null; scoring_group?: string | null }[];
+            return { league: lg, teamStandings: computeTeamStandings(rows), standings: computeLeagueStandings(rows), roundWinners: computeRoundWinners(rows) };
+          });
+        },
+        () => [],
+      ),
+      readD1OrFallback(() => db.listLiveEvents(env.DB), () => []),
+    ]);
     return json({ leagues, liveEvents }, 200, origin);
   }
   if (method === "GET" && seg[0] === "leagues" && seg.length === 2) {
     const lid = asInt(seg[1]);
     const league = lid == null ? null : await db.getLeague(env.DB, lid);
     if (!league) return json({ error: "not_found" }, 404, origin);
-    const rows = (await db.leagueResultRows(env.DB, lid!)) as { event_id?: number | null; member_id: string | null; name: string; place: number | null; to_par: number | null; match_result?: string | null; scoring_group?: string | null }[];
+    const [rowsRaw, events] = await Promise.all([
+      db.leagueResultRows(env.DB, lid!),
+      db.listLeagueEvents(env.DB, lid!),
+    ]);
+    const rows = rowsRaw as { event_id?: number | null; member_id: string | null; name: string; place: number | null; to_par: number | null; match_result?: string | null; scoring_group?: string | null }[];
     const standings = computeLeagueStandings(rows);
     const teamStandings = computeTeamStandings(rows);
     const roundWinners = computeRoundWinners(rows);
-    const events = await db.listLeagueEvents(env.DB, lid!);
     const payload: Record<string, unknown> = { league, standings, teamStandings, roundWinners, events };
     if (lid === RYDER_CUP_LEAGUE_ID) {
       payload.board = buildRyderCupBoard(events as RyderLeagueEvent[], rows);
@@ -294,12 +324,14 @@ export async function handleClubPublic(
   if (method === "GET" && seg[0] === "events" && seg.length === 2) {
     const id = asInt(seg[1]);
     if (id == null) return json({ error: "not_found" }, 404, origin);
-    const ev = await db.getEvent(env.DB, id);
+    const [ev, fields, cfg] = await Promise.all([
+      db.getEvent(env.DB, id),
+      readD1OrFallback(() => publicFieldsByEvent(env, [id]), () => new Map()),
+      // The event page's Entry and Divisions facts come from the registration settings (it said "Entry: Free" for a $50
+      // event: the PDGA end-to-end test).
+      readD1OrFallback(() => db.getEventConfig(env.DB, id), () => null) as Promise<Record<string, unknown> | null>,
+    ]);
     if (!ev) return json({ error: "not_found" }, 404, origin);
-    const fields = await readD1OrFallback(() => publicFieldsByEvent(env, [id]), () => new Map());
-    // The event page's Entry and Divisions facts come from the registration settings (it said "Entry: Free" for a $50
-    // event: the PDGA end-to-end test).
-    const cfg = await readD1OrFallback(() => db.getEventConfig(env.DB, id), () => null) as Record<string, unknown> | null;
     let divisions: unknown = [];
     try { divisions = cfg?.divisions ? JSON.parse(String(cfg.divisions)) : []; } catch { divisions = []; }
     const settings = cfg ? {

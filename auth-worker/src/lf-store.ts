@@ -65,28 +65,38 @@ export async function karmaOf(env: Env, personIds: readonly string[]): Promise<M
   const ids = [...new Set(personIds.filter(Boolean))];
   for (let i = 0; i < ids.length; i += 50) {
     const chunk = ids.slice(i, i + 50);
-    const rows = (await env.DB.prepare(
-      `SELECT person_id, COALESCE(SUM(delta), 0) AS karma,
-              SUM(CASE WHEN reason = 'return_confirmed' THEN 1 WHEN reason = 'admin_reversal' THEN -1 ELSE 0 END) AS returned
-       FROM lf_karma WHERE person_id IN (${placeholders(chunk)}) GROUP BY person_id`,
-    ).bind(...chunk).all<{ person_id: string; karma: number; returned: number }>()).results ?? [];
-    for (const row of rows) out.set(row.person_id, { karma: Number(row.karma) || 0, returned: Math.max(0, Number(row.returned) || 0) });
-    const given = (await env.DB.prepare(
-      `SELECT person_id, SUM(karma) AS karma FROM (
-         SELECT seller_id AS person_id, karma FROM market_donations WHERE status = 'confirmed' AND seller_id IN (${placeholders(chunk)})
-         UNION ALL
-         SELECT member_id AS person_id, karma FROM club_donations WHERE status = 'confirmed' AND member_id IN (${placeholders(chunk)})
-       ) GROUP BY person_id`,
-    ).bind(...chunk, ...chunk).all<{ person_id: string; karma: number }>()).results ?? [];
-    const played = (await env.DB.prepare(roundKarmaSql(chunk.length)).bind(...chunk, ...chunk, ...chunk)
-      .all<{ person_id: string; karma: number }>()).results ?? [];
-    const adjusted = (await env.DB.prepare(adjustmentKarmaSql(chunk.length)).bind(...chunk)
-      .all<{ person_id: string; karma: number }>()).results ?? [];
-    const workdays = (await env.DB.prepare(
-      `SELECT member_id AS person_id, SUM(karma_awarded) AS karma FROM club_workday_signups
-       WHERE status = 'verified' AND karma_awarded > 0 AND member_id IN (${placeholders(chunk)}) GROUP BY member_id`,
-    ).bind(...chunk).all<{ person_id: string; karma: number }>()).results ?? [];
-    for (const row of [...given, ...played, ...adjusted, ...workdays]) {
+    const [rowsRes, givenRes, playedRes, adjustedRes, workdaysRes] = await Promise.all([
+      env.DB.prepare(
+        `SELECT person_id, COALESCE(SUM(delta), 0) AS karma,
+                SUM(CASE WHEN reason = 'return_confirmed' THEN 1 WHEN reason = 'admin_reversal' THEN -1 ELSE 0 END) AS returned
+         FROM lf_karma WHERE person_id IN (${placeholders(chunk)}) GROUP BY person_id`,
+      ).bind(...chunk).all<{ person_id: string; karma: number; returned: number }>(),
+      env.DB.prepare(
+        `SELECT person_id, SUM(karma) AS karma FROM (
+           SELECT seller_id AS person_id, karma FROM market_donations WHERE status = 'confirmed' AND seller_id IN (${placeholders(chunk)})
+           UNION ALL
+           SELECT member_id AS person_id, karma FROM club_donations WHERE status = 'confirmed' AND member_id IN (${placeholders(chunk)})
+         ) GROUP BY person_id`,
+      ).bind(...chunk, ...chunk).all<{ person_id: string; karma: number }>(),
+      env.DB.prepare(roundKarmaSql(chunk.length)).bind(...chunk, ...chunk, ...chunk)
+        .all<{ person_id: string; karma: number }>(),
+      env.DB.prepare(adjustmentKarmaSql(chunk.length)).bind(...chunk)
+        .all<{ person_id: string; karma: number }>(),
+      env.DB.prepare(
+        `SELECT member_id AS person_id, SUM(karma_awarded) AS karma FROM club_workday_signups
+         WHERE status = 'verified' AND karma_awarded > 0 AND member_id IN (${placeholders(chunk)}) GROUP BY member_id`,
+      ).bind(...chunk).all<{ person_id: string; karma: number }>(),
+    ]);
+    for (const row of rowsRes.results ?? []) {
+      out.set(row.person_id, { karma: Number(row.karma) || 0, returned: Math.max(0, Number(row.returned) || 0) });
+    }
+    const extra = [
+      ...(givenRes.results ?? []),
+      ...(playedRes.results ?? []),
+      ...(adjustedRes.results ?? []),
+      ...(workdaysRes.results ?? []),
+    ];
+    for (const row of extra) {
       const base = out.get(row.person_id) ?? { karma: 0, returned: 0 };
       out.set(row.person_id, { ...base, karma: base.karma + (Number(row.karma) || 0) });
     }

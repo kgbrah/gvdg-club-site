@@ -238,22 +238,50 @@ async function fetchPlacedPdgaEvents(
   return (await apiPlacedPdgaEvents(env, origin, now)) ?? [];
 }
 
+const CACHE_SOFT_FRESH_MS = 30 * 60 * 1000;
+type WaitCtx = { waitUntil?: (promise: Promise<unknown>) => void };
+
+function parseCachedEvents(hit: string): { events: PdgaEvent[]; fetchedAt: number } | null {
+  const parsed = JSON.parse(hit) as unknown;
+  if (Array.isArray(parsed)) return { events: parsed as PdgaEvent[], fetchedAt: 0 };
+  if (parsed && typeof parsed === "object" && Array.isArray((parsed as { events?: unknown }).events)) {
+    return {
+      events: (parsed as { events: PdgaEvent[] }).events,
+      fetchedAt: Number((parsed as { fetchedAt?: unknown }).fetchedAt) || 0,
+    };
+  }
+  return null;
+}
+
 export async function listNearbyPdgaEvents(
   env: Env,
   origin: { lat: number; lng: number },
   now = Date.now(),
+  ctx?: WaitCtx,
 ): Promise<PdgaEvent[]> {
   const cache = new D1KV(env.DB, "pdgaevents");
   const key = cacheKey(origin.lat, origin.lng);
   try {
     const hit = await cache.get(key);
-    if (hit) return JSON.parse(hit) as PdgaEvent[];
+    if (hit) {
+      const parsed = parseCachedEvents(hit);
+      if (parsed) {
+        if (parsed.fetchedAt > 0 && now - parsed.fetchedAt >= CACHE_SOFT_FRESH_MS && typeof ctx?.waitUntil === "function") {
+          ctx.waitUntil(
+            fetchPlacedPdgaEvents(env, origin, now)
+              .then((fresh) => cache.put(key, JSON.stringify({ events: fresh, fetchedAt: now }), { expirationTtl: CACHE_TTL_SEC }))
+              .catch(() => {}),
+          );
+        }
+        return parsed.events;
+      }
+    }
   } catch {
     /* fresh fetch */
   }
   const events = await fetchPlacedPdgaEvents(env, origin, now);
   try {
-    await cache.put(key, JSON.stringify(events), { expirationTtl: CACHE_TTL_SEC });
+    await cache.put(key, JSON.stringify({ events, fetchedAt: now }), { expirationTtl: CACHE_TTL_SEC });
   } catch {
     /* cache is best-effort */
   }
@@ -269,13 +297,13 @@ export async function refreshClubPdgaEvents(
   let previous: PdgaEvent[] = [];
   try {
     const hit = await cache.get(key);
-    if (hit) previous = JSON.parse(hit) as PdgaEvent[];
+    if (hit) previous = parseCachedEvents(hit)?.events ?? [];
   } catch {
     previous = [];
   }
   const events = await fetchPlacedPdgaEvents(env, CLUB_ORIGIN, now);
   try {
-    await cache.put(key, JSON.stringify(events), { expirationTtl: CACHE_TTL_SEC });
+    await cache.put(key, JSON.stringify({ events, fetchedAt: now }), { expirationTtl: CACHE_TTL_SEC });
   } catch {
     /* the live request path can still fetch */
   }

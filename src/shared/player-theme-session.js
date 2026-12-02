@@ -143,14 +143,42 @@ export function notifyPlayerThemeChanged(theme) {
   }
 }
 
+const REMOTE_THEME_TTL_MS = 30_000;
+let remoteThemeInFlight = null;
+let remoteThemeCache = null;
+
 export async function fetchRemotePlayerTheme({ token, signal, requestImpl, localGlass } = {}) {
   if (!token) return undefined;
+  const useDefault = !requestImpl;
+  if (useDefault) {
+    if (remoteThemeCache && remoteThemeCache.token === token && Date.now() - remoteThemeCache.at < REMOTE_THEME_TTL_MS) {
+      return sanitizeRemoteTheme(remoteThemeCache.rawTheme, localGlass);
+    }
+    if (remoteThemeInFlight && remoteThemeInFlight.token === token) {
+      const rawTheme = await remoteThemeInFlight.promise;
+      return rawTheme === undefined ? undefined : sanitizeRemoteTheme(rawTheme, localGlass);
+    }
+  }
   const request = requestImpl || defaultThemeRequest;
-  const response = await request("/me/dashboard-theme", { token, signal });
-  if (!response?.ok) return undefined;
-  const data = await response.json().catch(() => null);
-  if (!data || !Object.prototype.hasOwnProperty.call(data, "theme")) return undefined;
-  return sanitizeRemoteTheme(data.theme, localGlass);
+  const run = async () => {
+    const response = await request("/me/dashboard-theme", { token, signal: useDefault ? undefined : signal });
+    if (!response?.ok) return undefined;
+    const data = await response.json().catch(() => null);
+    if (!data || !Object.prototype.hasOwnProperty.call(data, "theme")) return undefined;
+    if (useDefault) remoteThemeCache = { token, at: Date.now(), rawTheme: data.theme };
+    return data.theme;
+  };
+  let rawTheme;
+  if (useDefault) {
+    const pending = run().finally(() => {
+      if (remoteThemeInFlight?.promise === pending) remoteThemeInFlight = null;
+    });
+    remoteThemeInFlight = { token, promise: pending };
+    rawTheme = await pending;
+  } else {
+    rawTheme = await run();
+  }
+  return rawTheme === undefined ? undefined : sanitizeRemoteTheme(rawTheme, localGlass);
 }
 
 export async function defaultThemeRequest(path, { token, signal, method = "GET", body } = {}) {
@@ -176,6 +204,9 @@ export async function persistPlayerTheme(theme, { token, signal, requestImpl } =
       method: theme ? "PUT" : "DELETE",
       body: theme ? { theme } : undefined,
     });
+    if (response && response.ok && !requestImpl) {
+      remoteThemeCache = { token, at: Date.now(), rawTheme: theme || null };
+    }
     return Boolean(response && response.ok);
   } catch {
     return false;

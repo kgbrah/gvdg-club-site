@@ -178,8 +178,10 @@ export async function handleClubRegistration(
 
   if (seg[2] === "registration" && method === "GET") {
     const memberId = claims ? claims.sub : guestMemberId(request);
-    const registration = memberId ? await db.getMyRegistration(env.DB, eid, memberId) : null;
-    const rawConfig = (await db.getEventConfig(env.DB, eid)) as TournamentConfig | null;
+    const [registration, rawConfig] = await Promise.all([
+      memberId ? db.getMyRegistration(env.DB, eid, memberId) : Promise.resolve(null),
+      db.getEventConfig(env.DB, eid) as Promise<TournamentConfig | null>,
+    ]);
     const config = rawConfig ? (({ pdga_event: _ignored, ...rest }) => rest)(rawConfig) : null;
     // A club-run PDGA event also shows its PDGA event, rules, cap, the paid field and the waitlist.
     const tournament = isTournament(rawConfig)

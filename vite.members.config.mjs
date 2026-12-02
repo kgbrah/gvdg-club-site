@@ -129,7 +129,11 @@ export default defineConfig({
     emptyOutDir: true,
     sourcemap: true,
     // A screen's code and the shared pieces it imports download together (one round, not two) when it opens.
-    modulePreload: { polyfill: false },
+    // The entry module is already loaded with its ?v= query, so chunks must never preload an unversioned copy.
+    modulePreload: {
+      polyfill: false,
+      resolveDependencies: (_filename, deps) => deps.filter((dep) => dep !== "members-app.js"),
+    },
     rolldownOptions: {
       input: resolve(root, "src/members-app/main.js"),
       output: {

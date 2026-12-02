@@ -119,9 +119,15 @@ export function AdminRegistrationMemberPicker({ eventStatus }) {
   const divisions = configuredNames(controls.config && controls.config.divisions);
   const teams = configuredNames(controls.config && controls.config.teams);
   const teamEvent = String(controls.config && controls.config.play_format || "").toLowerCase() === "teams";
-  const unregistered = availableClubMembers(rosterMembers.members, registrations, "", manualPlayers);
-  const available = availableClubMembers(rosterMembers.members, registrations, query, manualPlayers);
-  const unregisteredIds = new Set(unregistered.map((member) => member.memberId));
+  const unregistered = React.useMemo(
+    () => availableClubMembers(rosterMembers.members, registrations, "", manualPlayers),
+    [rosterMembers.members, registrations, manualPlayers],
+  );
+  const available = React.useMemo(
+    () => (query.trim() ? availableClubMembers(rosterMembers.members, registrations, query, manualPlayers) : unregistered),
+    [rosterMembers.members, registrations, query, manualPlayers, unregistered],
+  );
+  const unregisteredIds = React.useMemo(() => new Set(unregistered.map((member) => member.memberId)), [unregistered]);
   const selectedIds = [...selected].filter((id) => unregisteredIds.has(id));
   const busy = Boolean(pendingRequest);
   const live = eventStatus === "live";

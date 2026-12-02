@@ -77,12 +77,18 @@ export function RatingTrend({ ratings, status = "ready", pdgaStats = null, now =
   React.useEffect(() => {
     const node = wrap.current;
     if (!node || typeof ResizeObserver === "undefined") return undefined;
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.max(240, Math.round(entry.contentRect.width))));
+    const observer = new ResizeObserver(([entry]) => {
+      const next = Math.max(240, Math.round(entry.contentRect.width));
+      setWidth((current) => (current === next ? current : next));
+    });
     observer.observe(node);
     return () => observer.disconnect();
-  });
+  }, [status, ratings, kind]);
   const all = React.useMemo(() => ratingSeries(ratings, kind), [ratings, kind]);
-  const kinds = ["competitive", "casual"].filter((id) => ratingSeries(ratings, id).length);
+  const kinds = React.useMemo(
+    () => ["competitive", "casual"].filter((id) => ratingSeries(ratings, id).length),
+    [ratings],
+  );
   const head = (extra) => h("div", { className: "stats-head", key: "head" }, [h("h3", { className: "stats-h", key: "h" }, "Rating trend"), extra ? h(React.Fragment, { key: "x" }, extra) : null]);
   const shell = (state, body) => h("section", { className: "stats-section stats-trend", id: "stats-trend", "aria-label": "Rating trend", "data-stats-trend": state }, body);
 

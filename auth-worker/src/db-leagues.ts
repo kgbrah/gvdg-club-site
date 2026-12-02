@@ -116,3 +116,76 @@ export async function leagueResultRows(db: D1Like, leagueId: number) {
       .all()
   ).results;
 }
+
+export async function listCurrentLeagues(db: D1Like) {
+  return (
+    await db
+      .prepare(
+        `SELECT * FROM leagues WHERE id IN (
+           SELECT DISTINCT league_id FROM events
+           WHERE league_id IS NOT NULL
+             AND status != 'cancelled'
+             AND (date >= date('now', '-120 days') OR (date IS NULL AND status IN ('scheduled', 'live')))
+         ) ORDER BY season DESC, name LIMIT 12`,
+      )
+      .all()
+  ).results;
+}
+
+export async function leagueResultRowsForLeagues(db: D1Like, leagueIds: readonly number[]) {
+  const unique = [...new Set(leagueIds.filter(Number.isSafeInteger))];
+  const byLeague = new Map<number, Record<string, unknown>[]>();
+  if (!unique.length) return byLeague;
+  const chunks: number[][] = [];
+  for (let i = 0; i < unique.length; i += 80) chunks.push(unique.slice(i, i + 80));
+  const pages = await Promise.all(
+    chunks.map((chunk) =>
+      db
+        .prepare(
+          `SELECT e.league_id, r.event_id, r.member_id, r.name, r.place, r.to_par, r.match_result, r.scoring_group, r.breakdown
+             FROM results r JOIN events e ON e.id = r.event_id
+            WHERE e.league_id IN (${chunk.map(() => "?").join(",")}) AND e.status = 'final'`,
+        )
+        .bind(...chunk)
+        .all(),
+    ),
+  );
+  for (const res of pages) {
+    for (const row of (res?.results ?? []) as Record<string, unknown>[]) {
+      const lid = Number(row.league_id);
+      if (!Number.isSafeInteger(lid)) continue;
+      const list = byLeague.get(lid) ?? [];
+      list.push(row);
+      byLeague.set(lid, list);
+    }
+  }
+  return byLeague;
+}
+
+export async function listEventsForLeagues(db: D1Like, leagueIds: readonly number[]) {
+  const unique = [...new Set(leagueIds.filter(Number.isSafeInteger))];
+  const byLeague = new Map<number, Record<string, unknown>[]>();
+  if (!unique.length) return byLeague;
+  const chunks: number[][] = [];
+  for (let i = 0; i < unique.length; i += 80) chunks.push(unique.slice(i, i + 80));
+  const pages = await Promise.all(
+    chunks.map((chunk) =>
+      db
+        .prepare(
+          `SELECT * FROM events WHERE league_id IN (${chunk.map(() => "?").join(",")}) ORDER BY date DESC, id DESC`,
+        )
+        .bind(...chunk)
+        .all(),
+    ),
+  );
+  for (const res of pages) {
+    for (const row of (res?.results ?? []) as Record<string, unknown>[]) {
+      const lid = Number(row.league_id);
+      if (!Number.isSafeInteger(lid)) continue;
+      const list = byLeague.get(lid) ?? [];
+      list.push(row);
+      byLeague.set(lid, list);
+    }
+  }
+  return byLeague;
+}

@@ -6,7 +6,7 @@ import { displayEventTitle, formatLabel, isPastClubCalendarEvent, normalizeEvent
 import { EventScheduleFacts } from "../shared/event-schedule.js";
 import { EventFieldRoster } from "../shared/event-field-roster.js";
 import { clientOwed, isDoublesRegistration, isTeamRegistration, parseArray, parseObject } from "../members-app/registration-utils.js";
-import { publicApiBase } from "./public-api.js";
+import { fetchPublicJson, invalidatePublicApiCache, publicApiBase } from "./public-api.js";
 import { clearMemberSession, readMemberToken } from "../shared/member-session.js";
 import { guestRegs, setGuestReg } from "./guest-registrations.js";
 import { TournamentRegistration } from "./tournament-registration.js";
@@ -40,13 +40,8 @@ function dollars(cents) {
   return "$" + (Math.round(Number(cents) || 0) / 100).toFixed(2).replace(/\.00$/, "");
 }
 
-async function fetchJson(base, path) {
-  const response = await fetch(`${base}${path}`, {
-    cache: "no-store",
-    headers: { Accept: "application/json" },
-  });
-  if (!response.ok) throw new Error(`Request failed (${response.status})`);
-  return response.json();
+async function fetchJson(base, path, options) {
+  return fetchPublicJson(base, path, options);
 }
 
 async function regApi(base, path, opts = {}) {
@@ -112,7 +107,9 @@ function RegisteredCardActions({ api, event, guestReg, myReg, onRefresh, token }
       const response = await regApi(api, path, { method: "DELETE", token: myReg ? token : undefined });
       if (response.ok) {
         if (guestReg) setGuestReg(event.id, null);
-        await onRefresh();
+        invalidatePublicApiCache("/registration/open");
+        invalidatePublicApiCache("/events");
+        await onRefresh(true);
         return;
       }
       const body = await response.json().catch(() => ({}));
@@ -232,7 +229,9 @@ function RegisterForm({ api, event, onRefresh, onSessionExpired, token }) {
           team: body.team || null,
         });
       }
-      await onRefresh();
+      invalidatePublicApiCache("/registration/open");
+      invalidatePublicApiCache("/events");
+      await onRefresh(true);
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -376,38 +375,36 @@ function useRegistrationState() {
   const [guestMap, setGuestMap] = React.useState({});
   const [token, setToken] = React.useState(memberToken);
 
-  const load = React.useCallback(async () => {
+  const load = React.useCallback(async (fresh = false) => {
+    const forceFresh = fresh === true;
     const nextToken = memberToken();
     setToken(nextToken);
-    let open = [];
-    try {
-      const data = await fetchJson(api, "/registration/open");
-      open = Array.isArray(data && data.events) ? data.events.filter((event) => !isArchivedClubEvent(event)) : [];
-    } catch {
-      open = [];
-    }
+    const [openResult, regsResult] = await Promise.all([
+      fetchJson(api, "/registration/open", { fresh: forceFresh })
+        .then((data) => (Array.isArray(data && data.events) ? data.events.filter((event) => !isArchivedClubEvent(event)) : []))
+        .catch(() => []),
+      nextToken
+        ? regApi(api, "/my-registrations", { token: nextToken })
+          .then((response) => (response.ok ? response.json() : null))
+          .catch(() => null)
+        : Promise.resolve(null),
+    ]);
     const registrations = {};
-    if (nextToken) {
-      try {
-        const response = await regApi(api, "/my-registrations", { token: nextToken });
-        if (response.ok) {
-          const payload = await response.json();
-          (payload.registrations || []).forEach((row) => {
-            registrations[row.event_id] = row;
-          });
-        }
-      } catch {
-      }
+    if (regsResult && Array.isArray(regsResult.registrations)) {
+      regsResult.registrations.forEach((row) => {
+        registrations[row.event_id] = row;
+      });
     }
-    setEvents(open);
+    setEvents(openResult);
     setMyRegs(registrations);
     setGuestMap(guestRegs());
   }, [api]);
 
   React.useEffect(() => {
-    load();
-    window.addEventListener(REGISTRATION_REFRESH_EVENT, load);
-    return () => window.removeEventListener(REGISTRATION_REFRESH_EVENT, load);
+    load(false);
+    const onRefresh = () => load(true);
+    window.addEventListener(REGISTRATION_REFRESH_EVENT, onRefresh);
+    return () => window.removeEventListener(REGISTRATION_REFRESH_EVENT, onRefresh);
   }, [load]);
 
   return { api, events, guestMap, load, myRegs, setToken, token };

@@ -41,7 +41,7 @@ function imagePlacement(bounds, viewport) {
  * holes); if any tile fails, the export picture of the same area goes on top (retried twice); if that fails too, an
  * export picture this phone saved earlier is used (offline).
  */
-function SatelliteLayer({ url, bounds, width, height, cachedHole, focus }) {
+function SatelliteLayer({ url, bounds, width, height, cachedHole, focus, lazy = false }) {
   const href = safeExternalUrl(url);
   const [attempt, setAttempt] = React.useState(0);
   const [tileFailed, setTileFailed] = React.useState(false);
@@ -71,6 +71,9 @@ function SatelliteLayer({ url, bounds, width, height, cachedHole, focus }) {
   // The export only when a tile failed (or there are no tiles): normally no export request at all.
   const showPhoto = Boolean(href) && (tileFailed || !tiles.length) && attempt <= 2;
   if (!showPhoto && !tiles.length && !backup) return null;
+  const imgPriority = lazy
+    ? { fetchPriority: "low", loading: "lazy" }
+    : { fetchPriority: "high", loading: "eager" };
   return h(React.Fragment, null, [
     backup && h("img", {
       alt: "", className: "hole-map-satellite-backdrop", draggable: false, key: "backdrop",
@@ -83,9 +86,8 @@ function SatelliteLayer({ url, bounds, width, height, cachedHole, focus }) {
           className: "hole-map-satellite-tile",
           decoding: "async",
           draggable: false,
-          fetchPriority: "high",
+          ...imgPriority,
           key: tile.url,
-          loading: "eager",
           onError: (event) => { event.currentTarget.style.visibility = "hidden"; setTileFailed(true); },
           src: tile.url,
           style: {
@@ -103,9 +105,8 @@ function SatelliteLayer({ url, bounds, width, height, cachedHole, focus }) {
         className: "hole-map-satellite",
         decoding: "async",
         draggable: false,
-        fetchPriority: "high",
+        ...imgPriority,
         key: "photo",
-        loading: "eager",
         onError: () => setAttempt((current) => current + 1),
         src: attempt ? href + (href.includes("?") ? "&" : "?") + "retry=" + attempt : href,
       })
@@ -574,7 +575,7 @@ export function HoleMap(props) {
   });
   const [flight, setFlight] = React.useState(null);
   const [heatOn, setHeatOn] = React.useState(true);
-  const heatmap = useHoleHeatmap(props.schematic ? null : props.layoutId, hole && hole.hole);
+  const heatmap = useHoleHeatmap(props.schematic || props.disableHeatmap ? null : props.layoutId, hole && hole.hole);
   const heatSamples = heatmap && Array.isArray(heatmap.lies) ? heatmap.lies.length : 0;
   const youSamples = heatmap && Array.isArray(heatmap.you) ? heatmap.you.length : 0;
   const heatAvailable = heatSamples >= HEATMAP_MIN_SAMPLES || youSamples > 0;
@@ -693,6 +694,7 @@ export function HoleMap(props) {
         focus: map.focus,
         height: map.height,
         key: map.satelliteUrl || "satellite",
+        lazy: Boolean(props.lazy || (compact && !props.fitted)),
         url: map.satelliteUrl,
         width: map.width,
       }),

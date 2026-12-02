@@ -2,6 +2,7 @@
 // year). Members see it beside "Join or renew with PDGA"; guests and the public never do.
 import React from "react";
 import { adminRequest } from "./admin-api.js";
+import { currentAdminActiveTab, currentAdminAuthGateState } from "./admin-shell-state.js";
 
 const h = React.createElement;
 
@@ -9,11 +10,30 @@ export function AdminPdgaPromo() {
   const [form, setForm] = React.useState({ code: "", validThrough: "" });
   const [message, setMessage] = React.useState("");
   const [busy, setBusy] = React.useState(false);
+  const [adminReady, setAdminReady] = React.useState(() => currentAdminAuthGateState().status === "panel");
+  const [activeTab, setActiveTab] = React.useState(() => currentAdminActiveTab());
   React.useEffect(() => {
+    const updateAuth = (event) => {
+      const detail = event.detail && typeof event.detail === "object" ? event.detail : currentAdminAuthGateState();
+      setAdminReady(detail.status === "panel");
+    };
+    const updateTab = (event) => {
+      const tab = event.detail && typeof event.detail.tab === "string" ? event.detail.tab : currentAdminActiveTab();
+      setActiveTab(tab);
+    };
+    window.addEventListener("gvdg:admin-auth-gate", updateAuth);
+    window.addEventListener("gvdg:admin-active-tab", updateTab);
+    return () => {
+      window.removeEventListener("gvdg:admin-auth-gate", updateAuth);
+      window.removeEventListener("gvdg:admin-active-tab", updateTab);
+    };
+  }, []);
+  React.useEffect(() => {
+    if (!adminReady || activeTab !== "more") return;
     adminRequest("/admin/club-settings/pdga-promo").then((response) => response.json()).then((data) => {
       if (data && data.promo) setForm({ code: data.promo.code, validThrough: data.promo.validThrough || "" });
     }).catch(() => {});
-  }, []);
+  }, [adminReady, activeTab]);
   async function save(event) {
     event.preventDefault();
     if (busy) return;

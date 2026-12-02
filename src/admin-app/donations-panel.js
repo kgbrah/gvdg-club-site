@@ -3,6 +3,7 @@
 // for every whole dollar and a thank-you (owner: "Let's make ALL donations reward +10 karma per dollar").
 import React from "react";
 import { adminRequest } from "./admin-api.js";
+import { currentAdminActiveTab, currentAdminAuthGateState } from "./admin-shell-state.js";
 
 const h = React.createElement;
 
@@ -71,32 +72,44 @@ function PendingRow({ row, karmaPerDollar, onDone }) {
 
 export function AdminDonationsPanel() {
   const [state, setState] = React.useState({ status: "loading", pending: [], recent: [], karmaPerDollar: 10 });
-  const load = React.useCallback(async () => {
-    const result = await call("/admin/donations");
+  const [adminReady, setAdminReady] = React.useState(() => currentAdminAuthGateState().status === "panel");
+  const [activeTab, setActiveTab] = React.useState(() => currentAdminActiveTab());
+  const load = React.useCallback(async ({ notifyNeeds = false, fresh = false } = {}) => {
+    const result = await call("/admin/donations", { fresh });
     if (!result.ok) { setState((current) => ({ ...current, status: "error" })); return; }
     setState({ status: "ready", pending: result.data.pending || [], recent: result.data.recent || [], karmaPerDollar: result.data.karmaPerDollar || 10 });
-    window.dispatchEvent(new CustomEvent("gvdg:admin-needs-refresh"));
+    if (notifyNeeds) window.dispatchEvent(new CustomEvent("gvdg:admin-needs-refresh"));
+  }, []);
+  const onReviewDone = React.useCallback(() => load({ notifyNeeds: true, fresh: true }), [load]);
+  const onRefresh = React.useCallback(() => load({ fresh: true }), [load]);
+  React.useEffect(() => {
+    const updateAuth = (event) => {
+      const detail = event.detail && typeof event.detail === "object" ? event.detail : currentAdminAuthGateState();
+      setAdminReady(detail.status === "panel");
+    };
+    const updateTab = (event) => {
+      const tab = event.detail && typeof event.detail.tab === "string" ? event.detail.tab : currentAdminActiveTab();
+      setActiveTab(tab);
+    };
+    window.addEventListener("gvdg:admin-auth-gate", updateAuth);
+    window.addEventListener("gvdg:admin-active-tab", updateTab);
+    return () => {
+      window.removeEventListener("gvdg:admin-auth-gate", updateAuth);
+      window.removeEventListener("gvdg:admin-active-tab", updateTab);
+    };
   }, []);
   React.useEffect(() => {
-    load();
-    const onHash = () => { if (/#donations/.test(window.location.hash)) load(); };
-    const onTab = (event) => { if (event.detail?.tab === "donations") load(); };
-    window.addEventListener("hashchange", onHash);
-    window.addEventListener("gvdg:admin-active-tab", onTab);
-    return () => {
-      window.removeEventListener("hashchange", onHash);
-      window.removeEventListener("gvdg:admin-active-tab", onTab);
-    };
-  }, [load]);
+    if (adminReady && activeTab === "donations") void load();
+  }, [adminReady, activeTab, load]);
   return h("div", { className: "al-section admin-donations", "data-admin-donations": state.status }, [
     h("h3", { className: "al-h", key: "title" }, "Donations to confirm"),
     h("p", { className: "al-note", key: "how" }, `Members tell the club when they donate by PayPal. Check the club's PayPal (paypal.me/greenvillediscgolf), then Received gives them +${state.karmaPerDollar} karma for every dollar and a thank-you; Not received tells them it wasn't found.`),
     state.status === "error" ? h("p", { className: "al-note", role: "alert", key: "error" }, "Couldn't load donations.") : null,
     state.status === "ready" && !state.pending.length ? h("p", { className: "al-note", key: "none" }, "Nothing waiting.") : null,
-    state.pending.length ? h("ul", { className: "admin-donation-list", key: "pending" }, state.pending.map((row) => h(PendingRow, { row, karmaPerDollar: state.karmaPerDollar, onDone: load, key: row.id }))) : null,
+    state.pending.length ? h("ul", { className: "admin-donation-list", key: "pending" }, state.pending.map((row) => h(PendingRow, { row, karmaPerDollar: state.karmaPerDollar, onDone: onReviewDone, key: row.id }))) : null,
     state.recent.length ? h("h4", { className: "al-h", key: "recent-title" }, "Recently reviewed") : null,
     state.recent.length ? h("ul", { className: "al-note admin-donation-recent", key: "recent" }, state.recent.map((row) => h("li", { key: row.id },
       `${row.memberName} · ${money(row.amountCents)} · ${row.status === "confirmed" ? `received, +${row.karma} karma` : `not received${row.reviewNote ? ` (${row.reviewNote})` : ""}`} · ${when(row.reviewedAt)}`))) : null,
-    h("button", { className: "admin-btn secondary", type: "button", key: "refresh", onClick: load }, "Refresh"),
+    h("button", { className: "admin-btn secondary", type: "button", key: "refresh", onClick: onRefresh }, "Refresh"),
   ]);
 }

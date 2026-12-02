@@ -104,6 +104,7 @@ export class ConsistentKV implements KVListLike {
   private overlay: Map<string, OverlayEntry> | null = null;
   private loading: Promise<Map<string, OverlayEntry>> | null = null;
   private pointCache = new Map<string, OverlayEntry | null>();
+  private kvValueCache = new Map<string, string | null>();
   private pointReads = 0;
   private listed = new Map<string, Set<string>>();
 
@@ -169,10 +170,17 @@ export class ConsistentKV implements KVListLike {
     }
   }
 
+  private async kvGetCached(key: string): Promise<string | null> {
+    if (this.kvValueCache.has(key)) return this.kvValueCache.get(key) ?? null;
+    const value = await this.kv.get(key);
+    this.kvValueCache.set(key, value);
+    return value;
+  }
+
   private async fromOverlay(map: Map<string, OverlayEntry>, key: string): Promise<string | null> {
     const hit = map.get(key);
     if (hit) return hit.op === "del" ? null : hit.value;
-    return this.kv.get(key);
+    return this.kvGetCached(key);
   }
 
   async get(key: string): Promise<string | null> {
@@ -181,7 +189,7 @@ export class ConsistentKV implements KVListLike {
     if (this.pointCache.has(key)) {
       const hit = this.pointCache.get(key);
       if (hit) return hit.op === "del" ? null : hit.value;
-      return this.kv.get(key);
+      return this.kvGetCached(key);
     }
     if (this.pointReads >= POINT_READ_LIMIT) {
       return this.fromOverlay(await this.loadOverlay(), key);
@@ -204,15 +212,16 @@ export class ConsistentKV implements KVListLike {
     if (this.pointCache.has(key)) {
       const hit = this.pointCache.get(key);
       if (hit) return hit.op === "del" ? null : hit.value;
-      return this.kv.get(key);
+      return this.kvGetCached(key);
     }
     this.pointCache.set(key, entry);
     if (entry) return entry.op === "del" ? null : entry.value;
-    return this.kv.get(key);
+    return this.kvGetCached(key);
   }
 
   async put(key: string, value: string, opts?: { expirationTtl?: number }): Promise<void> {
     await this.kv.put(key, value, opts);
+    this.kvValueCache.set(key, value);
     const now = this.now();
     const cap = opts?.expirationTtl ? Math.min(this.ttlMs, opts.expirationTtl * 1000) : this.ttlMs;
     await this.record(key, { op: "put", value }, now + cap);
@@ -220,6 +229,7 @@ export class ConsistentKV implements KVListLike {
 
   async delete(key: string): Promise<void> {
     await this.kv.delete(key);
+    this.kvValueCache.set(key, null);
     await this.record(key, { op: "del" }, this.now() + this.ttlMs);
   }
 

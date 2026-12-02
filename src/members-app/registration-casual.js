@@ -8,32 +8,31 @@ import { localDateTimeValue } from "./registration-utils.js";
 
 const h = React.createElement;
 
-function useCourses(token) {
-  const [state, setState] = React.useState({ status: "loading", courses: [] });
+function useCourses(token, enabled) {
+  const [state, setState] = React.useState({ status: "idle", courses: [] });
 
   React.useEffect(() => {
-    if (!token) {
-      setState({ status: "idle", courses: [] });
+    if (!token || !enabled) {
       return undefined;
     }
     const controller = new AbortController();
-    setState({ status: "loading", courses: [] });
+    setState((current) => (current.courses.length ? current : { status: "loading", courses: [] }));
     requestJson("/courses", { signal: controller.signal })
       .then((data) => setState({ status: "ready", courses: Array.isArray(data.courses) ? data.courses : [] }))
       .catch((error) => {
         if (error.name !== "AbortError") setState({ status: "error", courses: [] });
       });
     return () => controller.abort();
-  }, [token]);
+  }, [token, enabled]);
 
   return state;
 }
 
-function useLayouts(courseId) {
+function useLayouts(courseId, enabled) {
   const [state, setState] = React.useState({ status: "idle", layouts: [] });
 
   React.useEffect(() => {
-    if (!courseId) {
+    if (!courseId || !enabled) {
       setState({ status: "idle", layouts: [] });
       return undefined;
     }
@@ -45,16 +44,16 @@ function useLayouts(courseId) {
         if (error.name !== "AbortError") setState({ status: "error", layouts: [] });
       });
     return () => controller.abort();
-  }, [courseId]);
+  }, [courseId, enabled]);
 
   return state;
 }
 
-function CasualRoundForm({ token, onReload }) {
-  const coursesState = useCourses(token);
+function CasualRoundForm({ token, onReload, open = false }) {
+  const coursesState = useCourses(token, open);
   const courses = coursesState.courses;
   const [courseId, setCourseId] = React.useState("");
-  const layoutsState = useLayouts(courseId);
+  const layoutsState = useLayouts(courseId, open);
   const layouts = layoutsState.layouts;
   const [layoutId, setLayoutId] = React.useState("");
   const [startsAt, setStartsAt] = React.useState(() => localDateTimeValue(Date.now() + 2 * 60 * 60 * 1000));
@@ -223,10 +222,11 @@ function CasualRoundCard({ request: round, token, viewerSub, onReload }) {
 }
 
 export function CasualRoundsSection({ token, requests, viewerSub, onReload }) {
+  const [open, setOpen] = React.useState(false);
   const count = Array.isArray(requests) ? requests.length : 0;
-  return h("details", { className: "dash-collapse", key: "casual" }, [
+  return h("details", { className: "dash-collapse", key: "casual", onToggle: (event) => setOpen(Boolean(event.currentTarget.open)) }, [
     h("summary", { className: "register-subhead dash-collapse-summary", key: "title" }, count ? `Casual rounds (${count})` : "Casual rounds"),
-    h(CasualRoundForm, { token, onReload, key: "form" }),
+    h(CasualRoundForm, { token, onReload, open, key: "form" }),
     ...(Array.isArray(requests) ? requests : []).map((requestItem) => h(CasualRoundCard, { request: requestItem, token, viewerSub, onReload, key: `casual-${requestItem.id}` })),
   ]);
 }

@@ -1,6 +1,6 @@
 import React from "react";
 
-import { buildCourseIndex, courseNameFor, eventCourseSummary, normalizeEvent } from "../shared/events-model.js";
+import { courseNameFor, eventCourseSummary, normalizeEvent } from "../shared/events-model.js";
 import { holeWinners, playersFromResults } from "../shared/matchplay-colors.js";
 import {
   currentEventsRoute,
@@ -9,12 +9,11 @@ import {
   publishEventsStatus,
   publishEventsView,
 } from "./events-state.js";
-import { fetchPublicJson, publicApiBase } from "./public-api.js";
+import { fetchPublicJson, loadPublicCourses, publicApiBase } from "./public-api.js";
 import { NAME_KEY, readMemberSessionValue, readMemberToken } from "../shared/member-session.js";
 
 const GUEST_REG_KEY = "gvdg_guest_regs";
 const EMPTY_EXTRAS = { acePot: null, ctps: [], loaded: false };
-let courseCache = null;
 
 function eventRouteId(route) {
   return route && route.view === "event" && route.id != null ? String(route.id) : "";
@@ -42,21 +41,7 @@ function guestRegs() {
 }
 
 async function loadCourseData(api) {
-  if (!courseCache || courseCache.api !== api) {
-    courseCache = {
-      api,
-      promise: fetchPublicJson(api, "/courses")
-        .then((data) => {
-          const courses = Array.isArray(data?.courses) ? data.courses : [];
-          return { api, courses, index: buildCourseIndex(courses) };
-        })
-        .catch(() => {
-          if (courseCache?.api === api) courseCache = null;
-          return { api, courses: [], index: new Map() };
-        }),
-    };
-  }
-  return courseCache.promise;
+  return loadPublicCourses(api);
 }
 
 function eventCourse(courseIndex, event) {
@@ -95,11 +80,12 @@ function parseLayoutHoles(layout) {
   }
 }
 
-async function fetchTeeSignsData(api, courseIndex, event, finalResults) {
+async function fetchTeeSignsData(api, courseIndex, event, finalResultsPromise) {
   if (!event.course_id) return null;
-  const [layoutData, teeSignData] = await Promise.all([
+  const [layoutData, teeSignData, finalResults] = await Promise.all([
     fetchPublicJson(api, `/courses/${encodeURIComponent(event.course_id)}/layouts`).catch(() => null),
     fetchPublicJson(api, `/courses/${encodeURIComponent(event.course_id)}/tee-signs`).catch(() => null),
+    event.status === "final" ? finalResultsPromise : Promise.resolve(null),
   ]);
   const layouts = Array.isArray(layoutData?.layouts) ? layoutData.layouts : [];
   const signs = Array.isArray(teeSignData?.teeSigns) ? teeSignData.teeSigns : [];
@@ -241,8 +227,10 @@ export function useEventsEventDetail() {
       publishEventsStatus({ message: "Loading event…", retry: null, tone: "loading" });
 
       try {
-        const courseData = await loadCourseData(api);
-        const detail = await fetchPublicJson(api, `/events/${encodeURIComponent(routeId)}`);
+        const [courseData, detail] = await Promise.all([
+          loadCourseData(api),
+          fetchPublicJson(api, `/events/${encodeURIComponent(routeId)}`),
+        ]);
         if (!active) return;
         if (!detail?.event) {
           setData(null);
@@ -298,8 +286,7 @@ export function useEventsEventDetail() {
           })
           : Promise.resolve(null);
 
-        finalResultsPromise
-          .then((results) => fetchTeeSignsData(api, courseData.index, event, results))
+        fetchTeeSignsData(api, courseData.index, event, finalResultsPromise)
           .then((teeSigns) => {
             if (active && teeSigns) patchDetail(setData, { teeSigns });
           })
