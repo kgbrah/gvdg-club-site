@@ -14,10 +14,12 @@
 /version.json
   Cache-Control: no-store
 
-# Content-hashed lazy chunks are immutable once built.
+# Content-hashed lazy chunks are immutable once built; detach the broader /*.js max-age=0 rule first.
 /members-app/chunks/*
+  ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
 /public-app/chunks/*
+  ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
 
 # Static images change rarely — cache them for a day so pages don't re-check them on every load.
