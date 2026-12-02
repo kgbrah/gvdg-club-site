@@ -31,11 +31,11 @@ export function invalidatePublicApiCache(prefix = "") {
 
 export async function fetchPublicJson(base, path, { fresh = false } = {}) {
   const url = `${base}${path}`;
-  const ttl = fresh ? 0 : ttlForPublicPath(path);
+  const baseTtl = ttlForPublicPath(path);
   const now = Date.now();
-  if (ttl > 0) {
+  if (!fresh && baseTtl > 0) {
     const hit = publicCache.get(url);
-    if (hit && now - hit.at < ttl) return hit.data;
+    if (hit && now - hit.at < baseTtl) return hit.data;
   }
   if (!fresh && publicInFlight.has(url)) return publicInFlight.get(url);
   const pending = fetch(url, {
@@ -44,7 +44,7 @@ export async function fetchPublicJson(base, path, { fresh = false } = {}) {
   }).then(async (response) => {
     if (!response.ok) throw new Error(`Request failed (${response.status})`);
     const data = await response.json();
-    if (ttl > 0) publicCache.set(url, { at: Date.now(), data });
+    if (baseTtl > 0) publicCache.set(url, { at: Date.now(), data });
     return data;
   }).finally(() => {
     if (publicInFlight.get(url) === pending) publicInFlight.delete(url);

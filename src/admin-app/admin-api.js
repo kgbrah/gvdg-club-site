@@ -95,15 +95,15 @@ export function adminRequest(path, { body, fresh = false, method = "GET", signal
     if (auth && lastAdminToken && auth !== lastAdminToken) adminCache.clear();
     if (auth) lastAdminToken = auth;
     const key = `${url}\n${auth}`;
-    const ttl = fresh ? 0 : adminCacheTtl(path);
-    if (ttl > 0) {
+    const baseTtl = adminCacheTtl(path);
+    if (!fresh && baseTtl > 0) {
       const hit = adminCache.get(key);
-      if (hit && Date.now() - hit.at < ttl) return Promise.resolve(responseFromCache(hit));
+      if (hit && Date.now() - hit.at < baseTtl) return Promise.resolve(responseFromCache(hit));
     }
     let shared = !fresh ? adminInFlight.get(key) : null;
     if (!shared) {
       shared = fetch(url, { cache: "no-store", headers, method }).then((res) => {
-        if (ttl > 0 && res?.ok) rememberAdminCache(key, path, res);
+        if (baseTtl > 0 && res?.ok) rememberAdminCache(key, path, res);
         return res;
       });
       if (!fresh) {

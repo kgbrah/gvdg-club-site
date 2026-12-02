@@ -26,10 +26,10 @@ export function ClubMembershipCard() {
   const [duesCents, setDuesCents] = React.useState(1500);
   const [reporting, setReporting] = React.useState(false);
   const [donations, setDonations] = React.useState([]);
-  const loadDonations = React.useCallback(() => {
+  const loadDonations = React.useCallback((fresh = false) => {
     const token = storageGet(TOKEN_KEY);
     if (!token) return;
-    requestJson("/me/donations", { token }).then((data) => setDonations(Array.isArray(data?.donations) ? data.donations.slice(0, 3) : [])).catch(() => {});
+    requestJson("/me/donations", { token, fresh }).then((data) => setDonations(Array.isArray(data?.donations) ? data.donations.slice(0, 3) : [])).catch(() => {});
   }, []);
   React.useEffect(() => {
     let live = true;
@@ -55,7 +55,7 @@ export function ClubMembershipCard() {
       ? `Both open the club's PayPal. Add your name in the note; a club admin marks your membership once your dues are in. Donations earn +${KARMA_PER_DOLLAR} karma a dollar.`
       : `Opens the club's PayPal. Donations earn +${KARMA_PER_DOLLAR} karma a dollar.`),
     reporting
-      ? h(DonationReport, { source: "club-card", key: "report", onDone: loadDonations })
+      ? h(DonationReport, { source: "club-card", key: "report", onDone: () => loadDonations(true) })
       : h("button", { type: "button", className: "dash-link-btn", key: "record", onClick: () => setReporting(true) }, "Gave already? Record a donation"),
     donations.length ? h("ul", { className: "donation-history", "aria-label": "Your donations", key: "history" },
       donations.map((row) => h("li", { key: row.id }, donationLine(row)))) : null,

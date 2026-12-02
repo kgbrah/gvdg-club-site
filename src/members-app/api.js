@@ -155,17 +155,17 @@ function sharedGet(url, path, init, signal, fresh = false) {
   }
   if (auth) lastAuthScope = auth;
   const key = `${url}\n${auth}`;
-  const ttl = fresh ? 0 : cacheTtlMs(path);
-  if (ttl > 0) {
+  const baseTtl = cacheTtlMs(path);
+  if (!fresh && baseTtl > 0) {
     const cached = responseCache.get(key);
-    if (cached && Date.now() - cached.at < ttl) {
+    if (cached && Date.now() - cached.at < baseTtl) {
       return Promise.resolve(responseFromCache(cached));
     }
   }
   let shared = !fresh ? inFlight.get(key) : null;
   if (!shared) {
     shared = fetch(url, init).then((res) => {
-      if (ttl > 0 && res?.ok) rememberCache(key, path, res);
+      if (baseTtl > 0 && res?.ok) rememberCache(key, path, res);
       return res;
     });
     if (!fresh) {
