@@ -210,7 +210,7 @@ export default {
       if (pathname === "/pdga/membership" && method === "GET") return await handlePdgaMembership(request, env, origin);
       if (pathname === "/karma" && method === "GET") return await handleKarma(env, origin, request);
       if (pathname === "/admin/rounds/active" && method === "GET") return await handleActiveRounds(request, env, origin);
-      if (pathname === "/club-feed" && method === "GET") return await handleClubFeed(env, origin);
+      if (pathname === "/club-feed" && method === "GET") return await handleClubFeed(env, origin, ctx);
       if (pathname === "/membership/apply" && method === "POST") return await handleMembershipApply(request, env, origin, ctx);
       if (pathname.startsWith("/membership/")) {
         const membership = await handleMembershipPublic(request, env, origin, method, pathname.split("/").filter(Boolean));

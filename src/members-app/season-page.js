@@ -36,7 +36,18 @@ function fallbackUnlessAborted(error, fallback) {
 
 // The club's own data. The Ryder Cup tally (a Google Sheets download, often the slowest call) is applied when it
 // arrives, so Stats shows as soon as this is in instead of waiting on Google.
-async function loadSeasonPayload(token, signal) {
+async function loadSeasonPayload(token, signal, { resultsOnly = false } = {}) {
+  if (resultsOnly) {
+    const resultsData = await requestJson("/my-results?all=1", { token, signal })
+      .catch((error) => fallbackUnlessAborted(error, { results: [] }));
+    return {
+      results: Array.isArray(resultsData?.results) ? resultsData.results : [],
+      casual: Array.isArray(resultsData?.casual) ? resultsData.casual : [],
+      ratings: null,
+      registrations: [],
+      rawLeagues: [],
+    };
+  }
   const [resultsData, ratings, registrationData, leagueData] = await Promise.all([
     requestJson("/my-results?all=1", { token, signal }).catch((error) => fallbackUnlessAborted(error, { results: [] })),
     requestJson("/my-ratings?competitiveLimit=250&casualLimit=250&competitiveOffset=0&casualOffset=0", { token, signal }).catch((error) => fallbackUnlessAborted(error, null)),
@@ -134,7 +145,7 @@ export function MemberSeasonPage(props = {}) {
 function SeasonPageBody({ resultsOnly = false } = {}) {
   const context = useMemberContext();
   const token = storageGet(TOKEN_KEY);
-  const pdgaState = usePdgaStats(context.pdgaNo);
+  const pdgaState = usePdgaStats(resultsOnly ? null : context.pdgaNo);
   const [state, setState] = React.useState({ status: token ? "loading" : "idle", page: null, ratings: null });
 
   React.useEffect(() => {
@@ -150,8 +161,12 @@ function SeasonPageBody({ resultsOnly = false } = {}) {
       if (!core || controller.signal.aborted) return;
       setState({ status: "ready", ratings: core.ratings, page: buildSeasonPage({ ...withRyder(core, ryder), memberName: context.name }) });
     };
-    fetchMergedRyderData().then((tally) => { ryder = tally; show(); }, () => { ryder = null; show(); });
-    loadSeasonPayload(token, controller.signal)
+    if (!resultsOnly) {
+      fetchMergedRyderData().then((tally) => { ryder = tally; show(); }, () => { ryder = null; show(); });
+    } else {
+      ryder = null;
+    }
+    loadSeasonPayload(token, controller.signal, { resultsOnly })
       .then((payload) => {
         core = payload;
         show();
@@ -165,7 +180,7 @@ function SeasonPageBody({ resultsOnly = false } = {}) {
         }
       });
     return () => controller.abort();
-  }, [token, context.name]);
+  }, [token, context.name, resultsOnly]);
 
   if (!token) return null;
 

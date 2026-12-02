@@ -297,16 +297,20 @@ export async function handleMemberWorkdays(
   const seg = pathname.split("/").filter(Boolean);
   if (seg.length === 1 && method === "GET") {
     const now = new Date();
-    const openRows = (await env.DB.prepare(
-      `SELECT * FROM club_workdays WHERE status IN ('open', 'active') ORDER BY workday_date ASC, id ASC LIMIT 10`,
-    ).all<WorkdayRow>()).results ?? [];
-    const recentVerified = (await env.DB.prepare(
-      `SELECT w.* FROM club_workdays w
-       JOIN club_workday_signups s ON s.workday_id = w.id
-       WHERE w.status = 'completed' AND s.member_id = ? AND s.status = 'verified'
-         AND w.updated_at >= datetime('now', ? || ' days')
-       ORDER BY w.workday_date DESC, w.id DESC LIMIT 3`,
-    ).bind(auth.sub, `-${COMPLETED_VISIBLE_DAYS}`).all<WorkdayRow>()).results ?? [];
+    const [openRes, recentRes] = await Promise.all([
+      env.DB.prepare(
+        `SELECT * FROM club_workdays WHERE status IN ('open', 'active') ORDER BY workday_date ASC, id ASC LIMIT 10`,
+      ).all<WorkdayRow>(),
+      env.DB.prepare(
+        `SELECT w.* FROM club_workdays w
+         JOIN club_workday_signups s ON s.workday_id = w.id
+         WHERE w.status = 'completed' AND s.member_id = ? AND s.status = 'verified'
+           AND w.updated_at >= datetime('now', ? || ' days')
+         ORDER BY w.workday_date DESC, w.id DESC LIMIT 3`,
+      ).bind(auth.sub, `-${COMPLETED_VISIBLE_DAYS}`).all<WorkdayRow>(),
+    ]);
+    const openRows = openRes.results ?? [];
+    const recentVerified = recentRes.results ?? [];
     const byId = new Map<number, WorkdayRow>();
     for (const row of [...openRows, ...recentVerified]) byId.set(row.id, row);
     const workdays = [...byId.values()];
@@ -418,14 +422,18 @@ export async function handleAdminWorkdays(
 ): Promise<Response> {
   // GET /admin/workdays
   if (method === "GET" && seg.length === 2) {
-    const activeRows = (await env.DB.prepare(
-      `SELECT * FROM club_workdays WHERE status IN ('active', 'open')
-       ORDER BY CASE status WHEN 'active' THEN 0 ELSE 1 END, workday_date ASC, id ASC LIMIT 20`,
-    ).all<WorkdayRow>()).results ?? [];
-    const pastRows = (await env.DB.prepare(
-      `SELECT * FROM club_workdays WHERE status IN ('completed', 'cancelled')
-       ORDER BY workday_date DESC, id DESC LIMIT 25`,
-    ).all<WorkdayRow>()).results ?? [];
+    const [activeRes, pastRes] = await Promise.all([
+      env.DB.prepare(
+        `SELECT * FROM club_workdays WHERE status IN ('active', 'open')
+         ORDER BY CASE status WHEN 'active' THEN 0 ELSE 1 END, workday_date ASC, id ASC LIMIT 20`,
+      ).all<WorkdayRow>(),
+      env.DB.prepare(
+        `SELECT * FROM club_workdays WHERE status IN ('completed', 'cancelled')
+         ORDER BY workday_date DESC, id DESC LIMIT 25`,
+      ).all<WorkdayRow>(),
+    ]);
+    const activeRows = activeRes.results ?? [];
+    const pastRows = pastRes.results ?? [];
     const allRows = [...activeRows, ...pastRows];
     const signupsByWorkday = await signupsForWorkdays(env, allRows.map((row) => row.id));
     const views = allRows.map((row) => adminWorkdayView(row, signupsByWorkday.get(row.id) ?? []));

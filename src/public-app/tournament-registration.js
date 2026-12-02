@@ -3,7 +3,7 @@
 // a PDGA number checked by PDGA, and payment by PayPal or Zelle with an optional gift to the club instead of Disc Golf
 // Scene's fee. Player, event and course data from PDGA carry PDGA's credit and link to pdga.com.
 import React from "react";
-import { publicApiBase } from "./public-api.js";
+import { invalidatePublicApiCache, publicApiBase } from "./public-api.js";
 import { clearMemberSession, readMemberToken } from "../shared/member-session.js";
 import { guestRegs, setGuestReg } from "./guest-registrations.js";
 import { PdgaCredit, PdgaLink, pdgaPlayerHref } from "../shared/pdga-credit.js";
@@ -40,6 +40,10 @@ async function api(path, { method = "GET", body, token } = {}) {
   try {
     const response = await fetch(publicApiBase() + path, { method, headers, cache: "no-store", body: body ? JSON.stringify(body) : undefined });
     const data = await response.json().catch(() => ({}));
+    if (response.ok && method !== "GET") {
+      invalidatePublicApiCache("/events");
+      invalidatePublicApiCache("/registration/open");
+    }
     return { ok: response.ok, status: response.status, data };
   } catch {
     return { ok: false, status: 0, data: { error: "network" } };

@@ -177,8 +177,13 @@ function RatingRoundRow({ round, kind }) {
   ]);
 }
 
+const VISIBLE_ROUNDS_STEP = 25;
+
 function RatingPanel({ kind, title, group, onLoadMore }) {
+  const [visibleCount, setVisibleCount] = React.useState(VISIBLE_ROUNDS_STEP);
   const empty = kind === "competitive" ? "No finalized competitive rounds yet." : "No finalized casual rounds yet.";
+  const shownRounds = group.rounds.slice(0, visibleCount);
+  const hasHiddenLocal = group.rounds.length > visibleCount;
   return h("section", { className: "club-rating-panel", "aria-labelledby": `${kind}ReactRatingTitle` }, [
     h("div", { className: "club-rating-head", key: "head" }, [
       h("div", { key: "title" }, [
@@ -195,13 +200,21 @@ function RatingPanel({ kind, title, group, onLoadMore }) {
     ]),
     group.archivedShown ? h("p", { className: "club-rating-count", key: "archive" },
       group.archivedShown + " archived " + plural(group.archivedShown, "rating is", "ratings are") + " shown below. The overall estimate uses at least " + group.minimumRated + " eligible rounds from the past year.") : null,
-    h("div", { className: "club-rating-list", key: "list" }, group.rounds.length
-      ? group.rounds.map((round, index) => h(RatingRoundRow, { round, kind, key: `${kind}-${round.id || index}` }))
+    h("div", { className: "club-rating-list", key: "list" }, shownRounds.length
+      ? shownRounds.map((round, index) => h(RatingRoundRow, { round, kind, key: `${kind}-${round.id || index}` }))
       : h("div", { className: "club-rating-empty" }, empty)),
-    group.hasMore || group.loading
+    hasHiddenLocal || group.hasMore || group.loading
       ? h("div", { className: "club-rating-actions", key: "actions" }, h(
         "button",
-        { type: "button", className: "club-rating-load-btn", disabled: group.loading, onClick: onLoadMore },
+        {
+          type: "button",
+          className: "club-rating-load-btn",
+          disabled: group.loading,
+          onClick: () => {
+            if (hasHiddenLocal) setVisibleCount((current) => current + VISIBLE_ROUNDS_STEP);
+            else onLoadMore();
+          },
+        },
         group.loading ? "Loading…" : `Load more ${kind} rounds`,
       ))
       : null,

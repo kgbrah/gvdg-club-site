@@ -25,7 +25,7 @@ test("admin event buckets put live first and keep scheduled upcoming", () => {
   assert.equal(buckets.upcoming[0].id, "2");
   assert.equal(buckets.past[0].id, "3");
   assert.equal(pickTodayEvent([later, live]).id, "1");
-  const laterSameStatus = normalizeAdminEvent({ id: 4, name: "Later", status: "scheduled", date: "2026-12-01" });
+  const laterSameStatus = normalizeAdminEvent({ id: 4, name: "Later", status: "scheduled", date: nextWeek });
   const todaysRound = normalizeAdminEvent({ id: 5, name: "Today's round", status: "scheduled", date: today });
   assert.equal(pickTodayEvent([laterSameStatus, todaysRound]).id, "5");
   assert.match(formatAdminEventWhen(live), /[A-Z][a-z]{2}/);

@@ -141,10 +141,14 @@ export function AdminWalletBalances() {
   }
   const [adminReady, setAdminReady] = React.useState(() => currentAdminAuthGateState().status === "panel");
   const [activeTab, setActiveTab] = React.useState(() => currentAdminActiveTab());
-  const load = React.useCallback(async () => {
+  const activeTabRef = React.useRef(activeTab);
+  activeTabRef.current = activeTab;
+  const dirtyRef = React.useRef(false);
+  const load = React.useCallback(async (fresh = false) => {
     if (!adminReady) return;
+    dirtyRef.current = false;
     try {
-      const response = await adminRequest("/admin/wallets/balances");
+      const response = await adminRequest("/admin/wallets/balances", { fresh });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error("load");
       setState({ status: "ready", members: data.members || [], totalCents: data.totalCents || 0, withBalance: data.withBalance || 0 });
@@ -163,8 +167,15 @@ export function AdminWalletBalances() {
       const tab = event.detail && typeof event.detail.tab === "string" ? event.detail.tab : currentAdminActiveTab();
       setActiveTab(tab);
     };
-    const refreshAfterAdjustment = (event) => { if (event.detail?.ok === true) void load(); };
-    const refreshBalances = () => { void load(); };
+    const refreshAfterAdjustment = (event) => {
+      if (event.detail?.ok !== true) return;
+      if (activeTabRef.current === "wallets") void load(true);
+      else dirtyRef.current = true;
+    };
+    const refreshBalances = () => {
+      if (activeTabRef.current === "wallets") void load(true);
+      else dirtyRef.current = true;
+    };
     window.addEventListener("gvdg:admin-auth-gate", updateAuth);
     window.addEventListener("gvdg:admin-active-tab", updateTab);
     window.addEventListener("gvdg:admin-wallet-adjustment-result", refreshAfterAdjustment);
@@ -177,7 +188,7 @@ export function AdminWalletBalances() {
     };
   }, [load]);
   React.useEffect(() => {
-    if (adminReady && activeTab === "wallets") void load();
+    if (adminReady && activeTab === "wallets") void load(dirtyRef.current);
   }, [adminReady, activeTab, load]);
 
   const rows = visibleWalletRows(state.members, { query, showZero });

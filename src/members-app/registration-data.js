@@ -1,6 +1,6 @@
 import React from "react";
 
-import { requestJson } from "./api.js";
+import { invalidateMemberApiCache, requestJson } from "./api.js";
 import { useSessionToken } from "./session-token.js";
 import { EMPTY_PDGA_REGISTRATIONS, readPdgaRegistrations } from "./pdga-registrations.js";
 
@@ -53,7 +53,14 @@ export function RegistrationProvider({ children }) {
     return () => controller.abort();
   }, [token, version]);
 
-  const reload = React.useCallback(() => setVersion((current) => current + 1), []);
+  const reload = React.useCallback(() => {
+    invalidateMemberApiCache("/registration/open");
+    invalidateMemberApiCache("/my-registrations");
+    invalidateMemberApiCache("/casual-rounds");
+    invalidateMemberApiCache("/pdga-registrations");
+    invalidateMemberApiCache("/shop/wallet");
+    setVersion((current) => current + 1);
+  }, []);
   const value = React.useMemo(() => ({ token, state, reload }), [token, state, reload]);
   return h(RegistrationContext.Provider, { value }, children);
 }

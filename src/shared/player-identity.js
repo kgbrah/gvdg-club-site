@@ -121,13 +121,57 @@ export function playersMatch(left, right) {
   return false;
 }
 
+function metaFor(raw) {
+  const label = String(raw || "").trim();
+  const expanded = expandKnownNickname(label);
+  const compact = compactPlayerName(expanded);
+  const tokens = playerNameTokens(expanded);
+  const nicks = quotedNicknames(expanded);
+  const last = lastToken(tokens);
+  const first = tokens[0] || "";
+  const firstAlias = givenAlias(first);
+  const rawTokenLen = expanded === label ? tokens.length : playerNameTokens(label).length;
+  return { label, expanded, compact, tokens, nicks, last, first, firstAlias, rawTokenLen, rawLen: label.length };
+}
+
+function metasMatch(a, b) {
+  if (!a.expanded || !b.expanded) return false;
+  if (a.compact && b.compact && a.compact === b.compact) return true;
+  const tokensA = a.tokens;
+  const tokensB = b.tokens;
+  if (!tokensA.length || !tokensB.length) return false;
+  if (tokensA.length === 1 && b.nicks.includes(a.first)) return true;
+  if (tokensB.length === 1 && a.nicks.includes(b.first)) return true;
+  const lastA = a.last;
+  const lastB = b.last;
+  if (tokensA.length === 1 && lastA.length > 2 && lastA === lastB) return true;
+  if (tokensB.length === 1 && lastB.length > 2 && lastA === lastB) return true;
+  if (tokensA.length === 1 && tokensB.length >= 2 && a.first.length > 1 && a.first === b.first) return true;
+  if (tokensB.length === 1 && tokensA.length >= 2 && b.first.length > 1 && a.first === b.first) return true;
+  if (a.firstAlias !== b.firstAlias) return false;
+  if (lastA && lastA === lastB) return true;
+  if (tokensA.length >= 2 && tokensB.length >= 2) {
+    const initA = tokensA[tokensA.length - 1];
+    const initB = tokensB[tokensB.length - 1];
+    if (initA.length === 1 && lastB.startsWith(initA)) return true;
+    if (initB.length === 1 && lastA.startsWith(initB)) return true;
+  }
+  return false;
+}
+
 export function clusterPlayerNames(names) {
   const labels = [];
   for (const name of names || []) {
     const label = String(name || "").trim();
     if (label) labels.push(label);
   }
+  const unique = [...new Set(labels)];
+  const metaByName = new Map();
+  for (const name of unique) metaByName.set(name, metaFor(name));
+
   const parent = new Map();
+  const activeRoots = new Set(unique);
+  for (const name of unique) parent.set(name, name);
 
   function find(name) {
     if (!parent.has(name)) parent.set(name, name);
@@ -143,35 +187,49 @@ export function clusterPlayerNames(names) {
     const rootLeft = find(left);
     const rootRight = find(right);
     if (rootLeft === rootRight) return;
-    const keep = preferredPlayerName([rootLeft, rootRight]);
-    parent.set(keep === rootLeft ? rootRight : rootLeft, keep);
+    const mLeft = metaByName.get(rootLeft);
+    const mRight = metaByName.get(rootRight);
+    const keepLeft = mLeft.rawTokenLen !== mRight.rawTokenLen
+      ? mLeft.rawTokenLen > mRight.rawTokenLen
+      : mLeft.rawLen >= mRight.rawLen;
+    const keep = keepLeft ? rootLeft : rootRight;
+    const drop = keepLeft ? rootRight : rootLeft;
+    parent.set(drop, keep);
+    activeRoots.delete(drop);
   }
 
   const byCompact = new Map();
   for (const name of labels) {
-    find(name);
-    const compact = compactPlayerName(expandKnownNickname(name));
+    const compact = metaByName.get(name).compact;
     if (!compact) continue;
     const existing = byCompact.get(compact);
     if (existing) union(name, existing);
     else byCompact.set(compact, name);
   }
 
-  const unique = [...new Set(labels)];
   const shorterFirst = [...unique].sort((left, right) => {
-    const tokenDelta = playerNameTokens(left).length - playerNameTokens(right).length;
-    return tokenDelta || String(left).length - String(right).length;
+    const mLeft = metaByName.get(left);
+    const mRight = metaByName.get(right);
+    return (mLeft.rawTokenLen - mRight.rawTokenLen) || (mLeft.rawLen - mRight.rawLen);
   });
   for (const name of shorterFirst) {
-    const roots = [...new Set(unique.map(find))];
-    const candidates = roots.filter((other) => other !== find(name) && playersMatch(name, other));
-    if (candidates.length !== 1) continue;
-    const other = candidates[0];
-    const nameLen = playerNameTokens(name).length;
-    const otherLen = playerNameTokens(other).length;
-    if (nameLen > otherLen) continue;
-    if (nameLen === otherLen && String(name).length >= String(other).length) continue;
-    union(name, other);
+    const nameMeta = metaByName.get(name);
+    const selfRoot = find(name);
+    let match = null;
+    let matchCount = 0;
+    for (const other of activeRoots) {
+      if (other === selfRoot) continue;
+      if (metasMatch(nameMeta, metaByName.get(other))) {
+        match = other;
+        matchCount += 1;
+        if (matchCount > 1) break;
+      }
+    }
+    if (matchCount !== 1) continue;
+    const otherMeta = metaByName.get(match);
+    if (nameMeta.rawTokenLen > otherMeta.rawTokenLen) continue;
+    if (nameMeta.rawTokenLen === otherMeta.rawTokenLen && nameMeta.rawLen >= otherMeta.rawLen) continue;
+    union(name, match);
   }
 
   const clustered = new Map();

@@ -25,11 +25,18 @@ let loaded = null;
 
 export function loadCurrentLeagues() {
   if (!loaded) {
-    loaded = requestJson("/leagues").then(async (data) => {
+    // Prefer the single batched endpoint (1 request instead of /leagues + up to 12 /leagues/:id calls),
+    // falling back cleanly if talking to an older server or test mock that only stubs /leagues.
+    loaded = requestJson("/leagues/current").then((data) => {
+      if (data && Array.isArray(data.leagues)) {
+        return data.leagues.filter((detail) => detail && detail.league && isCurrentLeague(detail));
+      }
+      throw new Error("current_leagues_unsupported");
+    }).catch(() => requestJson("/leagues").then(async (data) => {
       const rows = Array.isArray(data && data.leagues) ? data.leagues : [];
       const details = await Promise.all(rows.slice(0, 12).map((league) => requestJson(`/leagues/${encodeURIComponent(league.id)}`).catch(() => null)));
       return details.filter((detail) => detail && detail.league && isCurrentLeague(detail));
-    }).catch(() => {
+    })).catch(() => {
       loaded = null;
       return [];
     });

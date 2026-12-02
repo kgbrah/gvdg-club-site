@@ -156,7 +156,11 @@ export async function resetLeagueLadderFromUdisc(env: Env, leagueId: number): Pr
  * Build the ladder the first time it is needed (a league imported before challenges existed),
  * and keep member links fresh. Returns false when the league has no UDisc tag order.
  */
-export async function ensureLeagueLadder(env: Env, leagueId: number): Promise<boolean> {
+export async function ensureLeagueLadder(
+  env: Env,
+  leagueId: number,
+  ctx?: { waitUntil?: (promise: Promise<unknown>) => void },
+): Promise<boolean> {
   if (!await league.leagueHasState(env.DB, leagueId)) {
     const players = playersFromUdisc(await league.udiscTagRows(env.DB, leagueId));
     if (!players.length) return false;
@@ -165,6 +169,9 @@ export async function ensureLeagueLadder(env: Env, leagueId: number): Promise<bo
     await resolveLinks(env, leagueId);
     return true;
   }
-  if (await league.linkingDue(env.DB, leagueId)) await resolveLinks(env, leagueId);
+  if (await league.linkingDue(env.DB, leagueId)) {
+    if (typeof ctx?.waitUntil === "function") ctx.waitUntil(resolveLinks(env, leagueId).catch(() => {}));
+    else await resolveLinks(env, leagueId);
+  }
   return true;
 }

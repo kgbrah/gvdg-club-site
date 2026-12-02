@@ -131,14 +131,17 @@ export async function handlePdgaLiveEvent(
   );
 
   let blocks;
+  let divStats;
   try {
-    blocks = await fetchPdgaLiveRound(liveEnv, tournId, division, round, now, completed);
+    [blocks, divStats] = await Promise.all([
+      fetchPdgaLiveRound(liveEnv, tournId, division, round, now, completed),
+      fetchPdgaDivisionStats(liveEnv, tournId, division, now).catch(() => []),
+    ]);
   } catch (error) {
     const code = error instanceof PdgaLiveApiError && error.code === "rate_limited" ? 429 : 503;
     return json({ error: code === 429 ? "rate_limited" : "pdga_unavailable" }, code, origin);
   }
 
-  const divStats = await fetchPdgaDivisionStats(liveEnv, tournId, division, now).catch(() => []);
   const statsByResult = new Map(divStats.map((row) => [row.resultId, row.stats]));
 
   const viewBlocks = blocks.map((block) => ({

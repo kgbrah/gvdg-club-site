@@ -57,23 +57,27 @@ async function afterCatalogWrite<T>(
 type DirectoryCourse = Record<string, unknown> & { id: number; name: string };
 
 export async function listCoursesCatalog(db: D1Like) {
-  const catalog = await listed(
-    () => db.prepare("SELECT * FROM courses ORDER BY is_default DESC, name").all<DirectoryCourse>(),
-    fallbackCourses,
-    CATALOG_READ_TIMEOUT_MS,
-  );
-  // A catalog is only cacheable when every read was real: a layouts or map-marks fallback used to be cached
-  // (every course with empty layouts / looking unmapped) and then served as if it were good.
-  let complete = catalog.cacheable;
-  const layouts = (await readD1OrFallback(
-    () => db.prepare("SELECT * FROM course_layouts").all(),
-    () => {
-      complete = false;
-      return { results: catalog.results.flatMap((course) => fallbackLayouts(Number(course.id))), success: true };
-    },
-    CATALOG_READ_TIMEOUT_MS,
-  )).results;
-  const consensus = await publishedCatalogMapMarks(db, undefined, () => { complete = false; }, CATALOG_READ_TIMEOUT_MS);
+  // Run all three catalog reads concurrently; a catalog is only cacheable when every read was real.
+  let layoutsComplete = true;
+  let consensusComplete = true;
+  const [catalog, layoutsRes, consensus] = await Promise.all([
+    listed(
+      () => db.prepare("SELECT * FROM courses ORDER BY is_default DESC, name").all<DirectoryCourse>(),
+      fallbackCourses,
+      CATALOG_READ_TIMEOUT_MS,
+    ),
+    readD1OrFallback(
+      () => db.prepare("SELECT * FROM course_layouts").all(),
+      () => {
+        layoutsComplete = false;
+        return { results: null as CatalogRow[] | null, success: true };
+      },
+      CATALOG_READ_TIMEOUT_MS,
+    ),
+    publishedCatalogMapMarks(db, undefined, () => { consensusComplete = false; }, CATALOG_READ_TIMEOUT_MS),
+  ]);
+  const layouts = layoutsRes.results ?? catalog.results.flatMap((course) => fallbackLayouts(Number(course.id)));
+  const complete = catalog.cacheable && layoutsComplete && consensusComplete;
   const summaries = courseCoverageSummaries(layouts, consensus);
   return {
     results: catalog.results.map((course) => {

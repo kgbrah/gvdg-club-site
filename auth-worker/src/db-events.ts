@@ -84,27 +84,35 @@ async function eventCoursesByEventId(db: D1Like, eventIds: number[]): Promise<Ma
   const uniqueIds = [...new Set(eventIds.filter(Number.isSafeInteger))];
   const out = new Map<number, EventCourseRow[]>();
   if (!uniqueIds.length) return out;
-  const placeholders = uniqueIds.map(() => "?").join(",");
   try {
-    const rows = (await db
-      .prepare(
-        `SELECT ec.id, ec.event_id, ec.course_id, ec.layout_id, ec.label, ec.sort_order,
-                c.name AS course_name, c.location AS course_location, c.udisc_url AS course_udisc_url,
-                c.udisc_course_id AS course_udisc_course_id, l.name AS layout_name, l.total_par
-           FROM event_courses ec
-           LEFT JOIN courses c ON c.id = ec.course_id
-           LEFT JOIN course_layouts l ON l.id = ec.layout_id
-          WHERE ec.event_id IN (${placeholders})
-          ORDER BY ec.event_id, ec.sort_order, ec.id`,
-      )
-      .bind(...uniqueIds)
-      .all<EventCourseRow>()).results;
-    for (const row of rows) {
-      const eventId = row.event_id == null ? null : Number(row.event_id);
-      if (eventId == null || !Number.isSafeInteger(eventId)) continue;
-      const list = out.get(eventId) ?? [];
-      list.push(row);
-      out.set(eventId, list);
+    const chunks: number[][] = [];
+    for (let i = 0; i < uniqueIds.length; i += 80) chunks.push(uniqueIds.slice(i, i + 80));
+    const results = await Promise.all(
+      chunks.map(async (chunk) => {
+        const placeholders = chunk.map(() => "?").join(",");
+        return (await db
+          .prepare(
+            `SELECT ec.id, ec.event_id, ec.course_id, ec.layout_id, ec.label, ec.sort_order,
+                    c.name AS course_name, c.location AS course_location, c.udisc_url AS course_udisc_url,
+                    c.udisc_course_id AS course_udisc_course_id, l.name AS layout_name, l.total_par
+               FROM event_courses ec
+               LEFT JOIN courses c ON c.id = ec.course_id
+               LEFT JOIN course_layouts l ON l.id = ec.layout_id
+              WHERE ec.event_id IN (${placeholders})
+              ORDER BY ec.event_id, ec.sort_order, ec.id`,
+          )
+          .bind(...chunk)
+          .all<EventCourseRow>()).results;
+      }),
+    );
+    for (const rows of results) {
+      for (const row of rows) {
+        const eventId = row.event_id == null ? null : Number(row.event_id);
+        if (eventId == null || !Number.isSafeInteger(eventId)) continue;
+        const list = out.get(eventId) ?? [];
+        list.push(row);
+        out.set(eventId, list);
+      }
     }
   } catch (error) {
     if (!missingEventCoursesTable(error)) throw error;
@@ -193,11 +201,16 @@ export async function getEvent(db: D1Like, id: number) {
   const event = await db.prepare("SELECT * FROM events WHERE id = ?").bind(id).first();
   if (!event) return null;
   // A club-run PDGA event says so (its badge, and registration on the club site).
-  const pdga = await db.prepare("SELECT pdga_event_id FROM event_config WHERE event_id = ?").bind(id)
-    .first<{ pdga_event_id: number | null }>().catch(() => null);
+  const [pdga, playersRes, byEvent] = await Promise.all([
+    db.prepare("SELECT pdga_event_id FROM event_config WHERE event_id = ?").bind(id)
+      .first<{ pdga_event_id: number | null }>().catch(() => null),
+    db.prepare("SELECT * FROM event_players WHERE event_id = ? ORDER BY name").bind(id).all(),
+    eventCoursesByEventId(db, [id]),
+  ]);
   if (pdga && pdga.pdga_event_id != null) Object.assign(event, { pdga_event_id: pdga.pdga_event_id });
-  const players = (await db.prepare("SELECT * FROM event_players WHERE event_id = ? ORDER BY name").bind(id).all()).results;
-  return attachEventCoursesToRow(db, { ...event, players });
+  const players = playersRes.results;
+  const courses = byEvent.get(id) ?? fallbackEventCourses(event);
+  return { ...event, players, event_courses: courses };
 }
 
 export async function createEvent(db: D1Like, e: EventInput) {

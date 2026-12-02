@@ -253,11 +253,13 @@ export async function handleMemberMessages(
   const self = session.sub;
 
   if (pathname === "/me/messages/summary" && method === "GET") {
-    // Marketplace "deals waiting on you" rides along so Home needs no extra request.
-    const market = await waitingCount(env, self).catch(() => 0);
-    // Lost & Found rides along too: what waits on this member and the latest returns for the Home card.
-    const lostFound = await lostFoundSummary(env, self).catch(() => ({ waiting: 0, recent: [] }));
-    return json({ ...(await counts(env, self)), market, lostFound }, 200, origin);
+    // Marketplace, Lost & Found, and message counts run in parallel so Member Home isn't serialized.
+    const [market, lostFound, messageCounts] = await Promise.all([
+      waitingCount(env, self).catch(() => 0),
+      lostFoundSummary(env, self).catch(() => ({ waiting: 0, recent: [] })),
+      counts(env, self),
+    ]);
+    return json({ ...messageCounts, market, lostFound }, 200, origin);
   }
 
   if (pathname === "/me/notices" && method === "GET") {

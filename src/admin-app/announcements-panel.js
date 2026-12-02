@@ -4,6 +4,7 @@ import React from "react";
 
 import { adminRequest } from "./admin-api.js";
 import { adminConfirm } from "./admin-dialogs.js";
+import { currentAdminActiveTab, currentAdminAuthGateState } from "./admin-shell-state.js";
 
 const h = React.createElement;
 
@@ -39,6 +40,9 @@ export function AdminAnnouncementsPanel() {
   const [notice, setNotice] = React.useState("");
   const [error, setError] = React.useState("");
 
+  const [adminReady, setAdminReady] = React.useState(() => currentAdminAuthGateState().status === "panel");
+  const [activeTab, setActiveTab] = React.useState(() => currentAdminActiveTab());
+
   const load = React.useCallback(async () => {
     const res = await apiJson("/admin/announcements");
     if (!res.ok) {
@@ -50,16 +54,25 @@ export function AdminAnnouncementsPanel() {
   }, []);
 
   React.useEffect(() => {
-    void load();
-    const onTab = (event) => { if (event.detail?.tab === "announcements") void load(); };
-    const onHash = () => { if (/#announcements/.test(window.location.hash)) void load(); };
-    window.addEventListener("gvdg:admin-active-tab", onTab);
-    window.addEventListener("hashchange", onHash);
-    return () => {
-      window.removeEventListener("gvdg:admin-active-tab", onTab);
-      window.removeEventListener("hashchange", onHash);
+    const updateAuth = (event) => {
+      const detail = event.detail && typeof event.detail === "object" ? event.detail : currentAdminAuthGateState();
+      setAdminReady(detail.status === "panel");
     };
-  }, [load]);
+    const updateTab = (event) => {
+      const tab = event.detail && typeof event.detail.tab === "string" ? event.detail.tab : currentAdminActiveTab();
+      setActiveTab(tab);
+    };
+    window.addEventListener("gvdg:admin-auth-gate", updateAuth);
+    window.addEventListener("gvdg:admin-active-tab", updateTab);
+    return () => {
+      window.removeEventListener("gvdg:admin-auth-gate", updateAuth);
+      window.removeEventListener("gvdg:admin-active-tab", updateTab);
+    };
+  }, []);
+
+  React.useEffect(() => {
+    if (adminReady && activeTab === "announcements") void load();
+  }, [adminReady, activeTab, load]);
 
   async function submitAnnouncement(event) {
     event.preventDefault();

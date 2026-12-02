@@ -4,6 +4,7 @@ import React from "react";
 
 import { adminRequest } from "./admin-api.js";
 import { adminConfirm } from "./admin-dialogs.js";
+import { currentAdminActiveTab, currentAdminAuthGateState } from "./admin-shell-state.js";
 import { CLUB_TIME_ZONE } from "../shared/events-model.js";
 import { KarmaChip } from "../shared/karma.js";
 
@@ -222,9 +223,12 @@ export function AdminWorkdaysPanel() {
   const [notice, setNotice] = React.useState("");
   const [error, setError] = React.useState("");
 
-  const load = React.useCallback(async () => {
+  const [adminReady, setAdminReady] = React.useState(() => currentAdminAuthGateState().status === "panel");
+  const [activeTab, setActiveTab] = React.useState(() => currentAdminActiveTab());
+
+  const load = React.useCallback(async ({ notifyNeeds = false, fresh = false } = {}) => {
     const [workdaysRes, coursesRes] = await Promise.all([
-      apiJson("/admin/workdays"),
+      apiJson("/admin/workdays", { fresh }),
       apiJson("/courses"),
     ]);
     if (coursesRes.ok && Array.isArray(coursesRes.data?.courses)) setCourses(coursesRes.data.courses);
@@ -234,20 +238,29 @@ export function AdminWorkdaysPanel() {
     }
     setWorkdays(Array.isArray(workdaysRes.data?.workdays) ? workdaysRes.data.workdays : []);
     setStatus("ready");
-    window.dispatchEvent(new CustomEvent("gvdg:admin-needs-refresh"));
+    if (notifyNeeds) window.dispatchEvent(new CustomEvent("gvdg:admin-needs-refresh"));
   }, []);
 
   React.useEffect(() => {
-    void load();
-    const onTab = (event) => { if (event.detail?.tab === "workdays") void load(); };
-    const onHash = () => { if (/#workdays/.test(window.location.hash)) void load(); };
-    window.addEventListener("gvdg:admin-active-tab", onTab);
-    window.addEventListener("hashchange", onHash);
-    return () => {
-      window.removeEventListener("gvdg:admin-active-tab", onTab);
-      window.removeEventListener("hashchange", onHash);
+    const updateAuth = (event) => {
+      const detail = event.detail && typeof event.detail === "object" ? event.detail : currentAdminAuthGateState();
+      setAdminReady(detail.status === "panel");
     };
-  }, [load]);
+    const updateTab = (event) => {
+      const tab = event.detail && typeof event.detail.tab === "string" ? event.detail.tab : currentAdminActiveTab();
+      setActiveTab(tab);
+    };
+    window.addEventListener("gvdg:admin-auth-gate", updateAuth);
+    window.addEventListener("gvdg:admin-active-tab", updateTab);
+    return () => {
+      window.removeEventListener("gvdg:admin-auth-gate", updateAuth);
+      window.removeEventListener("gvdg:admin-active-tab", updateTab);
+    };
+  }, []);
+
+  React.useEffect(() => {
+    if (adminReady && activeTab === "workdays") void load();
+  }, [adminReady, activeTab, load]);
 
   function selectCourse(value) {
     const course = courses.find((c) => String(c.id) === String(value));
@@ -316,7 +329,7 @@ export function AdminWorkdaysPanel() {
     const saved = result.data?.workday;
     setForm(emptyForm());
     setNotice(`Announced "${saved?.title || body.title}" (+${saved?.karmaReward ?? body.karmaReward} karma) to ${count} active member(s).`);
-    await load();
+    await load({ notifyNeeds: true, fresh: true });
   }
 
   async function patchWorkday(id, body) {
@@ -325,7 +338,7 @@ export function AdminWorkdaysPanel() {
     const res = await apiJson(`/admin/workdays/${id}`, { method: "PATCH", body });
     setBusyId(null);
     if (!res.ok) setError("Couldn't update workday.");
-    else await load();
+    else await load({ notifyNeeds: true, fresh: true });
   }
 
   async function verifyAllGps(id) {
@@ -337,7 +350,7 @@ export function AdminWorkdaysPanel() {
     if (!res.ok) setError("Couldn't verify GPS check-ins.");
     else {
       setNotice(`Verified ${res.data?.verifiedCount || 0} GPS check-in(s) and awarded karma.`);
-      await load();
+      await load({ notifyNeeds: true, fresh: true });
     }
   }
 
@@ -353,7 +366,7 @@ export function AdminWorkdaysPanel() {
     } else {
       const p = res.data?.participant;
       setNotice(`Verified ${p?.memberName || "participant"} (+${p?.karmaAwarded || 0} karma).`);
-      await load();
+      await load({ notifyNeeds: true, fresh: true });
     }
   }
 
@@ -366,7 +379,7 @@ export function AdminWorkdaysPanel() {
     });
     setBusyId(null);
     if (!res.ok) setError("Couldn't update participant.");
-    else await load();
+    else await load({ notifyNeeds: true, fresh: true });
   }
 
   const upcoming = workdays.filter((w) => w.status === "open" || w.status === "active");

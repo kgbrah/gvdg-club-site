@@ -19,7 +19,9 @@ const EVENT_FEED =
   "https://docs.google.com/spreadsheets/d/e/2PACX-1vTLTq17Bwgy6uW_9pG7dQODTmahv7vjxo9Y5EShHaeQYo9xPB2m7Nf5de8EcZvKgcrTbBLb97msMg4Q/pub?output=csv";
 
 const CACHE_TTL_SEC = 3600; // refresh the sheets at most ~hourly
+const CACHE_KEEP_SEC = 86_400; // keep last good feed copy for SWR so visitors never wait on Google Sheets
 const UA = "Mozilla/5.0 (compatible; GVDGClubBot/1.0; +https://gvdgclub.com)";
+type WaitCtx = { waitUntil?: (promise: Promise<unknown>) => void };
 
 // Club-business keywords -> "club events"; everything else in the event feed is a league/competitive event.
 const CLUB_RE = /\b(meeting|minutes|agenda|fundrais|donat|social|banquet|cleanup|clean-up|volunteer|board|election|membership drive|potluck|holiday party)\b/i;
@@ -119,15 +121,7 @@ async function fetchText(url: string): Promise<string> {
   return r.text();
 }
 
-/** Fetch + parse + split both sheets, cached in D1 (kv_store ns "feedcache", ~hourly). Returns empty
- *  lists on total failure; partial failure keeps whatever parsed. `now` is injected for testability. */
-export async function fetchClubFeeds(env: Env, now: number = Date.now()): Promise<ClubFeeds> {
-  const cache = new D1KV(env.DB, "feedcache");
-  try {
-    const hit = await cache.get("v1");
-    if (hit) return JSON.parse(hit) as ClubFeeds;
-  } catch { /* fall through to a fresh fetch */ }
-
+async function refreshClubFeeds(cache: D1KV, now: number): Promise<ClubFeeds> {
   const [tourRes, evtRes] = await Promise.allSettled([fetchText(TOURNAMENT_FEED), fetchText(EVENT_FEED)]);
   const tournaments = tourRes.status === "fulfilled" ? parseTournaments(tourRes.value, now) : [];
   const evtSplit = evtRes.status === "fulfilled" ? parseEvents(evtRes.value, now) : { events: [], clubEvents: [] };
@@ -137,9 +131,34 @@ export async function fetchClubFeeds(env: Env, now: number = Date.now()): Promis
     clubEvents: evtSplit.clubEvents,
   };
   if (result.events.length || result.clubEvents.length) {
-    try { await cache.put("v1", JSON.stringify(result), { expirationTtl: CACHE_TTL_SEC }); } catch { /* best-effort */ }
+    try {
+      await cache.put("v1", JSON.stringify({ data: result, fetchedAt: now }), { expirationTtl: CACHE_KEEP_SEC });
+    } catch { /* best-effort */ }
   }
   return result;
+}
+
+/** Fetch + parse + split both sheets, cached in D1 (kv_store ns "feedcache", ~hourly with SWR). Returns empty
+ *  lists on total failure; partial failure keeps whatever parsed. `now` is injected for testability. */
+export async function fetchClubFeeds(env: Env, now: number = Date.now(), ctx?: WaitCtx): Promise<ClubFeeds> {
+  const cache = new D1KV(env.DB, "feedcache");
+  try {
+    const hit = await cache.get("v1");
+    if (hit) {
+      const parsed = JSON.parse(hit) as { data?: ClubFeeds; fetchedAt?: number } & Partial<ClubFeeds>;
+      const data = parsed.data && Array.isArray(parsed.data.events) ? parsed.data : (Array.isArray(parsed.events) ? parsed as ClubFeeds : null);
+      if (data) {
+        const fetchedAt = Number(parsed.fetchedAt);
+        const stale = Number.isFinite(fetchedAt) && fetchedAt > 0 && now - fetchedAt >= CACHE_TTL_SEC * 1000;
+        if (stale && typeof ctx?.waitUntil === "function") {
+          ctx.waitUntil(refreshClubFeeds(cache, now).catch(() => {}));
+        }
+        return data;
+      }
+    }
+  } catch { /* fall through to a fresh fetch */ }
+
+  return refreshClubFeeds(cache, now);
 }
 
 /** Keep upcoming items (and very-recent ones), soonest first, capped. Items with unknown dates sort last
@@ -159,10 +178,10 @@ function dateOf(e: Record<string, unknown>): string {
 /** The club's full calendar split into the two categories, merging the Google Sheet feeds with the D1
  *  tables (events by type, plus meetings and active fundraisers). A wider window than upcoming() so the
  *  page can show recent meeting minutes too. Shared by Crotts and the /club-feed endpoint. */
-export async function getClubCalendar(env: Env, now: number = Date.now()): Promise<ClubFeeds> {
+export async function getClubCalendar(env: Env, now: number = Date.now(), ctx?: WaitCtx): Promise<ClubFeeds> {
   const [feeds, d1events, meetings, fundraisers] = await Promise.all([
-    fetchClubFeeds(env, now).catch(() => ({ events: [], clubEvents: [] }) as ClubFeeds),
-    db.listEvents(env.DB, {}).catch(() => [] as Record<string, unknown>[]),
+    fetchClubFeeds(env, now, ctx).catch(() => ({ events: [], clubEvents: [] }) as ClubFeeds),
+    db.listEvents(env.DB, { limit: 200 }).catch(() => [] as Record<string, unknown>[]),
     db.listMeetings(env.DB).catch(() => [] as Record<string, unknown>[]),
     db.listFundraisers(env.DB).catch(() => [] as Record<string, unknown>[]),
   ]);
@@ -188,9 +207,9 @@ export async function getClubCalendar(env: Env, now: number = Date.now()): Promi
 }
 
 /** GET /club-feed — the categorized club calendar (Events vs Club Events) for the events page. */
-export async function handleClubFeed(env: Env, origin: string | null): Promise<Response> {
+export async function handleClubFeed(env: Env, origin: string | null, ctx?: WaitCtx): Promise<Response> {
   try {
-    const cal = await getClubCalendar(env);
+    const cal = await getClubCalendar(env, Date.now(), ctx);
     return json(cal, 200, origin, { "Cache-Control": "public, max-age=600" });
   } catch {
     return json({ events: [], clubEvents: [] }, 200, origin);

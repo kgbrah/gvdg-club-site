@@ -35,25 +35,26 @@ export function installTeeSignReviewController({ adminApi, adminMsg, api, authBa
     const ticket = ++reviewLoad;
     const { status: queueStatus, courseId } = adminTeeSignReviewControlsState(detail);
     setAdminTeeSignReviewState({ status: 'loading', queueStatus, signs: [], courses: currentCourses(getCourses), layoutsByCourse: {}, authBase });
-    if (!currentCourses(getCourses).length) await ensureCoursesLoaded();
-    const courses = currentCourses(getCourses);
+    const ensurePromise = currentCourses(getCourses).length ? Promise.resolve() : ensureCoursesLoaded();
     let r;
     try {
-      r = await adminApi('/admin/tee-signs?status=' + encodeURIComponent(queueStatus));
+      [r] = await Promise.all([
+        adminApi('/admin/tee-signs?status=' + encodeURIComponent(queueStatus)),
+        ensurePromise,
+      ]);
     } catch (e) {
-      if (ticket === reviewLoad) setAdminTeeSignReviewState({ status: 'error', queueStatus, signs: [], courses, layoutsByCourse: {}, authBase });
+      if (ticket === reviewLoad) setAdminTeeSignReviewState({ status: 'error', queueStatus, signs: [], courses: currentCourses(getCourses), layoutsByCourse: {}, authBase });
       return;
     }
+    const courses = currentCourses(getCourses);
     if (!r.ok) {
       if (ticket === reviewLoad) setAdminTeeSignReviewState({ status: 'error', queueStatus, signs: [], courses, layoutsByCourse: {}, authBase });
       return;
     }
     const signs = ((await r.json()).teeSigns || []).filter((sign) => !courseId || String(sign.course_id) === String(courseId));
-    const layoutsByCourse = {};
-    for (const sign of signs) {
-      const cid = Number(sign.course_id);
-      if (!layoutsByCourse[String(cid)]) layoutsByCourse[String(cid)] = await tsLayoutsForCourse(cid);
-    }
+    const uniqueCourseIds = [...new Set(signs.map((sign) => Number(sign.course_id)).filter(Number.isFinite))];
+    const layoutEntries = await Promise.all(uniqueCourseIds.map(async (cid) => [String(cid), await tsLayoutsForCourse(cid)]));
+    const layoutsByCourse = Object.fromEntries(layoutEntries);
     if (ticket === reviewLoad) setAdminTeeSignReviewState({ status: 'ready', queueStatus, signs, courses: currentCourses(getCourses), layoutsByCourse, authBase });
   }
 

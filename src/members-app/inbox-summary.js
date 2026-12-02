@@ -44,6 +44,50 @@ export function refreshInbox(token, force = false) {
   });
 }
 
+let activeToken = "";
+let pollTimer = null;
+let listenersBound = false;
+const FOCUS_COOLDOWN_MS = 15_000;
+
+function onInboxChanged() {
+  if (activeToken) refreshInbox(activeToken, true);
+}
+
+function onWindowFocus() {
+  if (!activeToken || document.hidden) return;
+  if (Date.now() - cache.at < FOCUS_COOLDOWN_MS && cache.token === activeToken) return;
+  refreshInbox(activeToken, true);
+}
+
+function syncSharedPolling(token) {
+  if (listeners.size === 0 || !token) {
+    activeToken = "";
+    if (pollTimer != null) {
+      window.clearInterval(pollTimer);
+      pollTimer = null;
+    }
+    if (listenersBound) {
+      window.removeEventListener("gvdg:inbox-changed", onInboxChanged);
+      window.removeEventListener("focus", onWindowFocus);
+      listenersBound = false;
+    }
+    return;
+  }
+  activeToken = token;
+  if (pollTimer == null) {
+    pollTimer = window.setInterval(() => {
+      if (!document.hidden) {
+        if (activeToken) refreshInbox(activeToken, true);
+      }
+    }, 45000);
+  }
+  if (!listenersBound) {
+    window.addEventListener("gvdg:inbox-changed", onInboxChanged);
+    window.addEventListener("focus", onWindowFocus);
+    listenersBound = true;
+  }
+}
+
 export function useInboxSummary(token) {
   const [summary, setSummary] = React.useState(() => (
     cache.token === token
@@ -58,17 +102,12 @@ export function useInboxSummary(token) {
       if (live && next.token === token) setSummary({ unread: next.unread, unseen: next.unseen, market: next.market || 0, lostFound: next.lostFound || NO_LOST_FOUND });
     };
     listeners.add(apply);
+    syncSharedPolling(token);
     refreshInbox(token);
-    const timer = window.setInterval(() => { if (!document.hidden) refreshInbox(token, true); }, 45000);
-    const onChange = () => refreshInbox(token, true);
-    window.addEventListener("gvdg:inbox-changed", onChange);
-    window.addEventListener("focus", onChange);
     return () => {
       live = false;
       listeners.delete(apply);
-      window.clearInterval(timer);
-      window.removeEventListener("gvdg:inbox-changed", onChange);
-      window.removeEventListener("focus", onChange);
+      syncSharedPolling(listeners.size ? token : "");
     };
   }, [token]);
 

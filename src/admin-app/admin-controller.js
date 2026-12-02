@@ -1,3 +1,4 @@
+import { adminRequest } from "./admin-api.js";
 import { adminConfirm, adminShowPin } from "./admin-dialogs.js";
 import { currentAdminRoute, publishAdminActiveTab, publishAdminAuthGateState, publishAdminMessageState, publishAdminOrdersBadgeCount } from "./admin-shell-state.js";
 import { publishAdminNeeds } from "./admin-needs.js";
@@ -20,12 +21,9 @@ export function startAdminController() {
         const AUTH_BASE = resolveApiBase({ datasetKeys: ['authBase'] });
         let ME_ID = null;   // the signed-in admin's memberId (from /me .sub), for the self-demote warning
 
-        // Shared fetch helper (mirrors gvdg-members.html `api()`).
-        function api(path, { method = 'GET', token, body } = {}) {
-            const headers = {};
-            if (body) headers['Content-Type'] = 'application/json';
-            if (token) headers['Authorization'] = 'Bearer ' + token;
-            return fetch(AUTH_BASE + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+        // Shared fetch helper (delegates to admin-api.js for in-flight dedup, 30s GET cache, and write invalidation).
+        function api(path, { method = 'GET', token, body, fresh = false } = {}) {
+            return adminRequest(path, { method, token: token ?? '', body, fresh });
         }
 
         function setAdminAuthGateState(state) {
@@ -121,11 +119,18 @@ export function startAdminController() {
             if (pane === 'events') { adminLoadFundraisers(); adminLoadMeetings(); }
             if (pane === 'today') { adminLoadShelf(); adminLoadOrders({ status: '' }); refreshAdminNeeds(); }
             if (pane === 'scoring') {
-                await scLoadEvents();
-                if (ticket !== navTicket) return;
-                const selected = route.eventId || (route.tab === 'scoring' ? scEvents().find((event) => event.status === 'live')?.id : null);
-                if (selected && !route.eventId) publishRoute(route.tab, { eventId: selected }, { fromHistory: true, focusHeading: false });
-                await scSelectEventFromReact({ eventId: selected });
+                if (route.eventId) {
+                    await Promise.all([
+                        scLoadEvents(),
+                        scSelectEventFromReact({ eventId: route.eventId }),
+                    ]);
+                } else {
+                    await scLoadEvents();
+                    if (ticket !== navTicket) return;
+                    const selected = route.tab === 'scoring' ? scEvents().find((event) => event.status === 'live')?.id : null;
+                    if (selected) publishRoute(route.tab, { eventId: selected }, { fromHistory: true, focusHeading: false });
+                    await scSelectEventFromReact({ eventId: selected });
+                }
             }
             if (pane === 'layouts') {
                 adminLoadCourses();
@@ -135,9 +140,16 @@ export function startAdminController() {
             if (pane === 'fundraisers') adminLoadFundraisers();
             if (pane === 'meetings') adminLoadMeetings();
             if (pane === 'registration') {
-                await rgLoadEvents();
-                if (ticket !== navTicket) return;
-                await rgSelectEventFromReact({ eventId: route.eventId });
+                if (route.eventId) {
+                    await Promise.all([
+                        rgLoadEvents(),
+                        rgSelectEventFromReact({ eventId: route.eventId }),
+                    ]);
+                } else {
+                    await rgLoadEvents();
+                    if (ticket !== navTicket) return;
+                    await rgSelectEventFromReact({ eventId: route.eventId });
+                }
             }
             if (pane === 'shop') adminLoadProducts(route.filter === 'stock' ? { status: 'active', sort: 'stock_asc', lowStock: true } : { ...adminProductInventoryControlsSnapshot, lowStock: false });
             if (pane === 'orders') adminLoadOrders({ status: route.filter === 'new' ? 'unfulfilled' : route.filter === 'handoff' ? 'ready' : '' });
@@ -482,11 +494,15 @@ export function startAdminController() {
                     : '');
                 return;
             }
-            const teeSignData = await scLoadTeeSignData();
-            if (eventId !== scEventId) return;
-            scTeeSignData = teeSignData;
+            // Render the scorecard and open live updates immediately; tee-sign references hydrate in the background.
+            scTeeSignData = { authBase: AUTH_BASE, layouts: [], teeSigns: [], token: readMemberToken() };
             publishScoringLiveState();
             if (scSnap.status === 'live') scConnectWs();
+            void scLoadTeeSignData().then((teeSignData) => {
+                if (eventId !== scEventId) return;
+                scTeeSignData = teeSignData;
+                publishScoringLiveState();
+            }).catch(() => {});
         }
         async function scLoadTeeSignData() {
             const courseId = scSelectedEvent && scSelectedEvent.course_id;
@@ -1143,6 +1159,12 @@ export function startAdminController() {
             }
             const eventId = rgEventId;
             setAdminRegistrationControlsState({ selectedEventId: eventId, configStatus: 'loading', config: null });
+            // Start roster, member picker, CTPs, credits, and ace pot concurrently with the registration config fetch.
+            rgLoadRoster();
+            rgLoadMembers();
+            rgLoadCtps();
+            rgLoadCredits();
+            rgLoadAcePot();
             let cfg = null;
             let configStatus = 'ready';
             try {
@@ -1154,11 +1176,6 @@ export function startAdminController() {
             }
             if (eventId !== rgEventId) return;
             setAdminRegistrationControlsState({ selectedEventId: eventId, configStatus, config: cfg, notice: null });
-            rgLoadRoster();
-            rgLoadMembers();
-            rgLoadCtps();
-            rgLoadCredits();
-            rgLoadAcePot();
         }
         async function rgSaveConfigFromReact(detail) {
             const requestId = detail.requestId;
@@ -1184,10 +1201,20 @@ export function startAdminController() {
             const quiet = Boolean(options && options.quiet);
             if (!quiet) setAdminRegistrationRosterState({ status: 'loading', registrations: [], manualPlayers: [] });
             let regs = [];
-            let ok = true;
-            try { const r = await adminApi('/admin/events/' + eventId + '/registrations'); if (!r.ok) throw new Error('registrations_failed'); regs = (await r.json()).registrations || []; } catch (e) { ok = false; }
             let manual = [];
-            try { const r = await api('/events/' + eventId); if (!r.ok) throw new Error('event_failed'); manual = ((await r.json()).event || {}).players || []; } catch (e) { ok = false; }
+            let ok = true;
+            const [regsRes, eventRes] = await Promise.all([
+                adminApi('/admin/events/' + eventId + '/registrations').then(async (r) => {
+                    if (!r.ok) throw new Error('registrations_failed');
+                    return (await r.json()).registrations || [];
+                }).catch(() => { ok = false; return []; }),
+                api('/events/' + eventId).then(async (r) => {
+                    if (!r.ok) throw new Error('event_failed');
+                    return ((await r.json()).event || {}).players || [];
+                }).catch(() => { ok = false; return []; }),
+            ]);
+            regs = regsRes;
+            manual = eventRes;
             if (eventId !== rgEventId || (!ok && quiet)) return;
             const memberOptions = regs.filter((rg) => rg.member_id).map((rg) => ({ value: rg.member_id, label: rg.name || rg.member_id }));
             setAdminRegistrationMemberOptionsState({ status: ok ? 'ready' : 'error', options: memberOptions });

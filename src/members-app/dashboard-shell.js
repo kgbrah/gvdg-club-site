@@ -13,6 +13,11 @@ export function selectDashboardTab(tab, context = {}) {
   window.dispatchEvent(new CustomEvent("gvdg:select-dashboard-tab", { detail: { tab, ...context } }));
 }
 
+export function preloadDashboardTab(tab) {
+  if (!tab) return;
+  window.dispatchEvent(new CustomEvent("gvdg:preload-dashboard-tab", { detail: { tab } }));
+}
+
 export function requestLogout() {
   window.dispatchEvent(new CustomEvent("gvdg:member-logout-requested"));
 }
@@ -71,7 +76,12 @@ export function MemberDashboardShell() {
         "aria-current": active ? "page" : undefined,
         "aria-label": unread ? item.label + ", " + unread + " unread" : undefined,
         className: "player-app-nav-btn" + (active ? " active" : ""),
-        type: "button", "data-dtab": key, key, onClick: () => selectDashboardTab(key),
+        type: "button",
+        "data-dtab": key,
+        key,
+        onPointerEnter: () => preloadDashboardTab(key),
+        onFocus: () => preloadDashboardTab(key),
+        onClick: () => selectDashboardTab(key),
       }, [
         h(ICONS[key], { size: 22, strokeWidth: 2.2, "aria-hidden": true, key: "icon" }),
         item.label,

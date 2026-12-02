@@ -46,6 +46,39 @@ const MemberBagPage = lazyPanel(practicePanels, "MemberBagPage");
 // The main tabs' code is fetched in idle time once Home has settled.
 const WARM_PANELS = [MemberPlayPage, MemberSeasonPage, PersonalPlayHistory, MemberRegistrationPanel, MemberMorePage];
 const RESULTS_PANELS = [MemberCompletedEvents, MemberSeasonPage];
+const TAB_PRELOADERS = {
+  play: [MemberPlayPage],
+  season: [MemberSeasonPage, PersonalPlayHistory],
+  events: [MemberRegistrationPanel],
+  more: [MemberMorePage],
+  board: [MemberBoardPanel],
+  tee: [MemberTeeSignsPanel],
+  club: [MemberClubPanel],
+  account: [MemberAccountPage],
+  wallet: [MemberWalletPage],
+  appearance: [MemberAppearancePage],
+  install: [MemberInstallPage],
+  "field-test": [MemberFieldTestPage],
+  messages: [MemberMessagesPanel],
+  marketplace: [MemberMarketplacePage],
+  "lost-found": [MemberLostFoundPage],
+  standings: [ActiveStandingsPanel],
+  leagues: [DoublesLeaguePanel],
+  results: RESULTS_PANELS,
+  community: [MemberCommunityPage],
+  "course-discovery": [MemberCourseDiscovery],
+  practice: [MemberPracticePage],
+  "my-bag": [MemberBagPage],
+  imports: [UdiscHistory],
+};
+
+function preloadTabPanels(tab) {
+  const panels = TAB_PRELOADERS[tab];
+  if (!panels) return;
+  for (const panel of panels) {
+    if (panel && typeof panel.preload === "function") panel.preload().catch(() => {});
+  }
+}
 
 function addVisited(visited, tab) {
   return visited.has(tab) ? visited : new Set(visited).add(tab);
@@ -67,6 +100,13 @@ export function MemberDashboardApp() {
     window.addEventListener("gvdg:dashboard-tab-selected", update);
     update();
     return () => window.removeEventListener("gvdg:dashboard-tab-selected", update);
+  }, []);
+  React.useEffect(() => {
+    const onPreload = (event) => {
+      if (event.detail?.tab) preloadTabPanels(event.detail.tab);
+    };
+    window.addEventListener("gvdg:preload-dashboard-tab", onPreload);
+    return () => window.removeEventListener("gvdg:preload-dashboard-tab", onPreload);
   }, []);
   React.useEffect(() => (token ? warmPanels(WARM_PANELS) : undefined), [token]);
   const opened = (key) => visited.has(key);

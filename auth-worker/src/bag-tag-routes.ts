@@ -70,10 +70,10 @@ function publicLeagueChallenge(row: tags.BagChallengeRow) {
 }
 
 /** One imported league's ladder as the app sees it right now. */
-async function leagueBoard(env: Env, leagueId: number, viewerId: string | null) {
+async function leagueBoard(env: Env, leagueId: number, viewerId: string | null, ctx?: ExecutionContext) {
   const name = await leagueDb.leagueName(env.DB, leagueId);
   if (!name) return null;
-  if (!await ensureLeagueLadder(env, leagueId)) return null;
+  if (!await ensureLeagueLadder(env, leagueId, ctx)) return null;
   const [ladder, moves] = await Promise.all([
     leagueDb.listLadder(env.DB, leagueId),
     leagueDb.listLeagueMoves(env.DB, leagueId),
@@ -100,41 +100,45 @@ async function leagueBoard(env: Env, leagueId: number, viewerId: string | null) 
 }
 
 /** The ladders a member stands on, each with their open and recently closed challenges. */
-async function memberLeagueBoards(env: Env, memberId: string) {
-  const out = [];
-  for (const leagueId of await leagueDb.tagLeagueIds(env.DB)) {
-    const current = await leagueBoard(env, leagueId, memberId);
-    if (!current || !current.mine) continue;
-    const [pending, closed] = await Promise.all([
-      leagueDb.pendingLeagueChallenges(env.DB, leagueId, memberId),
-      leagueDb.recentClosedLeagueChallenges(env.DB, leagueId, memberId),
-    ]);
-    out.push({
-      ...current,
-      challenges: pending.map(publicLeagueChallenge),
-      closed: closed.map(publicLeagueChallenge),
-    });
-  }
-  return out;
+async function memberLeagueBoards(env: Env, memberId: string, ctx?: ExecutionContext) {
+  const leagueIds = await leagueDb.tagLeagueIds(env.DB);
+  const items = await Promise.all(
+    leagueIds.map(async (leagueId) => {
+      const current = await leagueBoard(env, leagueId, memberId, ctx);
+      if (!current || !current.mine) return null;
+      const [pending, closed] = await Promise.all([
+        leagueDb.pendingLeagueChallenges(env.DB, leagueId, memberId),
+        leagueDb.recentClosedLeagueChallenges(env.DB, leagueId, memberId),
+      ]);
+      return {
+        ...current,
+        challenges: pending.map(publicLeagueChallenge),
+        closed: closed.map(publicLeagueChallenge),
+      };
+    }),
+  );
+  return items.filter((item): item is NonNullable<typeof item> => item != null);
 }
 
-async function adminLeagueBoards(env: Env) {
-  const out = [];
-  for (const leagueId of await leagueDb.tagLeagueIds(env.DB)) {
-    const current = await leagueBoard(env, leagueId, null);
-    if (!current) continue;
-    const [pending, closed] = await Promise.all([
-      leagueDb.pendingLeagueChallenges(env.DB, leagueId),
-      leagueDb.recentClosedLeagueChallenges(env.DB, leagueId),
-    ]);
-    out.push({
-      ...current,
-      challenges: pending.map(publicLeagueChallenge),
-      closed: closed.map(publicLeagueChallenge),
-      unlinked: current.holders.filter((holder) => !holder.linked).map((holder) => holder.name),
-    });
-  }
-  return out;
+async function adminLeagueBoards(env: Env, ctx?: ExecutionContext) {
+  const leagueIds = await leagueDb.tagLeagueIds(env.DB);
+  const items = await Promise.all(
+    leagueIds.map(async (leagueId) => {
+      const current = await leagueBoard(env, leagueId, null, ctx);
+      if (!current) return null;
+      const [pending, closed] = await Promise.all([
+        leagueDb.pendingLeagueChallenges(env.DB, leagueId),
+        leagueDb.recentClosedLeagueChallenges(env.DB, leagueId),
+      ]);
+      return {
+        ...current,
+        challenges: pending.map(publicLeagueChallenge),
+        closed: closed.map(publicLeagueChallenge),
+        unlinked: current.holders.filter((holder) => !holder.linked).map((holder) => holder.name),
+      };
+    }),
+  );
+  return items.filter((item): item is NonNullable<typeof item> => item != null);
 }
 
 /** Swap by score on the app ladder only, atomically verifying both ladder tags match. UDisc's next import overwrites this. */
@@ -338,20 +342,23 @@ export async function handleBagTags(
   const member = auth.member;
 
   if (method === "GET" && seg[1] === "mine" && seg.length === 2) {
-    const current = await board(env, true);
+    const [current, leagues] = await Promise.all([
+      board(env, true),
+      memberLeagueBoards(env, member.memberId, ctx),
+    ]);
     const mine = current.holders.find((holder) => holder.memberId === member.memberId) ?? null;
-    const pending = current.series
-      ? await tags.pendingChallenges(env.DB, current.series.id, member.memberId)
-      : [];
-    const waitingRow = current.series
-      ? await tags.requestByMember(env.DB, current.series.id, member.memberId)
-      : null;
+    const [pending, waitingRow] = current.series
+      ? await Promise.all([
+          tags.pendingChallenges(env.DB, current.series.id, member.memberId),
+          tags.requestByMember(env.DB, current.series.id, member.memberId),
+        ])
+      : [[], null];
     return json({
       ...current,
       mine,
       request: waitingRow ? { createdAt: waitingRow.created_at } : null,
       challenges: pending.map(publicChallenge),
-      leagues: await memberLeagueBoards(env, member.memberId),
+      leagues,
     }, 200, origin);
   }
 
@@ -479,14 +486,21 @@ export async function handleAdminBagTags(
   const body = method === "POST" ? ((await readJson(request)) ?? {}) : {};
 
   if (method === "GET" && seg.length === 2) {
-    const current = await board(env, true);
-    const pending = current.series ? await tags.pendingChallenges(env.DB, current.series.id) : [];
-    const requests = current.series ? await tags.listRequests(env.DB, current.series.id) : [];
+    const [current, leagues] = await Promise.all([
+      board(env, true),
+      adminLeagueBoards(env, ctx),
+    ]);
+    const [pending, requests] = current.series
+      ? await Promise.all([
+          tags.pendingChallenges(env.DB, current.series.id),
+          tags.listRequests(env.DB, current.series.id),
+        ])
+      : [[], []];
     return json({
       ...current,
       challenges: pending.map(publicChallenge),
       requests: requests.map(publicRequest),
-      leagues: await adminLeagueBoards(env),
+      leagues,
     }, 200, origin);
   }
 

@@ -11,6 +11,8 @@ import { SIGNUP_LINK } from "../shared/outside-link.js";
 
 const h = React.createElement;
 const CLUB_ORIGIN = { lat: 35.6127, lng: -77.3664 };
+const ORIGIN_CACHE_MS = 5 * 60_000;
+let cachedPlayerOrigin = null;
 
 function eventsTabActive(event) {
   const tab = event?.detail?.tab || currentDashboardTab();
@@ -19,17 +21,24 @@ function eventsTabActive(event) {
 }
 
 function readPlayerOrigin() {
+  if (cachedPlayerOrigin && Date.now() - cachedPlayerOrigin.at < ORIGIN_CACHE_MS) {
+    return Promise.resolve(cachedPlayerOrigin.value);
+  }
   return new Promise((resolve) => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       resolve(null);
       return;
     }
     navigator.geolocation.getCurrentPosition(
-      (position) => resolve({
-        lat: position.coords.latitude,
-        lng: position.coords.longitude,
-        source: "player",
-      }),
+      (position) => {
+        const value = {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+          source: "player",
+        };
+        cachedPlayerOrigin = { at: Date.now(), value };
+        resolve(value);
+      },
       () => resolve(null),
       { enableHighAccuracy: false, maximumAge: 300000, timeout: 8000 },
     );
@@ -97,24 +106,36 @@ export function PdgaEventsSection() {
       { signal: controller.signal },
     ).then((data) => ({ data, source }));
     let sawPlayer = false;
-    load(CLUB_ORIGIN, "club").then(({ data, source }) => {
-      if (!sawPlayer) apply(data, source);
-    }).catch((error) => {
-      if (!cancelled && !sawPlayer && error?.name !== "AbortError") {
-        setState({ status: "error", events: [], source: "club" });
-      }
-    });
-    readPlayerOrigin().then((origin) => {
-      if (cancelled || !origin) return null;
-      return load(origin, "player").then(({ data, source }) => {
+    const warmOrigin = cachedPlayerOrigin && Date.now() - cachedPlayerOrigin.at < ORIGIN_CACHE_MS ? cachedPlayerOrigin.value : null;
+    if (warmOrigin) {
+      load(warmOrigin, "player").then(({ data, source }) => {
         sawPlayer = true;
         apply(data, source);
+      }).catch((error) => {
+        if (!cancelled && error?.name !== "AbortError") {
+          setState((current) => current.events.length ? current : { status: "error", events: [], source: "player" });
+        }
       });
-    }).catch((error) => {
-      if (!cancelled && !sawPlayer && error?.name !== "AbortError") {
-        setState((current) => current.events.length ? current : { status: "error", events: [], source: "club" });
-      }
-    });
+    } else {
+      load(CLUB_ORIGIN, "club").then(({ data, source }) => {
+        if (!sawPlayer) apply(data, source);
+      }).catch((error) => {
+        if (!cancelled && !sawPlayer && error?.name !== "AbortError") {
+          setState({ status: "error", events: [], source: "club" });
+        }
+      });
+      readPlayerOrigin().then((origin) => {
+        if (cancelled || !origin) return null;
+        return load(origin, "player").then(({ data, source }) => {
+          sawPlayer = true;
+          apply(data, source);
+        });
+      }).catch((error) => {
+        if (!cancelled && !sawPlayer && error?.name !== "AbortError") {
+          setState((current) => current.events.length ? current : { status: "error", events: [], source: "club" });
+        }
+      });
+    }
     return () => {
       cancelled = true;
       controller.abort();

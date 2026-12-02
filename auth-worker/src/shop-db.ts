@@ -350,16 +350,26 @@ export async function addStoreOrderLinesAndDecrementStock(db: D1Like, orderId: n
   }
 }
 
-/** Attach each order's line items in one IN-query, grouped in memory. Safe for an empty list. */
+/** Attach each order's line items in chunked IN-queries, grouped in memory. Safe for >100 orders (D1 param limit). */
 async function attachOrderItems(db: D1Like, orders: Record<string, unknown>[]) {
   if (!orders.length) return orders;
   const ids = orders.map((o) => o.id as number);
-  const res = await db.prepare(`SELECT * FROM store_order_items WHERE order_id IN (${ids.map(() => "?").join(",")}) ORDER BY id`).bind(...ids).all();
-  const items = (res?.results ?? []) as Record<string, unknown>[];
+  const chunks: number[][] = [];
+  for (let i = 0; i < ids.length; i += 80) chunks.push(ids.slice(i, i + 80));
+  const pages = await Promise.all(
+    chunks.map((chunk) =>
+      db.prepare(`SELECT * FROM store_order_items WHERE order_id IN (${chunk.map(() => "?").join(",")}) ORDER BY id`)
+        .bind(...chunk)
+        .all(),
+    ),
+  );
   const byOrder = new Map<number, Record<string, unknown>[]>();
-  for (const it of items) {
-    const oid = it.order_id as number;
-    (byOrder.get(oid) ?? byOrder.set(oid, []).get(oid)!).push(it);
+  for (const res of pages) {
+    const items = (res?.results ?? []) as Record<string, unknown>[];
+    for (const it of items) {
+      const oid = it.order_id as number;
+      (byOrder.get(oid) ?? byOrder.set(oid, []).get(oid)!).push(it);
+    }
   }
   return orders.map((o) => ({ ...o, items: byOrder.get(o.id as number) ?? [] }));
 }

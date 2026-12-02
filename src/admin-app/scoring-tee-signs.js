@@ -75,6 +75,7 @@ function TeeSignCard({ authBase, candidateId, hole, layout, officialId, players,
   return h("div", { className: "ts-strip-card" }, [
     h(HoleMap, {
       compact: true,
+      disableHeatmap: true,
       hole: {
         distance_ft: distance,
         hole: holeNumber,

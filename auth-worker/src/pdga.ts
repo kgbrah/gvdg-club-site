@@ -375,19 +375,33 @@ async function enrichFromLiveApi(env: Env, baseStats: PdgaStats, links: readonly
   const ratedDescending: number[] = [];
   const pendingStatFetches: { playRound: PdgaPlayRound; eventRound: PdgaRound | null; scoreId: number; completed: boolean }[] = [];
 
-  for (const link of links) {
-    const isCompleted = Number(link.watch_completed) === 1 || (Boolean(link.event_end) && link.event_end < today);
-    const playerRes = await fetchPdgaLivePlayer(liveEnv, Number(link.result_id), now, isCompleted).catch(() => null);
+  // Fetch per-event player results in bounded parallel batches of 4 instead of sequentially.
+  const fetchedLinks: { link: MatchedLinkRow; isCompleted: boolean; playerRes: Awaited<ReturnType<typeof fetchPdgaLivePlayer>>; eventMeta: Awaited<ReturnType<typeof fetchPdgaLiveEvent>> }[] = [];
+  for (let i = 0; i < links.length; i += 4) {
+    const batch = links.slice(i, i + 4);
+    const settled = await Promise.all(
+      batch.map(async (link) => {
+        const isCompleted = Number(link.watch_completed) === 1 || (Boolean(link.event_end) && link.event_end < today);
+        const [playerRes, eventMeta] = await Promise.all([
+          fetchPdgaLivePlayer(liveEnv, Number(link.result_id), now, isCompleted).catch(() => null),
+          link.watch_name
+            ? Promise.resolve(null)
+            : fetchPdgaLiveEvent(liveEnv, Number(link.event_id), now, isCompleted).catch(() => null),
+        ]);
+        return { link, isCompleted, playerRes, eventMeta };
+      }),
+    );
+    fetchedLinks.push(...settled);
+  }
+
+  for (const { link, isCompleted, playerRes, eventMeta } of fetchedLinks) {
     if (!playerRes || !playerRes.scores.length) continue;
 
     let tournamentName = link.watch_name;
     let eventDate = link.event_start || playerRes.scores[0]?.roundDate || "";
-    if (!tournamentName) {
-      const eventMeta = await fetchPdgaLiveEvent(liveEnv, Number(link.event_id), now, isCompleted).catch(() => null);
-      if (eventMeta) {
-        tournamentName = eventMeta.name;
-        if (!eventDate) eventDate = eventMeta.startDate;
-      }
+    if (!tournamentName && eventMeta) {
+      tournamentName = eventMeta.name;
+      if (!eventDate) eventDate = eventMeta.startDate;
     }
     const resolvedName = tournamentName || `PDGA Event #${link.event_id}`;
     const division = playerRes.division || link.division;
@@ -487,13 +501,21 @@ async function enrichFromLiveApi(env: Env, baseStats: PdgaStats, links: readonly
 
   let obCount = 0;
   let obHoles = 0;
-  for (const task of pendingStatFetches) {
-    const statItems = await fetchPdgaLiveScoreStats(liveEnv, task.scoreId, now, task.completed).catch(() => null);
-    if (!statItems?.length) continue;
-    const ob = applyPdgaLiveStatsToTotals(task.playRound.breakdown, statItems);
-    obCount += ob.obCount;
-    obHoles += ob.obHoles;
-    if (task.eventRound) task.eventRound.stats = roundThrowStats(statItems, ob);
+  for (let i = 0; i < pendingStatFetches.length; i += 4) {
+    const batch = pendingStatFetches.slice(i, i + 4);
+    const settled = await Promise.all(
+      batch.map(async (task) => ({
+        task,
+        statItems: await fetchPdgaLiveScoreStats(liveEnv, task.scoreId, now, task.completed).catch(() => null),
+      })),
+    );
+    for (const { task, statItems } of settled) {
+      if (!statItems?.length) continue;
+      const ob = applyPdgaLiveStatsToTotals(task.playRound.breakdown, statItems);
+      obCount += ob.obCount;
+      obHoles += ob.obHoles;
+      if (task.eventRound) task.eventRound.stats = roundThrowStats(statItems, ob);
+    }
   }
 
   const recentRated = ratedDescending.slice(0, RECENT_RATED_ROUNDS);
@@ -561,7 +583,9 @@ export async function handlePdgaStats(request: Request, env: Env, origin: string
 
   if (!fresh && cachedPlayer !== undefined && annualCached && liveCached) {
     const base = statsFromPlayer(pdga, cachedPlayer);
-    if (cachedPlayer) base.annual_stats = await lookupPdgaPlayerStats(apiEnv, pdga, targetYears, now).catch(() => []);
+    if (cachedPlayer) {
+      base.annual_stats = targetYears.flatMap((year) => cachedAnnual.get(year) ?? []);
+    }
     const enriched = await enrichFromLiveApi(env, base, links, now).catch(() => base);
     return json(enriched, 200, origin, headers);
   }

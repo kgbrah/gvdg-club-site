@@ -48,37 +48,43 @@ function actionIcon() {
 }
 
 export function UDiscExportDetails(props) {
-  const scorecard = parseUdiscScorecard(props.scorecard);
+  const [open, setOpen] = React.useState(false);
   const link = udiscDeepLink(props.courseId);
+  const scorecard = React.useMemo(() => parseUdiscScorecard(props.scorecard), [props.scorecard]);
   if (!link || !scorecard.length) return null;
-  const total = scorecardTotal(scorecard);
+  const total = open ? scorecardTotal(scorecard) : null;
   const label = props.label || "Add to UDisc";
 
-  return h("details", { className: "udisc-export" }, [
+  return h("details", {
+    className: "udisc-export",
+    onToggle: (event) => setOpen(Boolean(event.currentTarget.open)),
+  }, [
     h("summary", { key: "summary" }, label),
-    h(
-      "p",
-      { className: "udisc-export-note", key: "note" },
-      "UDisc has no round import. Open a scorecard on this course, then enter these scores:",
-    ),
-    h("div", { className: "udisc-export-strip", key: "strip" }, scorecard.map((hole) =>
+    open ? h(React.Fragment, { key: "body" }, [
       h(
-        "span",
-        {
-          className: "udisc-hole",
-          key: hole.hole,
-          title: `Hole ${hole.hole}${typeof hole.par === "number" ? ` - par ${hole.par}` : ""}`,
-        },
-        [
-          h("b", { key: "hole" }, `H${hole.hole}`),
-          h("span", { key: "score" }, String(hole.strokes)),
-        ],
+        "p",
+        { className: "udisc-export-note", key: "note" },
+        "UDisc has no round import. Open a scorecard on this course, then enter these scores:",
       ),
-    )),
-    h("p", { className: "udisc-export-total", key: "total" }, `Total ${total.strokes} (${toParText(total.toPar)}) - ${total.holes} holes`),
-    h("a", { className: "udisc-export-btn", href: link, key: "link", rel: "noopener noreferrer", target: "_blank" }, [
-      "Open in UDisc",
-      actionIcon(),
-    ]),
+      h("div", { className: "udisc-export-strip", key: "strip" }, scorecard.map((hole) =>
+        h(
+          "span",
+          {
+            className: "udisc-hole",
+            key: hole.hole,
+            title: `Hole ${hole.hole}${typeof hole.par === "number" ? ` - par ${hole.par}` : ""}`,
+          },
+          [
+            h("b", { key: "hole" }, `H${hole.hole}`),
+            h("span", { key: "score" }, String(hole.strokes)),
+          ],
+        ),
+      )),
+      h("p", { className: "udisc-export-total", key: "total" }, `Total ${total.strokes} (${toParText(total.toPar)}) - ${total.holes} holes`),
+      h("a", { className: "udisc-export-btn", href: link, key: "link", rel: "noopener noreferrer", target: "_blank" }, [
+        "Open in UDisc",
+        actionIcon(),
+      ]),
+    ]) : null,
   ]);
 }
