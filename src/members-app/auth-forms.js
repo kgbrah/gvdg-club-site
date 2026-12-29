@@ -10,10 +10,13 @@ function request(eventName, detail = {}) {
   window.dispatchEvent(new CustomEvent(eventName, { detail }));
 }
 
-function FormGroup({ label, htmlFor, hint, children }) {
+function FormGroup({ label, htmlFor, hint, children, skipDescribe }) {
+  const control = !skipDescribe && hint
+    ? React.cloneElement(children, { "aria-describedby": htmlFor + "Hint", key: "input" })
+    : React.cloneElement(children, { key: "input" });
   return h("div", { className: "form-group" }, [
     h("label", { className: "form-label", htmlFor, key: "label" }, label),
-    React.cloneElement(children, { ...(hint ? { "aria-describedby": htmlFor + "Hint" } : {}), key: "input" }),
+    control,
     hint ? h("p", { className: "form-hint", id: htmlFor + "Hint", key: "hint" }, hint) : null,
   ]);
 }
@@ -32,12 +35,12 @@ function ErrorMessage({ form, state }) {
     className: `login-error${state.error ? " show" : ""}`,
     "data-react-auth-error": form,
     "data-react-auth-error-state": state.error ? "shown" : "empty",
-    role: state.error ? "alert" : undefined,
-    "aria-live": "polite",
+    role: state.error ? "alert" : "status",
   }, state.error);
 }
 
 export function LoginForm({ active, supportsPasskeys, state, onValuesChange }) {
+  const [showPin, setShowPin] = React.useState(false);
   const identifier = state.values.identifier || "";
   const pin = state.values.pin || "";
   const busy = Boolean(state.busyAction);
@@ -55,7 +58,7 @@ export function LoginForm({ active, supportsPasskeys, state, onValuesChange }) {
     },
   }, [
     h(FormGroup, {
-      label: "PDGA #, UDisc username or email",
+      label: "Email, PDGA #, or UDisc username",
       htmlFor: "identifierInput",
       hint: "Whichever you registered with the club",
       key: "identifier",
@@ -65,7 +68,11 @@ export function LoginForm({ active, supportsPasskeys, state, onValuesChange }) {
       id: "identifierInput",
       name: "identifier",
       autoComplete: "username",
-      placeholder: "12345 or UDisc handle",
+      autoCorrect: "off",
+      autoCapitalize: "none",
+      spellCheck: false,
+      enterKeyHint: "next",
+      placeholder: "email@example.com, 12345, or UDisc handle",
       value: identifier,
       onChange: (event) => onValuesChange("login", { identifier: event.target.value }),
     })),
@@ -73,19 +80,39 @@ export function LoginForm({ active, supportsPasskeys, state, onValuesChange }) {
       label: "PIN",
       htmlFor: "pinInput",
       hint: "New? Use the PIN you chose when you applied, or the temporary one from an admin",
+      skipDescribe: true,
       key: "pin",
-    }, h("input", {
-      type: "password",
-      className: "form-input",
-      id: "pinInput",
-      name: "pin",
-      inputMode: "numeric",
-      autoComplete: "current-password",
-      maxLength: 4,
-      placeholder: "4-digit PIN",
-      value: pin,
-      onChange: (event) => onValuesChange("login", { pin: event.target.value }),
-    })),
+    }, h("div", { className: "pin-input-wrap", style: { position: "relative", display: "flex", alignItems: "center" } }, [
+      h("input", {
+        type: showPin ? "text" : "password",
+        className: "form-input",
+        id: "pinInput",
+        name: "pin",
+        "aria-describedby": "pinInputHint",
+        inputMode: "numeric",
+        autoComplete: "current-password",
+        enterKeyHint: "done",
+        maxLength: 4,
+        placeholder: "4-digit PIN",
+        style: { paddingRight: "4.2rem" },
+        value: pin,
+        key: "pin-field",
+        onChange: (event) => onValuesChange("login", { pin: event.target.value }),
+      }),
+      h("button", {
+        type: "button",
+        className: "pin-visibility-btn",
+        "aria-pressed": String(showPin),
+        "aria-label": showPin ? "Hide PIN" : "Show PIN",
+        key: "pin-toggle",
+        style: {
+          position: "absolute", right: "0.4rem", minHeight: "36px", minWidth: "48px",
+          background: "transparent", border: "0", color: "var(--text-muted)",
+          fontSize: "0.82rem", fontWeight: 700, cursor: "pointer",
+        },
+        onClick: () => setShowPin((v) => !v),
+      }, showPin ? "Hide" : "Show"),
+    ])),
     h("button", { type: "submit", className: "login-btn", disabled: busy, "data-react-auth-action": "login", key: "login" }, loginBusy ? "Please wait…" : "Log In"),
     h(ErrorMessage, { form: "login", state, key: "error" }),
     h("button", {
@@ -173,7 +200,7 @@ export function ApplyForm({ active, state, onValuesChange }) {
     }, label))),
     h("p", { className: "login-subtitle", key: "copy" }, guest
       ? guestSpotsText(spots) + " An admin approves you, then you sign in with your email and PIN."
-      : "Pick a PDGA # or UDisc name and a PIN. An admin approves you, then you can log in."),
+      : "Enter your email (plus PDGA # or UDisc if you have one) and choose a PIN. An admin approves you, then you can log in."),
     h(FormGroup, { label: "Name", htmlFor: "applyNameInput", key: "name" }, h("input", {
       type: "text",
       className: "form-input",
@@ -184,7 +211,7 @@ export function ApplyForm({ active, state, onValuesChange }) {
       value: name,
       onChange: (event) => onValuesChange("apply", { name: event.target.value }),
     })),
-    h(FormGroup, { label: guest ? "PDGA # (optional)" : "PDGA #", htmlFor: "applyPdgaInput", hint: guest ? undefined : "Need PDGA # or UDisc", key: "pdga" }, h("input", {
+    h(FormGroup, { label: "PDGA # (optional)", htmlFor: "applyPdgaInput", key: "pdga" }, h("input", {
       type: "text",
       className: "form-input",
       id: "applyPdgaInput",
@@ -193,23 +220,29 @@ export function ApplyForm({ active, state, onValuesChange }) {
       value: pdgaNo,
       onChange: (event) => onValuesChange("apply", { pdgaNo: event.target.value }),
     })),
-    h(FormGroup, { label: guest ? "UDisc username (optional)" : "UDisc username", htmlFor: "applyUdiscInput", key: "udisc" }, h("input", {
+    h(FormGroup, { label: "UDisc username (optional)", htmlFor: "applyUdiscInput", key: "udisc" }, h("input", {
       type: "text",
       className: "form-input",
       id: "applyUdiscInput",
+      autoCapitalize: "none",
+      autoCorrect: "off",
+      spellCheck: false,
       maxLength: 50,
       value: udisc,
       onChange: (event) => onValuesChange("apply", { udisc: event.target.value }),
     })),
     h(FormGroup, {
       label: "Email", htmlFor: "applyEmailInput", key: "email",
-      hint: guest ? "You sign in with it, and it's how you reset a forgotten PIN. Never shown publicly." : "It's how you reset a forgotten PIN yourself. Never shown publicly.",
+      hint: "You can sign in with it and use it to reset a forgotten PIN. Never shown publicly.",
     }, h("input", {
       type: "email",
       className: "form-input",
       id: "applyEmailInput",
       name: "email",
       autoComplete: "email",
+      autoCapitalize: "none",
+      autoCorrect: "off",
+      spellCheck: false,
       maxLength: 120,
       required: true,
       value: email,

@@ -1,4 +1,5 @@
 import React from "react";
+import { createPortal } from "react-dom";
 import { useAccessibleDialog } from "../shared/a11y.js";
 
 const h = React.createElement;
@@ -70,7 +71,7 @@ export function MemberDialogs() {
   if (!dialog) return null;
   const confirmClass = `member-dialog-btn primary${dialog.tone === "danger" ? " danger" : ""}`;
 
-  return h("div", {
+  const modal = h("div", {
     className: "member-dialog-overlay active",
     "data-a11y-overlay": "true",
     role: "presentation",
@@ -93,4 +94,5 @@ export function MemberDialogs() {
       h("button", { type: "button", className: confirmClass, onClick: () => settle(true), key: "confirm" }, dialog.confirmText),
     ]),
   ]));
+  return typeof document !== "undefined" && document.body ? createPortal(modal, document.body) : modal;
 }

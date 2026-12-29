@@ -121,7 +121,16 @@ function OrderCard({ order }) {
     return () => window.removeEventListener("gvdg:admin-order-action-result", update);
   }, [pendingRequest]);
 
-  function requestSave() {
+  async function requestSave() {
+    if (status === "cancelled" && order.status !== "cancelled") {
+      const confirmed = await adminConfirm({
+        title: "Cancel order",
+        message: `Cancel order #${order.id || "?"}? Paid store-credit orders will be refunded and restocked.`,
+        confirmText: "Cancel order",
+        danger: true,
+      });
+      if (!confirmed) return;
+    }
     const id = requestId(order.id, "save");
     setPendingRequest(id);
     dispatchRequest("gvdg:admin-order-save-request", {

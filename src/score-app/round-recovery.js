@@ -61,7 +61,13 @@ export function createRoundJournal(storage, scope, { now = Date.now, uuid = () =
   const encodedScope = encodeURIComponent(scope.key);
   const prefix = JOURNAL + encodedScope + ":";
   const lockKey = JOURNAL + "submitted:" + encodedScope;
-  const read = (key) => JSON.parse(storage.getItem(key) || "null");
+  const read = (key) => {
+    try {
+      return JSON.parse(storage.getItem(key) || "null");
+    } catch {
+      return null;
+    }
+  };
   const keyFor = (item) => prefix + item.id;
   const write = (item) => storage.setItem(keyFor(item), JSON.stringify(item));
 

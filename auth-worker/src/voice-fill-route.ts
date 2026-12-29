@@ -11,15 +11,22 @@ import {
   voiceForm,
 } from "./voice-fill.js";
 
-export const MAX_AUDIO_BYTES = 8_000_000;
+export const MAX_AUDIO_BYTES = 4_000_000;
 const WHISPER_MODELS = ["@cf/openai/whisper-large-v3-turbo", "@cf/openai/whisper"] as const;
 
 function bytesToBase64(bytes: Uint8Array): string {
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  // Use 3-byte aligned chunks (24,576 bytes) so each chunk encodes cleanly without building a huge intermediate binary string.
+  const CHUNK = 24_576;
+  const out: string[] = [];
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    const slice = bytes.subarray(i, i + CHUNK);
+    let binary = "";
+    for (let j = 0; j < slice.length; j += 0x2000) {
+      binary += String.fromCharCode(...slice.subarray(j, j + 0x2000));
+    }
+    out.push(btoa(binary));
   }
-  return btoa(binary);
+  return out.join("");
 }
 
 function whisperText(out: unknown): string {

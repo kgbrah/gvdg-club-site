@@ -40,10 +40,23 @@ const h = React.createElement;
 // "Recently returned" (Lost & Found): data from the inbox summary Home already loads; code only when needed.
 const ReturnedHomeCard = React.lazy(() => import("./returned-home-card.js").then((module) => ({ default: module.ReturnedHomeCard })));
 
+class OptionalCardBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { failed: false };
+  }
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
 function HomeReturned({ token }) {
   const recent = useInboxSummary(token).lostFound?.recent || [];
   if (!recent.length) return null;
-  return h(React.Suspense, { fallback: null }, h(ReturnedHomeCard, { recent }));
+  return h(OptionalCardBoundary, null, h(React.Suspense, { fallback: null }, h(ReturnedHomeCard, { recent })));
 }
 
 function initials(name) {

@@ -7,14 +7,15 @@
     <script>try{var h=location.hostname,a=/(^|\.)greenvillediscgolf\.com$/.test(h)?'https://auth.greenvillediscgolf.com':/^(localhost|127\.0\.0\.1|(www\.)?gvdgclub\.com)$/.test(h)?'':'https://auth.gvdgclub.com';if(a){var l=document.createElement('link');l.rel='preconnect';l.href=a;l.crossOrigin='anonymous';document.head.appendChild(l)}}catch(e){}</script>
     <title>Members Directory | Greenville Disc Golf Club</title>
     <meta name="theme-color" content="#1A1A2E">
+    <meta name="color-scheme" content="light dark">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="GVDG Club">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="icon" type="image/png" href="img/logo-small.png">
-    <link rel="manifest" href="site.webmanifest?v=179">
+    <link rel="manifest" href="site.webmanifest?v=180">
     <link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
-    <link rel="modulepreload" href="members-app/members-app.js?v=252">
+    <link rel="modulepreload" href="members-app/members-app.js?v=253">
     <link rel="stylesheet" href="tokens.css">
     <script>try{var m=localStorage.getItem('theme')||'light';if(m==='dark')document.documentElement.setAttribute('data-theme','dark');var c=m==='dark'?'#0F0F1E':'#1A1A2E';var tags=document.getElementsByTagName('meta');for(var i=0;i<tags.length;i++){if(tags[i].getAttribute('name')==='theme-color')tags[i].setAttribute('content',c)}}catch(e){}</script>
     <!-- Start-up safety net: Reload instead of a blank page if the app can't start (iPhone home-screen apps have no reload button). -->
@@ -23,7 +24,7 @@
 
 
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        html { overflow-x: hidden; }
+        html { overflow-x: clip; }
         
 
         body {
@@ -32,7 +33,7 @@
             min-height: 100vh;
             color: var(--text-primary);
             position: relative;
-            overflow-x: hidden;
+            overflow-x: clip;
         }
 
         body::before {
@@ -398,8 +399,10 @@
     <link rel="stylesheet" href="camera.css">
 </head>
 <body data-auth-base="">
+    <a class="skip-link" href="#main">Skip to content</a>
     <div id="membersReactPageChrome"></div>
 
+    <main id="main">
     <div class="login-gate" id="membersReactAuthGate"></div>
 
     <div class="members-content">
@@ -1997,9 +2000,10 @@
             <p>© 2026 Greenville Disc Golf Club | <a href="index.html">Return to Main Site</a></p>
         </footer>
     </div>
+    </main>
 
     <div id="membersReactDialogsApp"></div>
     <div id="crottsReactApp"></div>
-    <script type="module" src="members-app/members-app.js?v=252"></script>
+    <script type="module" src="members-app/members-app.js?v=253"></script>
 </body>
 </html>

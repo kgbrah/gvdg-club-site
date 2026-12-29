@@ -100,7 +100,8 @@ export function storedClubMode() {
 export function statusBarColor(theme, mode) {
   const token = theme?.glassOnly ? "" : theme?.tokens?.["bg-secondary"];
   if (HEX.test(String(token || ""))) return token;
-  return (theme?.mode || mode) === "dark" ? CLUB_STATUS_COLOR_DARK : CLUB_STATUS_COLOR;
+  const effectiveMode = theme?.glassOnly ? mode : (theme?.mode || mode);
+  return effectiveMode === "dark" ? CLUB_STATUS_COLOR_DARK : CLUB_STATUS_COLOR;
 }
 
 export function paintStatusBar(theme, mode) {

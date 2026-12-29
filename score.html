@@ -6,13 +6,14 @@
     <!-- Connect to a cross-origin API right away (on gvdgclub.com the API is same-origin at /api). -->
     <script>try{var h=location.hostname,a=/(^|\.)greenvillediscgolf\.com$/.test(h)?'https://auth.greenvillediscgolf.com':/^(localhost|127\.0\.0\.1|(www\.)?gvdgclub\.com)$/.test(h)?'':'https://auth.gvdgclub.com';if(a){var l=document.createElement('link');l.rel='preconnect';l.href=a;l.crossOrigin='anonymous';document.head.appendChild(l)}}catch(e){}</script>
     <meta name="theme-color" content="#1A1A2E">
+    <meta name="color-scheme" content="light dark">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="GVDG Club">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>Live Scoring · Greenville Disc Golf Club</title>
     <link rel="icon" type="image/png" href="img/logo-small.png">
-    <link rel="manifest" href="site.webmanifest?v=179">
+    <link rel="manifest" href="site.webmanifest?v=180">
     <link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
     <script src="pwa.js" defer></script>
     <link rel="stylesheet" href="tokens.css">
@@ -914,7 +915,7 @@
         .install-coach-copy p { margin: 0.2rem 0 0; color: var(--text-muted); font-size: 0.82rem; line-height: 1.35; }
         .install-coach-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; }
         .install-coach-btn, .install-coach-dismiss { min-height: 40px; border-radius: 8px; padding: 0.35rem 0.8rem; font-weight: 700; cursor: pointer; }
-        .install-coach-btn { border: 1px solid var(--green); background: var(--green); color: var(--bg-secondary); }
+        .install-coach-btn { border: 1px solid var(--green); background: var(--green); color: var(--light); }
         a.install-coach-btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
         .install-coach-hint { margin: 0; color: var(--text-muted); font-size: 0.78rem; line-height: 1.35; }
         .install-coach-dismiss { border: 1px solid var(--border-color); background: var(--bg-tertiary); color: var(--text-secondary); }
@@ -1169,11 +1170,12 @@
     <link rel="stylesheet" href="score-polish.css">
 </head>
 <body data-api-base="">
+    <a class="skip-link" href="#app">Skip to content</a>
     <div id="scoreRoot"></div>
     <div id="scoreReactNotificationsApp"></div>
     <div id="scoreReactLeaderboardSheetApp"></div>
     <div id="scoreReactManagePlayersSheetApp"></div>
     <div id="scoreReactDialogsApp"></div>
-    <script type="module" src="score-app/score-app.js?v=258"></script>
+    <script type="module" src="score-app/score-app.js?v=259"></script>
 </body>
 </html>

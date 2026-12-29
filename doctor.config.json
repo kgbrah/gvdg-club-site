@@ -1,6 +1,7 @@
 {
   "ignore": {
     "files": [
+      ".claude/**",
       ".pages-dist/**",
       ".github/**",
       "admin-app/**",
@@ -14,7 +15,10 @@
       "tee-sign-preview-app/**",
       "tests/**",
       "*.html",
-      "*.js",
+      "boot-rescue.js",
+      "pwa.js",
+      "ryder-cup.js",
+      "sw.js",
       "*.mjs"
     ],
     "overrides": []

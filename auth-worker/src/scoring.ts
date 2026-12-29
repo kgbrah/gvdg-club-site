@@ -32,6 +32,7 @@ export interface PlayerState {
   throwAt?: number;
   removed?: boolean; // tombstoned (accidental join / left early / no-show): kept in the array so positional
   // indexes never shift under live scorers, but filtered out of the card, snapshot, and standings.
+  dnf?: boolean; // soft-DNF: player dropped out mid-round; recorded scores preserved for reference.
 }
 
 export const DEFAULT_CARD_SIZE = 4;
@@ -190,7 +191,7 @@ function parseOutcome(matchResult: string | null | undefined): string | null {
     return null;
   }
 }
-const isWinOutcome = (o: string | null): boolean => o === "won" || o === "leading";
+const isWinOutcome = (o: string | null): boolean => o === "won";
 const isTieOutcome = (o: string | null): boolean => o === "draw";
 // Matchplay points: 2 for a win, 1 for a tie, 0 for a loss.
 const matchplayPoints = (o: string | null): number => (isWinOutcome(o) ? 2 : isTieOutcome(o) ? 1 : 0);

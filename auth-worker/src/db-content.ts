@@ -75,14 +75,19 @@ export async function createFundraiser(db: D1Like, f: FundraiserInput) {
 export type FundraiserPatch = { title?: string | null; body_md?: string | null; goal_cents?: number | null; raised_cents?: number | null; paypal_url?: string | null; status?: string | null; starts_at?: string | null; ends_at?: string | null };
 
 export async function updateFundraiser(db: D1Like, id: number, f: FundraiserPatch) {
-  return db
-    .prepare(
-      `UPDATE fundraisers SET title=COALESCE(?,title), body_md=COALESCE(?,body_md), goal_cents=COALESCE(?,goal_cents),
-        raised_cents=COALESCE(?,raised_cents), paypal_url=COALESCE(?,paypal_url), status=COALESCE(?,status),
-        starts_at=COALESCE(?,starts_at), ends_at=COALESCE(?,ends_at) WHERE id=? RETURNING *`,
-    )
-    .bind(f.title ?? null, f.body_md ?? null, f.goal_cents ?? null, f.raised_cents ?? null, f.paypal_url ?? null, f.status ?? null, f.starts_at ?? null, f.ends_at ?? null, id)
-    .first();
+  const sets: string[] = [];
+  const binds: unknown[] = [];
+  if (f.title !== undefined) { sets.push("title = ?"); binds.push(f.title); }
+  if (f.body_md !== undefined) { sets.push("body_md = ?"); binds.push(f.body_md); }
+  if (f.goal_cents !== undefined) { sets.push("goal_cents = ?"); binds.push(f.goal_cents); }
+  if (f.raised_cents !== undefined) { sets.push("raised_cents = ?"); binds.push(f.raised_cents); }
+  if (f.paypal_url !== undefined) { sets.push("paypal_url = ?"); binds.push(f.paypal_url); }
+  if (f.status !== undefined) { sets.push("status = ?"); binds.push(f.status); }
+  if (f.starts_at !== undefined) { sets.push("starts_at = ?"); binds.push(f.starts_at); }
+  if (f.ends_at !== undefined) { sets.push("ends_at = ?"); binds.push(f.ends_at); }
+  if (!sets.length) return getFundraiser(db, id);
+  binds.push(id);
+  return db.prepare(`UPDATE fundraisers SET ${sets.join(", ")} WHERE id = ? RETURNING *`).bind(...binds).first();
 }
 
 export async function deleteFundraiser(db: D1Like, id: number) {
@@ -116,12 +121,16 @@ export async function createMeeting(db: D1Like, m: MeetingInput) {
 export type MeetingPatch = { date?: string | null; title?: string | null; minutes_md?: string | null; action_items?: string | null; attendees?: string | null };
 
 export async function updateMeeting(db: D1Like, id: number, m: MeetingPatch) {
-  return db
-    .prepare(
-      "UPDATE meetings SET date=COALESCE(?,date), title=COALESCE(?,title), minutes_md=COALESCE(?,minutes_md), action_items=COALESCE(?,action_items), attendees=COALESCE(?,attendees) WHERE id=? RETURNING *",
-    )
-    .bind(m.date ?? null, m.title ?? null, m.minutes_md ?? null, m.action_items ?? null, m.attendees ?? null, id)
-    .first();
+  const sets: string[] = [];
+  const binds: unknown[] = [];
+  if (m.date !== undefined) { sets.push("date = ?"); binds.push(m.date); }
+  if (m.title !== undefined) { sets.push("title = ?"); binds.push(m.title); }
+  if (m.minutes_md !== undefined) { sets.push("minutes_md = ?"); binds.push(m.minutes_md); }
+  if (m.action_items !== undefined) { sets.push("action_items = ?"); binds.push(m.action_items); }
+  if (m.attendees !== undefined) { sets.push("attendees = ?"); binds.push(m.attendees); }
+  if (!sets.length) return getMeeting(db, id);
+  binds.push(id);
+  return db.prepare(`UPDATE meetings SET ${sets.join(", ")} WHERE id = ? RETURNING *`).bind(...binds).first();
 }
 
 export async function deleteMeeting(db: D1Like, id: number) {

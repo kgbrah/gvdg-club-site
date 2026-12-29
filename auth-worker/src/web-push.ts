@@ -94,19 +94,30 @@ export async function encryptWebPush(message: Uint8Array, clientPublicKey: Uint8
   return concat(header, cipher);
 }
 
+const vapidKeyCache = new WeakMap<Uint8Array, Promise<CryptoKey>>();
+
+function importVapidPrivateKey(raw: Uint8Array): Promise<CryptoKey> {
+  const cached = vapidKeyCache.get(raw);
+  if (cached) return cached;
+  const imported = crypto.subtle.importKey(
+    "pkcs8",
+    asBuf(raw),
+    { name: "ECDSA", namedCurve: "P-256" },
+    false,
+    ["sign"],
+  );
+  vapidKeyCache.set(raw, imported);
+  imported.catch(() => vapidKeyCache.delete(raw));
+  return imported;
+}
+
 export async function vapidAuthorization(endpoint: string, keys: PushCryptoKeys): Promise<string> {
   const aud = new URL(endpoint).origin;
   const exp = Math.floor(Date.now() / 1000) + 12 * 60 * 60;
   const header = b64url(text.encode(JSON.stringify({ typ: "JWT", alg: "ES256" })));
   const payload = b64url(text.encode(JSON.stringify({ aud, exp, sub: "mailto:greenvillediscgolf@gmail.com" })));
   const signingInput = `${header}.${payload}`;
-  const privateKey = await crypto.subtle.importKey(
-    "pkcs8",
-    asBuf(keys.privateKey),
-    { name: "ECDSA", namedCurve: "P-256" },
-    false,
-    ["sign"],
-  );
+  const privateKey = await importVapidPrivateKey(keys.privateKey);
   const signature = new Uint8Array(await crypto.subtle.sign(
     { name: "ECDSA", hash: "SHA-256" },
     privateKey,

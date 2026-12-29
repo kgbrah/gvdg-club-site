@@ -425,12 +425,8 @@ export function installMemberAuthController() {
       showAuthError("apply", "Enter your name.");
       return;
     }
-    if (!guest && !pdgaNo && !udisc) {
-      showAuthError("apply", "Enter a PDGA # or UDisc username.");
-      return;
-    }
-    if (guest && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-      showAuthError("apply", "Enter a valid email. You sign in with it.");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      showAuthError("apply", "Enter a valid email. You can sign in and reset a forgotten PIN with it.");
       return;
     }
     const phoneDigits = phone.replace(/\D/g, "");
@@ -439,10 +435,6 @@ export function installMemberAuthController() {
       : phoneDigits.length >= 10;
     if (guest && !phoneOk) {
       showAuthError("apply", "Enter a valid phone number.");
-      return;
-    }
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-      showAuthError("apply", "Enter a valid email. It's how you reset a forgotten PIN.");
       return;
     }
     if (!/^\d{4}$/.test(pin)) {
@@ -460,7 +452,7 @@ export function installMemberAuthController() {
       if (response.status === 201) {
         const data = await response.json().catch(() => ({}));
         setAuthFormValues("apply", { pin: "", confirmPin: "" });
-        setAuthFormValues("login", { identifier: pdgaNo || udisc || (guest ? email : ""), pin: "" });
+        setAuthFormValues("login", { identifier: pdgaNo || udisc || email || "", pin: "" });
         // Dues checkout / push opt-in are credential-gated server-side: with neither available the flow is unchanged.
         const pushKey = pushSupported() ? data.pushPublicKey : null;
         if (data.payToken && data.application?.id && (data.duesOnline || pushKey)) {
@@ -516,9 +508,17 @@ export function installMemberAuthController() {
         applyProfile(data);
         if (data.mustChangePin) showPinChange();
         else showMembersContent(data.name || storageGet(NAME_KEY));
-      } else {
+      } else if (response.status === 401 || response.status === 403) {
         logout();
         if (String(window.location.hash || "").toLowerCase() === "#forgot-pin") openReset();
+      } else {
+        const offlineSub = memberTokenSubject(token);
+        if (offlineSub && !memberTokenExpired(token)) {
+          applyProfile({ sub: offlineSub, name: storageGet(NAME_KEY) || "Member", pdgaNo: storageGet(PDGA_KEY) || null });
+          showMembersContent(storageGet(NAME_KEY));
+        } else {
+          showLogin();
+        }
       }
     } catch {
       const offlineSub = memberTokenSubject(token);

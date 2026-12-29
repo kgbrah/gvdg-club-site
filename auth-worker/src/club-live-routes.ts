@@ -365,8 +365,12 @@ export async function handleClubLive(
     });
   }
 
-  // Round control stays admin-only: start, finalize, cancel, and the round-scoped hole override.
-  if (method === "POST" && (sub === "start" || sub === "finalize" || sub === "cancel" || sub === "override")) {
+  // Round control stays admin-only: start, finalize, cancel, override, plus mid-round & post-final recovery controls.
+  const ADMIN_LIVE_ACTIONS = new Set([
+    "start", "finalize", "cancel", "override",
+    "add-player", "remove", "move-card", "pairs", "unlock-card", "reopen", "change-layout",
+  ]);
+  if (method === "POST" && sub && ADMIN_LIVE_ACTIONS.has(sub)) {
     const gate = await adminGate(request, env, origin);
     if (gate instanceof Response) return gate;
 
@@ -393,6 +397,58 @@ export async function handleClubLive(
       const r = await stub.fetch("https://do/finalize", { method: "POST", headers: { "X-Auth-Admin": "true" }, body: JSON.stringify({ ...body, force }) });
       const data = await r.json().catch(() => ({}));
       if (r.status === 200) await dropLiveRound(env, "event:" + eid);
+      return json(data, r.status, origin);
+    }
+    if (sub === "reopen") {
+      const r = await stub.fetch("https://do/reopen", { method: "POST", headers: { "X-Auth-Admin": "true" }, body: "{}" });
+      const data = (await r.json().catch(() => ({}))) as Record<string, unknown>;
+      if (r.status === 200) {
+        await db.updateEvent(env.DB, eid, { status: "live" });
+        await noteLiveRound(env, {
+          key: "event:" + eid,
+          course_id: asInt(data.courseId),
+          course_name: typeof data.courseName === "string" ? data.courseName : null,
+          layout_name: typeof data.layoutName === "string" ? data.layoutName : null,
+          lat: null,
+          lng: null,
+          started_at: typeof data.startedAt === "string" && data.startedAt ? data.startedAt : new Date().toISOString(),
+        });
+      }
+      return json(data, r.status, origin);
+    }
+    if (sub === "add-player") {
+      let name = asStr(body.name, 60);
+      let photo: string | null = null;
+      const memberId = asStr(body.memberId, 80);
+      if (memberId) {
+        const m = await getMember(env.ROSTER, memberId);
+        if (!m) return json({ error: "member_not_found" }, 404, origin);
+        if (!name) name = m.name;
+        photo = sanitizeProfilePhoto(m.photo);
+      }
+      if (!name) return json({ error: "name_required" }, 400, origin);
+      return liveProxy(stub, "/add-player", {
+        method: "POST",
+        headers: { "X-Auth-Admin": "true" },
+        body: JSON.stringify({ ...body, name, memberId, photo }),
+      }, origin);
+    }
+    if (sub === "change-layout") {
+      const layoutId = asInt(body.layoutId);
+      if (layoutId == null) return json({ error: "invalid_layout" }, 400, origin);
+      const layout = (await db.getLayout(env.DB, layoutId)) as { id?: number; course_id?: number; name?: string; holes?: string } | null;
+      if (!layout) return json({ error: "not_found" }, 404, origin);
+      const holes = await liveHolesWithPins(env, layoutId);
+      if (!holes.length) return json({ error: "invalid_layout" }, 400, origin);
+      const r = await stub.fetch("https://do/change-layout", {
+        method: "POST",
+        headers: { "X-Auth-Admin": "true" },
+        body: JSON.stringify({ layoutId, layoutName: layout.name ?? "Main", holes }),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (r.status === 200) {
+        await db.updateEvent(env.DB, eid, { layout_id: layoutId, ...(layout.course_id != null ? { course_id: layout.course_id } : {}) });
+      }
       return json(data, r.status, origin);
     }
     return liveProxy(stub, "/" + sub, { method: "POST", headers: { "X-Auth-Admin": "true" }, body: JSON.stringify(body) }, origin);

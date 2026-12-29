@@ -144,11 +144,31 @@ export async function handleAdminAnnouncements(
     return json({ announcement: viewAnnouncement(inserted), notifiedCount }, 201, origin);
   }
 
+  if (method === "PATCH" && seg.length === 3) {
+    const id = asInt(seg[2]);
+    if (id == null || id <= 0) return json({ error: "not_found" }, 404, origin);
+    const body = (await readJson(request)) ?? {};
+    const existing = await env.DB.prepare("SELECT * FROM club_announcements WHERE id = ?").bind(id).first<AnnouncementRow>();
+    if (!existing) return json({ error: "not_found" }, 404, origin);
+    const title = "title" in body ? asStr(body.title, 80) : existing.title;
+    const message = "body" in body ? asStr(body.body, 500) : existing.body;
+    if (!title || !message) return json({ error: "invalid_announcement" }, 400, origin);
+    const href = "href" in body ? safeMemberHref(body.href) : existing.href;
+    const updated = await env.DB.prepare(
+      `UPDATE club_announcements SET title = ?, body = ?, href = ? WHERE id = ? RETURNING *`,
+    ).bind(title, message, href, id).first<AnnouncementRow>();
+    if (!updated) return json({ error: "not_found" }, 404, origin);
+    await env.DB.prepare("UPDATE member_notices SET title = ?, body = ?, href = ? WHERE ref_key = ?")
+      .bind(title, message, href, `announcement-${id}`).run().catch(() => {});
+    return json({ announcement: viewAnnouncement(updated) }, 200, origin);
+  }
+
   if (method === "DELETE" && seg.length === 3) {
     const id = asInt(seg[2]);
     if (id == null || id <= 0) return json({ error: "not_found" }, 404, origin);
     const info = await env.DB.prepare("DELETE FROM club_announcements WHERE id = ?").bind(id).run();
     if (!info.meta?.changes) return json({ error: "not_found" }, 404, origin);
+    await env.DB.prepare("DELETE FROM member_notices WHERE ref_key = ?").bind(`announcement-${id}`).run().catch(() => {});
     return json({ ok: true }, 200, origin);
   }
 

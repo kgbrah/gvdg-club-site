@@ -49,7 +49,12 @@ function DeskLine({ onTap, player }) {
 export function MorningDesk({ event }) {
   const [desk, setDesk] = React.useState(EMPTY_DESK);
   const order = React.useRef([]);
+  const deskPaidIds = React.useRef(new Set());
   const eventId = event && event.id ? String(event.id) : "";
+
+  React.useEffect(() => {
+    deskPaidIds.current.clear();
+  }, [eventId]);
 
   React.useEffect(() => {
     if (!eventId) return undefined;
@@ -84,11 +89,19 @@ export function MorningDesk({ event }) {
   const summary = deskSummary(desk.players);
   const canStart = summary.ready || !summary.line.length;
   function tap(player, settle) {
+    const key = String(player.id);
+    let unpay = false;
+    if (settle && !player.paid) {
+      deskPaidIds.current.add(key);
+    } else if (!settle && deskPaidIds.current.has(key)) {
+      deskPaidIds.current.delete(key);
+      unpay = true;
+    }
     setDesk((current) => ({
       ...current,
-      players: current.players.map((row) => row.id === player.id ? { ...row, checkedIn: settle, paid: settle ? true : row.paid } : row),
+      players: current.players.map((row) => row.id === player.id ? { ...row, checkedIn: settle, paid: settle ? true : unpay ? false : row.paid } : row),
     }));
-    dispatchRequest("gvdg:admin-desk-tap-request", { eventId, registrationId: player.id, settle });
+    dispatchRequest("gvdg:admin-desk-tap-request", { eventId, registrationId: player.id, settle, unpay });
   }
   return h("div", { className: "admin-desk", key: "desk" }, [
     h("p", { className: "admin-pane-kicker", key: "count" }, !summary.line.length ? "No one on the list yet." : summary.ready ? "Everyone is here." : `${summary.here} here${summary.owe ? ` · ${summary.owe} still owe` : ""}`),
@@ -132,8 +145,6 @@ function HandoffCard({ order }) {
           order: order.source,
           requestId,
           status: ready ? "completed" : "ready",
-          trackingCarrier: "",
-          trackingNumber: "",
         });
       },
       type: "button",

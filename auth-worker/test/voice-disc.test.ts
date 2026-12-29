@@ -29,7 +29,12 @@ function makeEnv(extra: Record<string, unknown> = {}): Env {
   } as unknown as Env;
 }
 
-const clip = (size = 4000) => new Uint8Array(size).fill(7);
+const clip = (size = 4000, kind: "webm" | "m4a" | "raw" = "webm") => {
+  const buf = new Uint8Array(size).fill(7);
+  if (kind === "webm" && size >= 4) buf.set([0x1a, 0x45, 0xdf, 0xa3], 0);
+  if (kind === "m4a" && size >= 8) buf.set([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70], 0);
+  return buf;
+};
 
 async function post(body: Uint8Array, type = "audio/webm;codecs=opus", ip = "203.0.113.9") {
   const response = await worker.fetch(new Request("https://worker.example/voice/disc", {
@@ -66,7 +71,7 @@ describe("voice disc entry (Whisper via OpenRouter)", () => {
   });
 
   it("iPhone clips go up as m4a", async () => {
-    expect((await post(clip(), "audio/mp4")).status).toBe(200);
+    expect((await post(clip(4000, "m4a"), "audio/mp4")).status).toBe(200);
     expect(calls[0]!.file.name).toBe("disc.m4a");
     expect(audioFormat("audio/ogg; codecs=opus")).toBe("ogg");
     expect(audioFormat("video/webm")).toBeNull();
@@ -123,6 +128,7 @@ describe("voice disc entry (Whisper via OpenRouter)", () => {
     expect(voiceAttempts(env)).toEqual([]);
     env = makeEnv();
     expect((await post(clip(), "image/jpeg")).status).toBe(415);
+    expect((await post(clip(4000, "raw"), "audio/webm")).status).toBe(400);
     expect((await post(clip(10))).status).toBe(400);
     expect((await post(clip(MAX_VOICE_BYTES + 1))).status).toBe(413);
     expect(calls).toHaveLength(0);

@@ -539,6 +539,13 @@ function UdiscHistoryBody({ token }) {
   }
 
   async function removeOne(id) {
+    const yes = await memberConfirm({
+      title: "Remove imported round?",
+      message: "This removes this round from your Play tab. It does not change UDisc.",
+      confirmText: "Remove",
+      tone: "danger",
+    });
+    if (!yes) return;
     setBusy(true);
     setError("");
     try {

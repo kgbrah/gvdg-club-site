@@ -4,6 +4,7 @@
 import React from "react";
 
 import { adminAuthBase, adminJson, adminToken } from "./admin-api.js";
+import { adminConfirm } from "./admin-dialogs.js";
 import { currentAdminActiveTab, currentAdminAuthGateState } from "./admin-shell-state.js";
 
 const h = React.createElement;
@@ -105,9 +106,36 @@ function PostTools({ reload }) {
     ]),
     h(ReasonField, { id: "lf-post-reason", key: "reason", onChange: setReason, value: reason }),
     h("div", { className: "admin-today-actions admin-market-actions", key: "actions" }, [
-      h("button", { className: "admin-btn secondary", disabled: busy || !id, key: "close", onClick: () => act(`/admin/lost-found/posts/${id}/close`, { reason }, "Post closed."), type: "button" }, "Close post"),
-      h("button", { className: "admin-btn secondary", disabled: busy || !id || !target, key: "merge",
-        onClick: () => act(`/admin/lost-found/posts/${id}/merge`, { into: target, reason }, "Post merged."), type: "button" }, "Merge into duplicate"),
+      h("button", {
+        className: "admin-btn secondary",
+        disabled: busy || !id,
+        key: "close",
+        onClick: async () => {
+          const ok = await adminConfirm({
+            title: `Close post #${id}?`,
+            message: `Close Lost & Found post #${id}?${reason ? ` Reason: ${reason}` : ""}`,
+            confirmText: "Close post",
+            danger: true,
+          });
+          if (ok) void act(`/admin/lost-found/posts/${id}/close`, { reason }, "Post closed.");
+        },
+        type: "button",
+      }, "Close post"),
+      h("button", {
+        className: "admin-btn secondary",
+        disabled: busy || !id || !target,
+        key: "merge",
+        onClick: async () => {
+          const ok = await adminConfirm({
+            title: `Merge post #${id} into #${target}?`,
+            message: `Close post #${id} as a duplicate of #${target}?`,
+            confirmText: "Merge posts",
+            danger: true,
+          });
+          if (ok) void act(`/admin/lost-found/posts/${id}/merge`, { into: target, reason }, "Post merged.");
+        },
+        type: "button",
+      }, "Merge into duplicate"),
     ]),
     message ? h("p", { className: "dash-note", key: "message", role: "status" }, message) : null,
   ]);

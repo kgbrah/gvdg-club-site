@@ -52,7 +52,7 @@ export function ReturnedWall() {
         celebrations.length || quiet.length ? h("div", { className: "product-grid market-grid lf-grid", "data-lf-wall": celebrations.length, key: "grid" }, [
           ...celebrations.map((row) => h(CelebrationCard, { celebration: row, key: "c" + row.id, viewer })),
           ...quiet.map((row) => h("article", { className: "product-card market-card lf-celebration", "data-lf-return": row.claimId, key: "r" + row.claimId }, [
-            h("a", { "aria-hidden": "true", className: "market-card-photo", href: postHref(row.postId), key: "photo", tabIndex: -1 }, h(LfPhoto, { alt: "", photo: row.photo })),
+            h("a", { "aria-hidden": "true", "aria-label": row.disc || "Returned disc", className: "market-card-photo", href: postHref(row.postId), key: "photo", tabIndex: -1 }, h(LfPhoto, { alt: "", photo: row.photo })),
             h("div", { className: "product-body", key: "body" }, [
               h("a", { className: "product-name market-card-title", href: postHref(row.postId), key: "t" }, row.disc),
               h("div", { className: "product-meta", key: "who" }, h(PersonLine, { person: row.finder, prefix: "Returned by" })),

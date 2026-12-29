@@ -64,8 +64,9 @@ export async function handleMarket(
   const c: MarketCtx = { request, env, origin, ctx, actor: null };
   if (seg[0] === "admin") return handleMarketAdmin(c, method, seg);
 
-  // Photos are fetched by <img> without a token; skip the identity lookup.
+  // Photos are fetched by <img> without a token when public; resolve actor if Bearer auth is sent (owner/admin preview).
   if (method === "GET" && seg[1] === "photos" && seg.length === 3) {
+    if (request.headers.get("authorization")) c.actor = await resolveActor(request, env);
     const id = idOf(seg[2]);
     return id ? servePhoto(c, id) : fail(c, 404, "not_found");
   }

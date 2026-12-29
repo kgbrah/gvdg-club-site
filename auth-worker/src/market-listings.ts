@@ -129,6 +129,7 @@ export async function listingDetail(c: MarketCtx, row: Row) {
         WHERE o.listing_id = ? AND o.buyer_id = ? AND o.status = 'open'`).bind(id, actor.id).first<Row>()
     : null;
   const priced = card!.priceCents != null;
+  const canSeePay = Boolean(actor && (isSeller || actor.isAdmin || (viewerDeal && viewerDeal.role === "buyer" && viewerDeal.kind === "buy")));
   return {
     ...card!,
     flight: [row.speed, row.glide, row.turn, row.fade].some((v) => v != null)
@@ -138,8 +139,8 @@ export async function listingDetail(c: MarketCtx, row: Row) {
     tradeFor: str(row, "trade_for"),
     photos: await listingPhotos(env, id),
     seller: { ...card!.seller, photo: await publicPhoto(env, sellerId) },
-    payLocked: !actor,
-    pay: actor && status === "active" && priced && !card!.hidden ? await payInfo(env, sellerId, card!.priceCents) : null,
+    payLocked: !canSeePay,
+    pay: canSeePay && priced && !card!.hidden ? await payInfo(env, sellerId, card!.priceCents) : null,
     canBuy: status === "active" && priced && !isSeller && !suspendedViewer && !card!.hidden,
     canOffer: status === "active" && card!.openToTrade && !isSeller && !suspendedViewer && !myOfferRow && !card!.hidden,
     canEdit: isSeller && status === "active",
@@ -329,6 +330,10 @@ export async function addListingPhoto(c: MarketCtx, id: number): Promise<Respons
     const latest = await getListingRow(c.env, id);
     return fail(c, 409, latest && str(latest, "status") !== "active" ? "not_active" : "too_many_photos");
   }
+  // Invalidate prior AI/lost-check caches when listing photos change, and re-queue lost-disc check.
+  await c.env.DB.prepare("DELETE FROM market_listing_reads WHERE listing_id = ?").bind(id).run().catch(() => {});
+  await c.env.DB.prepare("DELETE FROM market_lost_checks WHERE listing_id = ?").bind(id).run().catch(() => {});
+  queueListingCheck(c.env, c.ctx, id);
   return ok(c, { listing: await listingDetail(c, (await getListingRow(c.env, id))!) });
 }
 
@@ -355,6 +360,8 @@ export async function deleteListingPhoto(c: MarketCtx, id: number, photoId: numb
     return fail(c, 409, "photo_required");
   }
   await c.env.PHOTOS?.delete(photo.r2_key).catch(() => {});
+  await c.env.DB.prepare("DELETE FROM market_listing_reads WHERE listing_id = ?").bind(id).run().catch(() => {});
+  await c.env.DB.prepare("DELETE FROM market_lost_checks WHERE listing_id = ?").bind(id).run().catch(() => {});
   return ok(c, { listing: await listingDetail(c, (await getListingRow(c.env, id))!) });
 }
 
@@ -407,20 +414,23 @@ export async function relistListing(c: MarketCtx, id: number): Promise<Response>
   return ok(c, { listing: await listingDetail(c, (await getListingRow(c.env, id))!) });
 }
 
-/** Listing photos are public only while the listing is publicly visible (an <img> carries no token). */
+/** Listing photos are public while the listing is publicly visible; the owner or an admin may still view them privately. */
 export async function servePhoto(c: MarketCtx, photoId: number): Promise<Response> {
   const row = await c.env.DB.prepare(
     `SELECT p.r2_key, p.content_type, l.status, l.hidden, l.seller_id FROM market_listing_photos p
      JOIN market_listings l ON l.id = p.listing_id WHERE p.id = ?`,
   ).bind(photoId).first<{ r2_key: string; content_type: string; status: string; hidden: number; seller_id: string }>();
-  if (!row || row.hidden === 1 || row.status === "withdrawn" || (await isSuspended(c.env, row.seller_id))) return fail(c, 404, "not_found");
+  if (!row) return fail(c, 404, "not_found");
+  const isPublic = row.hidden !== 1 && row.status !== "withdrawn" && !(await isSuspended(c.env, row.seller_id));
+  const isPrivileged = Boolean(c.actor && (c.actor.isAdmin || c.actor.id === row.seller_id));
+  if (!isPublic && !isPrivileged) return fail(c, 404, "not_found");
   const obj = await c.env.PHOTOS?.get(row.r2_key);
   if (!obj) return fail(c, 404, "not_found");
   return new Response(obj.body, {
     status: 200,
     headers: {
       "Content-Type": row.content_type,
-      "Cache-Control": "public, max-age=300",
+      "Cache-Control": isPublic ? "public, max-age=300" : "private, no-store",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; sandbox",
       ...corsHeaders(c.origin),

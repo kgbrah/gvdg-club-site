@@ -54,6 +54,43 @@ export async function createOrder(c: PayPalCreds, amountCents: number, descripti
   return ((await res.json()) as { id: string }).id;
 }
 
+export class PayPalHttpError extends Error {
+  readonly status: number;
+  readonly issue: string | null;
+  constructor(message: string, status: number, issue: string | null = null) {
+    super(message);
+    this.status = status;
+    this.issue = issue;
+  }
+}
+
+function parseOrderPayload(d: {
+  status?: string;
+  purchase_units?: { payments?: { captures?: { id?: string; status?: string; amount?: { value?: string; currency_code?: string } }[] } }[];
+}): CaptureResult {
+  const cap = d.purchase_units?.[0]?.payments?.captures?.[0];
+  return {
+    status: d.status ?? "",
+    captureStatus: cap?.status ?? "",
+    captureId: cap?.id ?? "",
+    currency: cap?.amount?.currency_code ?? "",
+    amountCents: Math.round(parseFloat(cap?.amount?.value || "0") * 100),
+  };
+}
+
+/** Inspect an existing PayPal order (used to reconcile ORDER_ALREADY_CAPTURED retries safely). */
+export async function getOrder(c: PayPalCreds, orderId: string): Promise<CaptureResult> {
+  const token = await accessToken(c);
+  const res = await fetch(c.base + "/v2/checkout/orders/" + encodeURIComponent(orderId), {
+    method: "GET",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!res.ok) throw new PayPalHttpError("paypal_get_" + res.status, res.status);
+  const d = (await res.json()) as Parameters<typeof parseOrderPayload>[0];
+  return parseOrderPayload(d);
+}
+
 /** Capture an approved order. Returns the order status, the per-capture status (a COMPLETED order can
  *  still hold a PENDING eCheck capture), the currency, and the captured amount (cents). The caller must
  *  require order + capture both COMPLETED and the expected currency before treating it as paid. */
@@ -67,19 +104,19 @@ export async function captureOrder(
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
     signal: AbortSignal.timeout(12000),
   });
-  if (!res.ok) throw new Error("paypal_capture_" + res.status);
-  const d = (await res.json()) as {
-    status?: string;
-    purchase_units?: { payments?: { captures?: { id?: string; status?: string; amount?: { value?: string; currency_code?: string } }[] } }[];
-  };
-  const cap = d.purchase_units?.[0]?.payments?.captures?.[0];
-  return {
-    status: d.status ?? "",
-    captureStatus: cap?.status ?? "",
-    captureId: cap?.id ?? "",
-    currency: cap?.amount?.currency_code ?? "",
-    amountCents: Math.round(parseFloat(cap?.amount?.value || "0") * 100),
-  };
+  if (!res.ok) {
+    let issue: string | null = null;
+    try {
+      const errBody = (await res.json()) as { details?: { issue?: string }[]; name?: string };
+      issue = errBody.details?.[0]?.issue ?? errBody.name ?? null;
+    } catch { /* non-JSON error body */ }
+    if (issue === "ORDER_ALREADY_CAPTURED") {
+      return getOrder(c, orderId);
+    }
+    throw new PayPalHttpError("paypal_capture_" + res.status, res.status, issue);
+  }
+  const d = (await res.json()) as Parameters<typeof parseOrderPayload>[0];
+  return parseOrderPayload(d);
 }
 
 /** The settled-funds shape returned by {@link captureOrder}. */

@@ -290,10 +290,12 @@ export async function runOsmPinEnrichmentTick(env: Env): Promise<{
       return Number(b.id) - Number(a.id);
     });
 
-  for (const cand of candidates) {
+  const window = candidates.slice(0, 25);
+  const cachedValues = await Promise.all(window.map((cand) => readOsmCache(env, Number(cand.id))));
+  for (let i = 0; i < window.length; i += 1) {
+    const cand = window[i]!;
+    if (cachedValues[i] != null) continue;
     const courseId = Number(cand.id);
-    const cached = await readOsmCache(env, courseId);
-    if (cached != null) continue;
     const res = await enrichCoursePinsFromOsm(env, {
       id: courseId,
       name: String(cand.name || ""),

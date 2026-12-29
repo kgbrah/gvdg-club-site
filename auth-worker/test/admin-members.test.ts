@@ -317,3 +317,88 @@ describe("admin member removal and renewal", () => {
     expect(await roster.get("idx:pdga:21439")).toBe("m_21439");
   });
 });
+
+describe("admin email onboarding, member edit, and role guards", () => {
+  it("creates an email-only member, logs in by email, and resets PIN by email or memberId", async () => {
+    const t = await login("1", "4821");
+    const res = await worker.fetch(req("/admin/members", "POST", t, { name: "Email Player", email: "Email.Player@Example.com" }), env);
+    expect(res.status).toBe(201);
+    const created = await json(res);
+    expect(created.member).toMatchObject({ name: "Email Player", email: "email.player@example.com", mustChangePin: true });
+    expect(created.member.pdgaNo).toBeNull();
+    expect(created.member.udisc).toBeNull();
+
+    // Login works case-insensitively by email
+    const loginRes = await worker.fetch(req("/login", "POST", undefined, { identifier: "EMAIL.PLAYER@example.com", pin: created.tempPin }), env);
+    expect(loginRes.status).toBe(200);
+    expect((await json(loginRes)).mustChangePin).toBe(true);
+
+    // Duplicate email rejected with 409
+    const dup = await worker.fetch(req("/admin/members", "POST", t, { name: "Other", email: "email.player@example.com" }), env);
+    expect(dup.status).toBe(409);
+
+    // Reset PIN by email and by memberId fallback
+    const reset1 = await worker.fetch(req("/admin/members/reset-pin", "POST", t, { identifier: "email.player@example.com" }), env);
+    expect(reset1.status).toBe(200);
+    const pin1 = (await json(reset1)).tempPin as string;
+    expect((await worker.fetch(req("/login", "POST", undefined, { identifier: "email.player@example.com", pin: pin1 }), env)).status).toBe(200);
+
+    const reset2 = await worker.fetch(req("/admin/members/reset-pin", "POST", t, { memberId: created.member.memberId }), env);
+    expect(reset2.status).toBe(200);
+  });
+
+  it("edits member details, re-indexes login identifiers, enforces conflicts and last-identifier guard", async () => {
+    const t = await login("1", "4821");
+    const created = await json(await worker.fetch(req("/admin/members", "POST", t, { name: "Pat Typo", email: "pat.old@example.com" }), env));
+    const id = created.member.memberId as string;
+
+    // Update name, email, pdgaNo, udisc, memberThroughYear
+    const patch = await worker.fetch(req(`/admin/members/${encodeURIComponent(id)}`, "PATCH", t, {
+      name: "Pat Fixed",
+      email: "pat.new@example.com",
+      pdgaNo: "88112",
+      udisc: "pat_disc",
+      memberThroughYear: 2028,
+    }), env);
+    expect(patch.status).toBe(200);
+    expect((await json(patch)).member).toMatchObject({
+      memberId: id,
+      name: "Pat Fixed",
+      email: "pat.new@example.com",
+      pdgaNo: "88112",
+      udisc: "pat_disc",
+      memberThroughYear: 2028,
+    });
+
+    // Old email fails, new email/pdga/udisc all log in
+    expect((await worker.fetch(req("/login", "POST", undefined, { identifier: "pat.old@example.com", pin: created.tempPin }), env)).status).toBe(401);
+    expect((await worker.fetch(req("/login", "POST", undefined, { identifier: "pat.new@example.com", pin: created.tempPin }), env)).status).toBe(200);
+    expect((await worker.fetch(req("/login", "POST", undefined, { identifier: "88112", pin: created.tempPin }), env)).status).toBe(200);
+    expect((await worker.fetch(req("/login", "POST", undefined, { identifier: "pat_disc", pin: created.tempPin }), env)).status).toBe(200);
+
+    // Rejects duplicate PDGA conflict (m_999 already owns 999)
+    const conflict = await worker.fetch(req(`/admin/members/${encodeURIComponent(id)}`, "PATCH", t, { pdgaNo: "999" }), env);
+    expect(conflict.status).toBe(409);
+
+    // Rejects stripping every identifier
+    const noId = await worker.fetch(req(`/admin/members/${encodeURIComponent(id)}`, "PATCH", t, { email: "", pdgaNo: "", udisc: "" }), env);
+    expect(noId.status).toBe(400);
+    expect((await json(noId)).error).toBe("identifier_required");
+  });
+
+  it("blocks set-role on held accounts and clears guest flag when promoting a guest to admin", async () => {
+    await putMember(roster as never, { memberId: "m_held", name: "Sheet Row", held: true, pinHash: "", mustChangePin: false });
+    await putMember(roster as never, { memberId: "m_guest", name: "Guest Player", email: "guest@example.com", guest: true, guestPromo: true, pinHash: await hashPin("4821"), mustChangePin: false });
+    const t = await login("1", "4821");
+
+    const heldRes = await worker.fetch(req("/admin/members/set-role", "POST", t, { memberId: "m_held", isAdmin: true }), env);
+    expect(heldRes.status).toBe(409);
+    expect((await json(heldRes)).error).toBe("held_account");
+
+    const promoRes = await worker.fetch(req("/admin/members/set-role", "POST", t, { memberId: "m_guest", isAdmin: true }), env);
+    expect(promoRes.status).toBe(200);
+    const body = await json(promoRes);
+    expect(body.member.isAdmin).toBe(true);
+    expect(Boolean(body.member.guest)).toBe(false);
+  });
+});

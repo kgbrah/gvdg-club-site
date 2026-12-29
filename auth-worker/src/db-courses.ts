@@ -224,12 +224,20 @@ export async function createCourseIfNew(db: D1Like, c: CourseInput) {
 export type CoursePatch = { name?: string | null; location?: string | null; udisc_url?: string | null; udisc_course_id?: string | null; lat?: number | null; lng?: number | null };
 
 export async function updateCourse(db: D1Like, id: number, c: CoursePatch) {
-  return afterCatalogWrite(db
-    .prepare(
-      "UPDATE courses SET name=COALESCE(?,name), location=COALESCE(?,location), udisc_url=COALESCE(?,udisc_url), udisc_course_id=COALESCE(?,udisc_course_id), lat=COALESCE(?,lat), lng=COALESCE(?,lng) WHERE id=? RETURNING *",
-    )
-    .bind(c.name ?? null, c.location ?? null, c.udisc_url ?? null, c.udisc_course_id ?? null, c.lat ?? null, c.lng ?? null, id)
-    .first(), id);
+  const sets: string[] = [];
+  const binds: unknown[] = [];
+  if (c.name !== undefined) { sets.push("name = ?"); binds.push(c.name); }
+  if (c.location !== undefined) { sets.push("location = ?"); binds.push(c.location); }
+  if (c.udisc_url !== undefined) { sets.push("udisc_url = ?"); binds.push(c.udisc_url); }
+  if (c.udisc_course_id !== undefined) { sets.push("udisc_course_id = ?"); binds.push(c.udisc_course_id); }
+  if (c.lat !== undefined) { sets.push("lat = ?"); binds.push(c.lat); }
+  if (c.lng !== undefined) { sets.push("lng = ?"); binds.push(c.lng); }
+  if (!sets.length) return db.prepare("SELECT * FROM courses WHERE id = ?").bind(id).first();
+  binds.push(id);
+  return afterCatalogWrite(
+    db.prepare(`UPDATE courses SET ${sets.join(", ")} WHERE id = ? RETURNING *`).bind(...binds).first(),
+    id,
+  );
 }
 
 export async function updateCourseUdiscUrls(db: D1Like, rows: readonly { id: number; udisc_url: string }[]): Promise<void> {
@@ -245,7 +253,17 @@ export async function updateCourseUdiscUrls(db: D1Like, rows: readonly { id: num
 }
 
 export async function deleteCourse(db: D1Like, id: number) {
-  await afterCatalogWrite(db.prepare("DELETE FROM courses WHERE id = ?").bind(id).run(), id);
+  const live = await db.prepare("SELECT id FROM events WHERE course_id = ? AND status = 'live' LIMIT 1").bind(id).first();
+  if (live) throw new Error("course_live");
+  await afterCatalogWrite((async () => {
+    await db.prepare("UPDATE events SET layout_id = NULL WHERE layout_id IN (SELECT id FROM course_layouts WHERE course_id = ?)").bind(id).run();
+    await db.prepare("UPDATE events SET course_id = NULL, layout_id = NULL WHERE course_id = ?").bind(id).run();
+    try {
+      await db.prepare("UPDATE round_ratings SET layout_id = NULL WHERE layout_id IN (SELECT id FROM course_layouts WHERE course_id = ?)").bind(id).run();
+      await db.prepare("UPDATE round_ratings SET course_id = NULL WHERE course_id = ?").bind(id).run();
+    } catch { /* round_ratings optional in partial schemas */ }
+    await db.prepare("DELETE FROM courses WHERE id = ?").bind(id).run();
+  })(), id);
 }
 
 export async function listLayoutsCatalog(db: D1Like, courseId: number) {
@@ -425,7 +443,15 @@ export async function updateLayout(
 }
 
 export async function deleteLayout(db: D1Like, id: number) {
-  await afterCatalogWrite(db.prepare("DELETE FROM course_layouts WHERE id = ?").bind(id).run());
+  const live = await db.prepare("SELECT id FROM events WHERE layout_id = ? AND status = 'live' LIMIT 1").bind(id).first();
+  if (live) throw new Error("layout_live");
+  await afterCatalogWrite((async () => {
+    await db.prepare("UPDATE events SET layout_id = NULL WHERE layout_id = ?").bind(id).run();
+    try {
+      await db.prepare("UPDATE round_ratings SET layout_id = NULL WHERE layout_id = ?").bind(id).run();
+    } catch { /* round_ratings optional in partial schemas */ }
+    await db.prepare("DELETE FROM course_layouts WHERE id = ?").bind(id).run();
+  })());
 }
 
 export const POSITION_KINDS = ["tee", "target"] as const;

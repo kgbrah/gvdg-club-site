@@ -1,5 +1,4 @@
 import React from "react";
-
 import { adminConfirm } from "./admin-dialogs.js";
 
 const h = React.createElement;
@@ -88,8 +87,14 @@ export function AdminRegistrationAssignControls() {
     return () => window.removeEventListener("gvdg:admin-registration-assign-result", update);
   }, [pendingRequest]);
 
-  function assignCards() {
+  async function assignCards() {
     if (pendingRequest) return;
+    const confirmed = await adminConfirm({
+      title: "Assign cards & starting holes?",
+      message: `Shuffle players into cards of ${Number.parseInt(groupSize, 10) || 4}? Any existing manual starting hole assignments will be replaced.`,
+      confirmText: "Assign cards",
+    });
+    if (!confirmed) return;
     const id = requestId("registration-assign");
     setPendingRequest(id);
     dispatchRequest("gvdg:admin-registration-assign-request", {

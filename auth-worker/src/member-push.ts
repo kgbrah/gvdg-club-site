@@ -11,6 +11,8 @@ import { loadVapidKeys, type PushCryptoKeys } from "./web-push.js";
 
 const text = new TextEncoder();
 const MAX_DEVICES = 8;
+// Keep push fan-out well below Cloudflare Workers Free's 50 subrequest limit per invocation.
+const MAX_PUSH_FANOUT = 35;
 
 export type PushCategory = "bagTags" | "messages" | "announcements";
 const CATEGORY_COLUMN: Record<PushCategory, string> = {
@@ -50,6 +52,7 @@ function memberUrl(url: string): string {
 
 async function deliverMemberPushRows(env: Env, keys: PushCryptoKeys, rows: readonly SubRow[], note: MemberPushNote): Promise<void> {
   if (!rows.length) return;
+  const bounded = rows.slice(0, MAX_PUSH_FANOUT);
   const payload = text.encode(JSON.stringify({
     kind: "member",
     title: note.title.slice(0, 80),
@@ -57,8 +60,8 @@ async function deliverMemberPushRows(env: Env, keys: PushCryptoKeys, rows: reado
     url: memberUrl(note.url),
     tag: note.tag.slice(0, 80),
   }));
-  for (let i = 0; i < rows.length; i += 15) {
-    await Promise.all(rows.slice(i, i + 15).map(async (row) => {
+  for (let i = 0; i < bounded.length; i += 10) {
+    await Promise.all(bounded.slice(i, i + 10).map(async (row) => {
       try {
         const status = await postPush(keys, row, payload);
         if (status === 404 || status === 410) {
@@ -92,7 +95,7 @@ export async function sendMemberPush(env: Env, memberIds: readonly string[], cat
     const marks = ids.map(() => "?").join(",");
     const listed = await env.DB.prepare(
       `SELECT endpoint, member_id, p256dh, auth FROM member_push_subscriptions
-       WHERE member_id IN (${marks}) AND ${column} = 1 ORDER BY created_at LIMIT 60`,
+       WHERE member_id IN (${marks}) AND ${column} = 1 ORDER BY created_at LIMIT ${MAX_PUSH_FANOUT}`,
     ).bind(...ids).all<SubRow>();
     await deliverMemberPushRows(env, keys, listed.results ?? [], note);
   } catch {
@@ -100,7 +103,7 @@ export async function sendMemberPush(env: Env, memberIds: readonly string[], cat
   }
 }
 
-/** Broadcast a push notification to subscribed members (capped at 500 endpoints). */
+/** Broadcast a push notification to subscribed members (bounded for Workers Free subrequest quota). */
 export async function sendBroadcastMemberPush(
   env: Env,
   category: PushCategory,
@@ -114,11 +117,11 @@ export async function sendBroadcastMemberPush(
     const stmt = excludeMemberId
       ? env.DB.prepare(
         `SELECT endpoint, member_id, p256dh, auth FROM member_push_subscriptions
-         WHERE ${column} = 1 AND member_id != ? ORDER BY created_at LIMIT 500`,
+         WHERE ${column} = 1 AND member_id != ? ORDER BY created_at LIMIT ${MAX_PUSH_FANOUT}`,
       ).bind(excludeMemberId)
       : env.DB.prepare(
         `SELECT endpoint, member_id, p256dh, auth FROM member_push_subscriptions
-         WHERE ${column} = 1 ORDER BY created_at LIMIT 500`,
+         WHERE ${column} = 1 ORDER BY created_at LIMIT ${MAX_PUSH_FANOUT}`,
       );
     const listed = await stmt.all<SubRow>();
     await deliverMemberPushRows(env, keys, listed.results ?? [], note);

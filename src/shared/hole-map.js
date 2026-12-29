@@ -267,6 +267,7 @@ function DiscPlastic({ plate, pattern }) {
 
 function FlyingDisc(props) {
   const flight = props.flight;
+  const clipId = "gvdg-disc-plate-clip-" + React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const [progress, setProgress] = React.useState(0);
   React.useEffect(() => {
     if (!flight) return undefined;
@@ -305,7 +306,7 @@ function FlyingDisc(props) {
     opacity,
     transform: `translate(${pt.x.toFixed(2)} ${pt.y.toFixed(2)}) rotate(${(progress * (putt ? 220 : 180)).toFixed(1)}) scale(${scale.toFixed(3)})`,
   }, [
-    h("defs", { key: "defs" }, h("clipPath", { id: "gvdg-disc-plate-clip" }, h("ellipse", { rx: plate, ry: plate }))),
+    h("defs", { key: "defs" }, h("clipPath", { id: clipId }, h("ellipse", { rx: plate, ry: plate }))),
     h("ellipse", {
       className: "hole-map-disc-shadow",
       cx: 0.5,
@@ -314,7 +315,7 @@ function FlyingDisc(props) {
       rx: plate * 0.92,
       ry: compact ? 1.5 : large ? 4 : 1.8,
     }),
-    h("g", { className: "hole-map-disc-plastic", clipPath: "url(#gvdg-disc-plate-clip)", key: "plastic" },
+    h("g", { className: "hole-map-disc-plastic", clipPath: `url(#${clipId})`, key: "plastic" },
       h(DiscPlastic, { pattern, plate })),
     h("ellipse", { className: "hole-map-disc-rim", key: "rim", rx: plate, ry: plate }),
     h("ellipse", { className: "hole-map-disc-inner", key: "inner", rx: plate * 0.62, ry: plate * 0.62 }),
@@ -565,14 +566,14 @@ export function HoleMap(props) {
   const compact = Boolean(props.compact);
   const large = Boolean(props.large);
   const size = props.size || (compact ? HOLE_MAP_COMPACT_SIZE : large ? HOLE_MAP_WATCH_SIZE : HOLE_MAP_SIZE);
-  const map = projectLooseHoleMap(hole, {
+  const map = React.useMemo(() => projectLooseHoleMap(hole, {
     courseAnchor: props.courseAnchor,
     fitViewport: props.fitted,
     focus: props.focus,
     height: size.height,
     width: size.width,
     windFromDeg: props.windFromDeg,
-  });
+  }), [hole, props.courseAnchor, props.fitted, props.focus, size.height, size.width, props.windFromDeg]);
   const [flight, setFlight] = React.useState(null);
   const [heatOn, setHeatOn] = React.useState(true);
   const heatmap = useHoleHeatmap(props.schematic || props.disableHeatmap ? null : props.layoutId, hole && hole.hole);

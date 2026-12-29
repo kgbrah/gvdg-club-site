@@ -250,6 +250,29 @@ export function dropLiveCtp(store: LiveCtpStore, ctpId: number): LiveCtpStore {
   return next;
 }
 
+export function retractCtpVote(input: {
+  readonly store: LiveCtpStore;
+  readonly players: readonly PlayerState[];
+  readonly ctpId: number;
+  readonly scorerIndex: number;
+  readonly cardId: string | null;
+}): { readonly ok: true; readonly store: LiveCtpStore; readonly leader: CtpLeader | null } {
+  const key = String(input.ctpId);
+  const existing = input.store[key];
+  if (!existing) return { ok: true, store: input.store, leader: null };
+  const cKey = cardKey(input.cardId);
+  const cardVotes = { ...(existing.votes[cKey] ?? {}) };
+  delete cardVotes[playerScorerId(input.scorerIndex)];
+  const nextVotes = { ...existing.votes };
+  if (Object.keys(cardVotes).length) nextVotes[cKey] = cardVotes;
+  else delete nextVotes[cKey];
+  const nextConfirmed = { ...existing.confirmed };
+  delete nextConfirmed[cKey];
+  const state: CtpLiveState = { ...existing, votes: nextVotes, confirmed: nextConfirmed };
+  const store: LiveCtpStore = { ...input.store, [key]: state };
+  return { ok: true, store, leader: currentCtpLeader(state, input.players) };
+}
+
 export function recordCtpVote(input: RecordCtpVoteInput): RecordCtpVoteResult {
   const scorer = input.players[input.scorerIndex];
   if (!scorer || scorer.removed) return { ok: false, error: "bad_scorer", status: 400 };

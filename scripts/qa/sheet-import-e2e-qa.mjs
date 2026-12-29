@@ -343,11 +343,11 @@ const seconds = (Date.now() - started) / 1000;
 const created = [...roster.rows.keys()].filter((key) => key.startsWith("member:m_h_p900")).length;
 assert.equal(created, 300);
 const applies = perRequest.filter((row) => row.path.endsWith("/apply"));
-assert.equal(applies.length, 12, "300 rows in batches of 25");
+assert.equal(applies.length, 30, "300 rows in batches of 10");
 const worst = { kvWrites: Math.max(...applies.map((row) => row.kvWrites)), kvReads: Math.max(...applies.map((row) => row.kvReads)), d1: Math.max(...perRequest.map((row) => row.d1)) };
 assert.ok(worst.d1 <= 50, "inside D1's 50 queries per request on the free plan: " + worst.d1);
 assert.ok(worst.kvReads + worst.kvWrites <= 1000, "inside KV's 1000 operations per request");
-console.log(`Scale: 300 new people checked and applied in ${seconds.toFixed(1)}s (12 batches); per request at most ${worst.kvWrites} KV writes, ${worst.kvReads} KV reads, ${worst.d1} D1 queries; KV writes for the whole import ${applies.reduce((sum, row) => sum + row.kvWrites, 0)}`);
+console.log(`Scale: 300 new people checked and applied in ${seconds.toFixed(1)}s (30 batches); per request at most ${worst.kvWrites} KV writes, ${worst.kvReads} KV reads, ${worst.d1} D1 queries; KV writes for the whole import ${applies.reduce((sum, row) => sum + row.kvWrites, 0)}`);
 
 await browser.close();
 server.close();

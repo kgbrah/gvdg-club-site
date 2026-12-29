@@ -3,6 +3,7 @@ import { KarmaChip, karmaSuffix, useKarmaDirectory } from "../shared/karma.js";
 import { Tag } from "lucide-react";
 
 import { request } from "./api.js";
+import { memberConfirm } from "./member-dialogs.js";
 import { BagTagLeagueOrder } from "./club-leagues.js";
 
 const h = React.createElement;
@@ -119,6 +120,15 @@ function ChallengeArea({ token, compact, leagueId, leagueName, mine, holders, ch
   }
 
   async function answer(id, action) {
+    if (action === "decline") {
+      const ok = await memberConfirm({
+        title: "Decline tag challenge?",
+        message: "This closes the challenge without swapping tags.",
+        confirmText: "Decline challenge",
+        tone: "danger",
+      });
+      if (!ok) return;
+    }
     setBusy(true);
     setMessage("");
     try {

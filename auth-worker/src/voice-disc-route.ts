@@ -64,6 +64,29 @@ export function audioFormat(contentType: string | null): string | null {
   return FORMATS[type] || null;
 }
 
+/** Verify the first few bytes match a supported audio container so non-audio payloads don't hit upstream Whisper. */
+export function hasValidAudioMagic(bytes: Uint8Array, format: string): boolean {
+  if (bytes.byteLength < 12) return false;
+  const b0 = bytes[0]!, b1 = bytes[1]!, b2 = bytes[2]!, b3 = bytes[3]!;
+  if (format === "webm") return b0 === 0x1a && b1 === 0x45 && b2 === 0xdf && b3 === 0xa3;
+  if (format === "ogg") return b0 === 0x4f && b1 === 0x67 && b2 === 0x67 && b3 === 0x53;
+  if (format === "wav") return b0 === 0x52 && b1 === 0x49 && b2 === 0x46 && b3 === 0x46;
+  if (format === "m4a") {
+    return bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70;
+  }
+  if (format === "mp3") {
+    const isId3 = b0 === 0x49 && b1 === 0x44 && b2 === 0x33;
+    const isSync = b0 === 0xff && (b1 & 0xe0) === 0xe0;
+    return isId3 || isSync;
+  }
+  if (format === "aac") {
+    const isAdts = b0 === 0xff && (b1 & 0xf0) === 0xf0;
+    const isFtyp = bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70;
+    return isAdts || isFtyp;
+  }
+  return false;
+}
+
 export async function handleVoiceDisc(request: Request, env: Env, origin: string | null): Promise<Response> {
   const attempts = voiceAttempts(env);
   if (!attempts.length) return json({ error: "voice_unavailable" }, 503, origin);
@@ -73,7 +96,7 @@ export async function handleVoiceDisc(request: Request, env: Env, origin: string
   if (await kvRateLimited(env, "voicedisc:m:" + clientIp(request), PER_MINUTE, 60)) return json({ error: "rate_limited" }, 429, origin);
   const bytes = await readBytesLimited(request, MAX_VOICE_BYTES);
   if (!bytes) return json({ error: "audio_too_large" }, 413, origin);
-  if (bytes.byteLength < 256) return json({ error: "invalid_audio" }, 400, origin);
+  if (bytes.byteLength < 256 || !hasValidAudioMagic(bytes, format)) return json({ error: "invalid_audio" }, 400, origin);
 
   if (await kvRateLimited(env, "voicedisc:" + new Date().toISOString().slice(0, 10), voiceDailyBudget(env), 2 * 86_400)) {
     return json({ error: "voice_resting" }, 429, origin);

@@ -124,6 +124,7 @@ export function DashboardThemeBuilder() {
   const savedThemeKey = React.useRef({ token: null, memberId: null });
   savedThemeKey.current = { token, memberId };
   React.useEffect(() => () => {
+    window.clearTimeout(persistTimer.current);
     const { token: savedToken, memberId: savedMember } = savedThemeKey.current;
     const saved = savedToken ? readStoredTheme(window.localStorage, savedMember) : null;
     paintPlayerTheme(saved, themeRoot());
@@ -341,10 +342,10 @@ export function DashboardThemeBuilder() {
   async function changeGlass(glass, { commit = true } = {}) {
     // Glass on the club default: a glass-only theme (colors and wallpaper stay the club's own).
     if (!theme || theme.glassOnly) {
-      if (commit && !glassIsOn(glass)) {
+      if (!glassIsOn(glass)) {
         paint(null);
         clearStoredTheme(window.localStorage, memberId);
-        await persist(null);
+        await persist(null, commit);
         return;
       }
       const base = buildGlassOnlyTheme(glass, mode);
@@ -500,7 +501,7 @@ export function DashboardThemeBuilder() {
             ? h("div", { className: "dash-theme-palette", key: "palette", "aria-label": "Color palette" },
               theme.palette.map((hex, index) => h("label", {
                 className: "dash-theme-swatch",
-                key: `${hex}-${index}`,
+                key: index,
                 title: `${ANSI_SLOT_ROLES[index] || index} ${hex}`,
                 style: { background: hex },
               }, [

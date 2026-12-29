@@ -324,6 +324,7 @@ try {
     await registrationScreen(page, eventId);
     const row = page.locator("[data-tournament-row]").filter({ hasText: player.name }).first();
     await row.getByRole("button", { name: "Zelle received" }).click();
+    await page.getByRole("button", { name: "Confirm Zelle received" }).click();
     await page.getByText("Registered and paid (1 of 2)").waitFor();
     const csv = decodeURIComponent((await page.getByRole("link", { name: "Download the list (CSV)" }).getAttribute("href")).split(",").slice(1).join(","));
     assert.ok(csv.includes(`Registered,1,${player.name},${PLAYER},MPO`), csv);

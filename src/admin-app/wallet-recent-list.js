@@ -2,6 +2,7 @@ import React from "react";
 import { ChevronDown } from "lucide-react";
 
 import { adminJson } from "./admin-api.js";
+import { adminConfirm } from "./admin-dialogs.js";
 import { useSettledWhileLoading } from "../shared/settled-state.js";
 import { currentAdminActiveTab, currentAdminAuthGateState } from "./admin-shell-state.js";
 import { describeWalletTx, signedMoney, WalletLedger } from "./wallet-balances.js";
@@ -50,10 +51,30 @@ function normalizeState(state) {
  * One ledger entry in words (owner: "Let's extend the drill down to the ledger too"): who, what it was (and for which
  * event or order), when, who posted it. Tapping it opens that member's whole wallet history right under it.
  */
-function WalletTransactionRow({ transaction, index, names, open, onToggle }) {
+function WalletTransactionRow({ transaction, index, names, open, onToggle, onReversed }) {
   const about = describeWalletTx(transaction.raw, names);
   const who = names.get(transaction.memberId) || transaction.memberName || transaction.memberId || "Member";
   const member = React.useMemo(() => ({ memberId: transaction.memberId, balanceCents: 0 }), [transaction.memberId]);
+  const [reversing, setReversing] = React.useState(false);
+  const canReverse = Boolean(transaction.id && transaction.amountCents !== 0 && transaction.sourceName !== "admin_reversal" && transaction.sourceName !== "order_reversal");
+  async function reverseEntry() {
+    if (reversing || !canReverse) return;
+    const confirmed = await adminConfirm({
+      title: "Reverse wallet entry?",
+      message: `Post an offsetting entry of ${signedMoney(-transaction.amountCents)} for ${who} to reverse entry #${transaction.id}?`,
+      confirmText: "Reverse entry",
+      danger: true,
+    });
+    if (!confirmed) return;
+    setReversing(true);
+    try {
+      await adminJson(`/admin/wallets/${encodeURIComponent(String(transaction.id))}/reverse`, { method: "POST", body: {} });
+      window.dispatchEvent(new CustomEvent("gvdg:admin-wallet-balances-refresh"));
+      if (onReversed) onReversed();
+    } catch { /* error stays recoverable */ } finally {
+      setReversing(false);
+    }
+  }
   return h("div", { className: "wallet-row-wrap" + (open ? " open" : ""), "data-admin-wallet-row": String(index) }, [
     h("button", {
       className: "wallet-row", type: "button", key: "row", disabled: !transaction.memberId,
@@ -69,6 +90,15 @@ function WalletTransactionRow({ transaction, index, names, open, onToggle }) {
       h("div", { className: "shop-admin-meta wallet-row-full", key: "meta" }, [about.when, about.by ? "by " + about.by : null].filter(Boolean).join(" · ")),
     ]),
     open ? h("div", { className: "wallet-row-history", key: "history" }, [
+      canReverse ? h("div", { className: "al-row", key: "reverse-bar", style: { marginBottom: "0.45rem" } }, [
+        h("button", {
+          className: "admin-btn secondary",
+          disabled: reversing,
+          key: "reverse",
+          onClick: () => { void reverseEntry(); },
+          type: "button",
+        }, reversing ? "Reversing…" : `Reverse ${signedMoney(transaction.amountCents)}`),
+      ]) : null,
       h("p", { className: "al-note", key: "title" }, `${who}'s wallet history`),
       h(WalletLedger, { member, names, key: "ledger" }),
     ]) : null,
@@ -158,6 +188,7 @@ export function AdminWalletRecentList() {
     return h(WalletTransactionRow, {
       index, key: rowKey, transaction, names, open: openRow === rowKey,
       onToggle: () => setOpenRow((current) => (current === rowKey ? null : rowKey)),
+      onReversed: () => setRefreshCount((n) => n + 1),
     });
   }));
 }

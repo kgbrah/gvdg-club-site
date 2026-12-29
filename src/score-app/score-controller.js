@@ -91,6 +91,7 @@ export function startScoreApp(options) {
         let wsWatchdog = null;
         let wsLastContact = 0;
         let wsWasConnected = false;
+        let wsReconnectAttempts = 0;
         function stopWsWatchdog() { clearInterval(wsWatchdog); wsWatchdog = null; }
         let locWatchId = null;
         let locRetryTimer = null;
@@ -258,9 +259,17 @@ export function startScoreApp(options) {
             };
         }
         function startPotsPolling() {
-            if (!EVENT_ID || potsTimer != null) return;
+            if (!EVENT_ID || potsTimer != null || S.status === 'final') return;
             void refreshPots();
-            potsTimer = setInterval(function () { void refreshPots(); }, POTS_REFRESH_MS);
+            potsTimer = setInterval(function () {
+                if (S.status === 'final') {
+                    clearInterval(potsTimer);
+                    potsTimer = null;
+                    return;
+                }
+                if (document.hidden || navigator.onLine === false) return;
+                void refreshPots();
+            }, POTS_REFRESH_MS);
         }
         async function refreshPots() {
             await loadPots();
@@ -307,11 +316,13 @@ export function startScoreApp(options) {
             window.addEventListener('pageshow', onLiveLocationResume);
             window.addEventListener('online', onLiveLocationResume);
         }
-        function startLiveLocation() {
+        function startLiveLocation(forceRestart) {
             if (WATCH) return;
             if (!memberToken()) return;
             if (!navigator.geolocation) return;
+            if (S.status === 'final') return;
             bindLiveLocationLifecycle();
+            if (!forceRestart && locWatchId != null) return;
             if (locRetryTimer != null) {
                 clearTimeout(locRetryTimer);
                 locRetryTimer = null;
@@ -332,7 +343,7 @@ export function startScoreApp(options) {
                 }
                 locRetryTimer = setTimeout(function () {
                     locRetryTimer = null;
-                    startLiveLocation();
+                    startLiveLocation(true);
                 }, policy.retryMs);
             }, GPS_WATCH_OPTIONS);
         }
@@ -619,28 +630,42 @@ export function startScoreApp(options) {
             connectWs();
             if (S.status === 'live') void loadMine();
         }
-        window.addEventListener('online', function () {
+        function onWindowOnline() {
             setOnline(true);
+            wsReconnectAttempts = 0;
             void flushRecovery('online');
             if (WATCH) spectator?.resume();
             else ensureLiveSync();
-        });
-        window.addEventListener('offline', function () { setOnline(false); spectator?.offline(); });
-        window.addEventListener('pageshow', function () { spectator?.resume(); });
-        window.addEventListener('storage', function (event) {
+        }
+        function onWindowOffline() {
+            setOnline(false);
+            clearTimeout(S.wsTimer);
+            S.wsTimer = null;
+            spectator?.offline();
+        }
+        function onWindowPageShow() { spectator?.resume(); }
+        function onWindowStorage(event) {
             if (WATCH && !WATCH_KEY && ROUND_CODE && ['gvdg_member_token', 'gvdg_open_play_token'].includes(event.key)) spectator?.checkIdentity();
             const context = recovery;
             if (!context) return;
             if (!isCurrentRecovery(context)) { void boot(); return; }
             if (context.journal.hasStorageKey(event.key)) { readRecovery(context); renderHole(); void flushRecovery(); }
-        });
-        document.addEventListener('visibilitychange', function () {
+        }
+        function onDocumentVisibility() {
             if (!document.hidden) {
                 spectator?.resume();
                 void flushRecovery();
                 ensureLiveSync();
+            } else {
+                clearTimeout(S.wsTimer);
+                S.wsTimer = null;
             }
-        });
+        }
+        window.addEventListener('online', onWindowOnline);
+        window.addEventListener('offline', onWindowOffline);
+        window.addEventListener('pageshow', onWindowPageShow);
+        window.addEventListener('storage', onWindowStorage);
+        document.addEventListener('visibilitychange', onDocumentVisibility);
 
         // ---------- score state access ----------
         function currentScorerIndex() {
@@ -899,6 +924,7 @@ export function startScoreApp(options) {
         // ---------- WebSocket live sync ----------
         function connectWs() {
             if (MODE === 'home' || WATCH || !isCurrentRecovery(recovery)) return;
+            if (S.status === 'final' || document.hidden || navigator.onLine === false) return;
             if (S.ws && (S.ws.readyState === WebSocket.OPEN || S.ws.readyState === WebSocket.CONNECTING)) return;
             clearTimeout(S.wsTimer);
             S.wsTimer = null;
@@ -910,6 +936,7 @@ export function startScoreApp(options) {
             ws.addEventListener('open', function () {
                 if (S.ws !== ws) return;
                 wsLastContact = Date.now();
+                wsReconnectAttempts = 0;
                 stopWsWatchdog();
                 wsWatchdog = setInterval(function () {
                     if (S.ws !== ws || ws.readyState !== WebSocket.OPEN) { stopWsWatchdog(); return; }
@@ -945,8 +972,10 @@ export function startScoreApp(options) {
                 stopWsWatchdog();
                 S.ws = null;
                 if (event.code === 4403) { void loadMine(); return; }
-                if (S.wsTimer) return;
-                S.wsTimer = setTimeout(function () { S.wsTimer = null; connectWs(); }, 4000);
+                if (S.wsTimer || S.status === 'final' || document.hidden || navigator.onLine === false) return;
+                const delay = Math.min(30_000, 4000 * Math.pow(2, Math.min(wsReconnectAttempts, 4)));
+                wsReconnectAttempts += 1;
+                S.wsTimer = setTimeout(function () { S.wsTimer = null; connectWs(); }, delay);
             });
             ws.addEventListener('error', function () { try { ws.close(); } catch (e) {} });
         }
@@ -1763,7 +1792,8 @@ export function startScoreApp(options) {
                 if (!retry && memberToken()) {
                     clearMemberSession();
                     notifyScoreAuthChanged();
-                    if (readOpenPlayToken()) return createRound(course, layout, liveScoringConfig, true);
+                    renderLogin('Your session expired. Sign in again to save this round to your profile.');
+                    return;
                 }
                 if (!retry) {
                     renderOpenPlay(function () { createRound(course, layout, liveScoringConfig, true); });
@@ -1772,7 +1802,7 @@ export function startScoreApp(options) {
             }
             if (r.data && r.data.error === 'code_taken') { renderSetupPick(course, layout, 'That code is already in use. Pick another.'); return; }
             if (r.data && r.data.error === 'invalid_code') { renderSetupPick(course, layout, 'Use 4–12 letters or numbers.'); return; }
-            renderMessage('Could not start round', (r.data && r.data.error === 'no_layout_holes') ? 'That layout has no holes/pars yet.' : 'Please try again.', false);
+            renderMessage('Could not start round', (r.data && r.data.error === 'no_layout_holes') ? 'That layout has no holes/pars yet.' : 'Please try again.', true);
         }
         async function addGuestPrompt() {
             const name = await dialogs.prompt({
@@ -2076,4 +2106,19 @@ export function startScoreApp(options) {
             await loadMine();
         }
         boot();
+        return function destroy() {
+            window.removeEventListener('online', onWindowOnline);
+            window.removeEventListener('offline', onWindowOffline);
+            window.removeEventListener('pageshow', onWindowPageShow);
+            window.removeEventListener('storage', onWindowStorage);
+            document.removeEventListener('visibilitychange', onDocumentVisibility);
+            clearTimeout(S.wsTimer);
+            S.wsTimer = null;
+            stopWsWatchdog();
+            if (S.ws) { try { S.ws.close(); } catch (e) {} S.ws = null; }
+            if (potsTimer != null) { clearInterval(potsTimer); potsTimer = null; }
+            stopLiveLocation();
+            spectator?.stop?.();
+            wakeLock.stop?.();
+        };
 }

@@ -147,6 +147,7 @@ function ThreadView({ token, threadId, onBack }) {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState("");
   const log = React.useRef(null);
+  const lastMessageIdRef = React.useRef(null);
 
   const load = React.useCallback((quiet, signal) => requestJson("/me/messages/" + threadId, { token, signal }).then((data) => {
     if (signal?.aborted) return;
@@ -174,7 +175,12 @@ function ThreadView({ token, threadId, onBack }) {
 
   React.useEffect(() => {
     const node = log.current;
-    if (node) node.scrollTop = node.scrollHeight;
+    const latestId = messages.length ? (messages[messages.length - 1]?.id ?? messages.length) : null;
+    if (!node || latestId === lastMessageIdRef.current) return;
+    const initial = lastMessageIdRef.current === null;
+    const nearBottom = node.scrollHeight - node.scrollTop - node.clientHeight < 120;
+    lastMessageIdRef.current = latestId;
+    if (initial || nearBottom) node.scrollTop = node.scrollHeight;
   }, [messages]);
 
   async function submit(event) {

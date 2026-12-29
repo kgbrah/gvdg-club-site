@@ -3,6 +3,7 @@
 // for every whole dollar and a thank-you (owner: "Let's make ALL donations reward +10 karma per dollar").
 import React from "react";
 import { adminRequest } from "./admin-api.js";
+import { adminConfirm } from "./admin-dialogs.js";
 import { currentAdminActiveTab, currentAdminAuthGateState } from "./admin-shell-state.js";
 
 const h = React.createElement;
@@ -63,7 +64,20 @@ function PendingRow({ row, karmaPerDollar, onDone }) {
       h("button", { className: "admin-btn secondary", disabled: busy, key: "confirm", type: "submit" }, busy ? "Saving…" : "Confirm not received"),
       h("button", { className: "admin-btn secondary", disabled: busy, key: "cancel", onClick: () => setRejecting(false), type: "button" }, "Cancel"),
     ]) : h(React.Fragment, { key: "actions" }, [
-      h("button", { className: "admin-btn", type: "button", key: "yes", disabled: busy, onClick: () => void review("received") }, "Received"),
+      h("button", {
+        className: "admin-btn",
+        type: "button",
+        key: "yes",
+        disabled: busy,
+        onClick: async () => {
+          const ok = await adminConfirm({
+            title: "Confirm donation received?",
+            message: `Mark ${row.memberName}'s donation as received and award karma?`,
+            confirmText: "Confirm received",
+          });
+          if (ok) void review("received");
+        },
+      }, "Received"),
       h("button", { className: "admin-btn secondary", type: "button", key: "no", disabled: busy, onClick: () => setRejecting(true) }, "Not received"),
     ]),
     message ? h("span", { className: "al-note", role: "status", key: "message" }, message) : null,

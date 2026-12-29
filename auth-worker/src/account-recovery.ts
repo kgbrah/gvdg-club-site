@@ -48,9 +48,11 @@ export async function clearAccountLocks(env: Env, member: Pick<Member, "memberId
     ACCOUNT_SENDS(member.memberId),
     ...loginKeysOf(member).map(RESET_REQUESTS),
     "setpin:" + member.memberId,
+    "ratelimit:setpin:lock:" + member.memberId,
   ];
   let cleared = 0;
-  for (const key of new Set(keys)) {
+  const uniqueKeys = [...new Set(keys)];
+  for (const key of uniqueKeys) {
     if ((await env.RATELIMIT.get(key)) === null) continue;
     await env.RATELIMIT.delete(key);
     cleared += 1;

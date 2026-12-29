@@ -8,6 +8,7 @@
 //   GET  /admin/donations                 (admin)  -> { pending, recent, karmaPerDollar }
 //   POST /admin/donations/:id/review      (admin)  { decision: "received" | "not_received", reason? } -> { donation }
 import { notifyAdmins } from "./admin-push.js";
+import { bustKarmaCache } from "./karma-directory.js";
 import { requireMember } from "./authz.js";
 import type { Env } from "./env.js";
 import { json, readJson } from "./http.js";
@@ -85,6 +86,7 @@ export async function handleAdminDonations(request: Request, env: Env, origin: s
     const row = await env.DB.prepare(`UPDATE club_donations SET status = ?, karma = ?, reviewed_at = datetime('now'), reviewed_by = ?, review_note = ?
         WHERE id = ? AND status = 'pending' RETURNING *`).bind(decision, karma, adminId, reason, id).first<DonationRow>();
     if (!row) return json({ error: "already_reviewed" }, 409, origin);
+    if (decision === "confirmed" && karma > 0) await bustKarmaCache(request);
     const note = decision === "confirmed"
       ? { title: "Thank you for your donation", body: `The club received your $${dollars(row.amount_cents)} donation. That's +${karma} karma. Thank you for supporting the club!` }
       : { title: "Donation not found", body: `The club couldn't find your $${dollars(row.amount_cents)} donation in its PayPal${reason ? ` (${reason})` : ""}. If you sent it, reply to a club admin.` };

@@ -43,34 +43,40 @@ export async function storePhotos(
   const keys: string[] = [];
   const ids: number[] = [];
   const folder = owner.postId ? "post-" + owner.postId : "celebration-" + owner.celebrationId;
-  for (const [index, image] of images.entries()) {
-    const key = `lost-found/${folder}/${crypto.randomUUID()}.${image.ext}`;
-    await c.env.PHOTOS.put(key, image.bytes, { httpMetadata: { contentType: image.contentType } });
-    let row: { id: number } | null = null;
-    if (owner.postId != null && maxPostPhotos != null) {
-      row = await c.env.DB.prepare(
-        `INSERT INTO lf_photos (post_id, celebration_id, owner_id, photo_key, photo_type, photo_bytes, sort_order)
-         SELECT ?, NULL, ?, ?, ?, ?, COALESCE((SELECT MAX(sort_order) + 1 FROM lf_photos WHERE post_id = ?), ?)
-         WHERE EXISTS (SELECT 1 FROM lf_posts WHERE id = ? AND status IN ('open', 'claimed') AND (status <> 'open' OR expires_at > datetime('now')))
-           AND (SELECT COUNT(*) FROM lf_photos WHERE post_id = ? AND status <> 'removed') < ?
-         RETURNING id`,
-      ).bind(
-        owner.postId, owner.ownerId, key, image.contentType, image.bytes.length, owner.postId, firstSort + index,
-        owner.postId, owner.postId, maxPostPhotos,
-      ).first<{ id: number }>();
-      if (!row?.id) {
-        await c.env.PHOTOS.delete(key).catch(() => {});
-        return { keys, ids, rejected: true };
+  try {
+    for (const [index, image] of images.entries()) {
+      const key = `lost-found/${folder}/${crypto.randomUUID()}.${image.ext}`;
+      await c.env.PHOTOS.put(key, image.bytes, { httpMetadata: { contentType: image.contentType } });
+      keys.push(key);
+      let row: { id: number } | null = null;
+      if (owner.postId != null && maxPostPhotos != null) {
+        row = await c.env.DB.prepare(
+          `INSERT INTO lf_photos (post_id, celebration_id, owner_id, photo_key, photo_type, photo_bytes, sort_order)
+           SELECT ?, NULL, ?, ?, ?, ?, COALESCE((SELECT MAX(sort_order) + 1 FROM lf_photos WHERE post_id = ?), ?)
+           WHERE EXISTS (SELECT 1 FROM lf_posts WHERE id = ? AND status IN ('open', 'claimed') AND (status <> 'open' OR expires_at > datetime('now')))
+             AND (SELECT COUNT(*) FROM lf_photos WHERE post_id = ? AND status <> 'removed') < ?
+           RETURNING id`,
+        ).bind(
+          owner.postId, owner.ownerId, key, image.contentType, image.bytes.length, owner.postId, firstSort + index,
+          owner.postId, owner.postId, maxPostPhotos,
+        ).first<{ id: number }>();
+        if (!row?.id) {
+          keys.pop();
+          await c.env.PHOTOS.delete(key).catch(() => {});
+          return { keys, ids, rejected: true };
+        }
+      } else {
+        row = await c.env.DB.prepare(
+          `INSERT INTO lf_photos (post_id, celebration_id, owner_id, photo_key, photo_type, photo_bytes, sort_order)
+           VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+        ).bind(owner.postId ?? null, owner.celebrationId ?? null, owner.ownerId, key, image.contentType, image.bytes.length, firstSort + index)
+          .first<{ id: number }>();
       }
-    } else {
-      row = await c.env.DB.prepare(
-        `INSERT INTO lf_photos (post_id, celebration_id, owner_id, photo_key, photo_type, photo_bytes, sort_order)
-         VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-      ).bind(owner.postId ?? null, owner.celebrationId ?? null, owner.ownerId, key, image.contentType, image.bytes.length, firstSort + index)
-        .first<{ id: number }>();
+      ids.push(Number(row?.id) || 0);
     }
-    keys.push(key);
-    ids.push(Number(row?.id) || 0);
+  } catch (err) {
+    await Promise.all(keys.map((k) => c.env.PHOTOS.delete(k).catch(() => {})));
+    throw err;
   }
   return { keys, ids };
 }
@@ -160,24 +166,27 @@ export async function replacePhoto(c: MarketCtx, photoId: number): Promise<Respo
   return ok(c, { photo: { id: newId, url: photoUrl(newId), nudge: false }, replaced: photoId }, 201);
 }
 
-/** GET /lost-found/photos/:id for <img>: only while the photo is up and its post or celebration is public. */
+/** GET /lost-found/photos/:id for <img>: public while up; owner or admin may still view non-public photos privately. */
 export async function servePhoto(c: MarketCtx, photoId: number, visible: (row: Row) => boolean): Promise<Response> {
   const row = await c.env.DB.prepare(
-    `SELECT ph.photo_key, ph.photo_type, ph.status, p.status AS post_status, p.hidden AS post_hidden, p.expires_at,
+    `SELECT ph.photo_key, ph.photo_type, ph.status, ph.owner_id AS photo_owner_id, p.status AS post_status, p.hidden AS post_hidden, p.expires_at,
             e.hidden AS celebration_hidden, e.id AS celebration_id, cp.hidden AS celebrated_post_hidden,
             (SELECT 1 FROM lf_karma k WHERE k.claim_id = e.claim_id AND k.reason = 'admin_reversal') AS reversed
      FROM lf_photos ph LEFT JOIN lf_posts p ON p.id = ph.post_id LEFT JOIN lf_celebrations e ON e.id = ph.celebration_id
        LEFT JOIN lf_claims cc ON cc.id = e.claim_id LEFT JOIN lf_posts cp ON cp.id = cc.found_id
      WHERE ph.id = ?`,
   ).bind(photoId).first<Row>();
-  if (!row || row.status !== "public" || !row.photo_key || !SERVED_TYPES.has(String(row.photo_type)) || !visible(row)) return fail(c, 404, "not_found");
+  if (!row || row.status !== "public" || !row.photo_key || !SERVED_TYPES.has(String(row.photo_type))) return fail(c, 404, "not_found");
+  const isPublic = visible(row);
+  const isPrivileged = Boolean(c.actor && (c.actor.isAdmin || c.actor.id === String(row.photo_owner_id ?? "")));
+  if (!isPublic && !isPrivileged) return fail(c, 404, "not_found");
   const obj = await c.env.PHOTOS?.get(String(row.photo_key));
   if (!obj) return fail(c, 404, "not_found");
   return new Response(obj.body, {
     status: 200,
     headers: {
       "Content-Type": String(row.photo_type),
-      "Cache-Control": "public, max-age=300",
+      "Cache-Control": isPublic ? "public, max-age=300" : "private, no-store",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; sandbox",
       ...corsHeaders(c.origin),

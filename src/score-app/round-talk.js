@@ -9,6 +9,7 @@ import { liveRoundCodeFromSearch } from "../shared/live-watch.js";
 import { readMemberToken } from "../shared/member-session.js";
 import { readOpenPlayToken } from "./open-play-session.js";
 import { ROUND_MESSAGE_MAX, mergeRoundMessages, messageSortId, normalizeRoundMessage, roundMessageNotice, unseenRoundMessages } from "../shared/round-messages-model.js";
+import { useAccessibleDialog } from "../shared/a11y.js";
 
 const h = React.createElement;
 const NAME_KEY = "gvdg_chat_name";
@@ -240,6 +241,13 @@ export function RoundTalk({ inline, live, players, viewer, viewerName, karmaKeys
 
   const lift = Boolean(inline && (open || toast));
   const aboveDock = useAboveDock(lift);
+  const dialogA11y = useAccessibleDialog({
+    open: Boolean(path && live && open),
+    onClose: () => setOpen(false),
+    label: "Card chat",
+    isolate: false,
+    lockScroll: false,
+  });
 
   if (!path || !live) return null;
   const unread = open ? 0 : unseen.length;
@@ -289,6 +297,10 @@ export function RoundTalk({ inline, live, players, viewer, viewerName, karmaKeys
   const panelNode = open ? h("div", {
     className: "round-talk-panel" + (inline ? " round-talk-sheet" : ""),
     key: "panel",
+    role: "dialog",
+    "aria-label": "Card chat",
+    ref: dialogA11y.panelRef,
+    tabIndex: -1,
     style: sheetStyle,
   }, [
     h("div", { className: "round-talk-list", key: "list", ref: listRef }, messages.length

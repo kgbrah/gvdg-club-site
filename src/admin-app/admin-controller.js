@@ -114,7 +114,11 @@ export function startAdminController() {
             const ticket = ++navTicket;
             const pane = destination('admin', route.tab).pane || route.tab;
             if (pane !== 'scoring') scCloseWs();
-            if (pane === 'create') { adminLoadCourses(); adminLoadLeagues(); }
+            if (pane === 'create') {
+                if (!detail || !detail.eventId) aeResetForm();
+                adminLoadCourses();
+                adminLoadLeagues();
+            }
             if (pane === 'today' || pane === 'events') adminLoadEvents();
             if (pane === 'events') { adminLoadFundraisers(); adminLoadMeetings(); }
             if (pane === 'today') { adminLoadShelf(); adminLoadOrders({ status: '' }); refreshAdminNeeds(); }
@@ -596,6 +600,51 @@ export function startAdminController() {
             }
         }
 
+        async function scReopen() {
+            let ok = false;
+            try {
+                const confirmed = await adminConfirm({
+                    title: 'Reopen finalized round?',
+                    message: 'Return this event to live scoring so cards can be edited and re-finalized?',
+                    confirmText: 'Reopen round',
+                });
+                if (!confirmed) return;
+                const r = await adminApi('/events/' + scEventId + '/live/reopen', { method: 'POST', body: {} });
+                if (r.ok) {
+                    ok = true;
+                    scSnap = await r.json();
+                    publishScoringLiveState();
+                    scOpenWs();
+                    adminMsg('Round reopened for live edits', true);
+                    scLoadEvents();
+                } else {
+                    const e = await r.json().catch(() => ({}));
+                    adminMsg((e && e.message) || 'Reopen failed', false);
+                }
+            } catch {
+                adminMsg('Reopen failed', false);
+            } finally {
+                window.dispatchEvent(new CustomEvent('gvdg:admin-scoring-action-result', { detail: { kind: 'reopen', ok } }));
+            }
+        }
+        async function scUnlockCards() {
+            let ok = false;
+            try {
+                const r = await adminApi('/events/' + scEventId + '/live/unlock-card', { method: 'POST', body: {} });
+                if (r.ok) {
+                    ok = true;
+                    scSnap = await r.json();
+                    publishScoringLiveState();
+                    adminMsg('Submitted cards unlocked for editing', true);
+                } else {
+                    adminMsg('Unlock failed', false);
+                }
+            } catch {
+                adminMsg('Unlock failed', false);
+            } finally {
+                window.dispatchEvent(new CustomEvent('gvdg:admin-scoring-action-result', { detail: { kind: 'unlock', ok } }));
+            }
+        }
         function scFinalize() { return doFinalize(false); } // click handler (no args)
         async function scCancel() {
             let ok = false;
@@ -831,10 +880,13 @@ export function startAdminController() {
             const pin = String(tempPin || '').trim();
             if (!pin) return;
             const name = member && member.name ? member.name : 'this member';
+            const signInId = (member && (member.pdgaNo || member.udisc || member.email)) || '';
+            const idNote = signInId ? ' Sign-in ID: ' + signInId + '.' : '';
             adminShowPin({
                 title: 'Temporary PIN for ' + name,
                 pin: pin,
-                message: 'Give this PIN to the member. They will set a new one when they sign in. Their old PIN no longer works.',
+                copyText: signInId ? ('Sign-in: ' + signInId + ' | Temporary PIN: ' + pin) : pin,
+                message: 'Give this PIN to the member.' + idNote + ' They will set a new one when they sign in. Their old PIN no longer works.',
             });
         }
         let adminMembersQuietRefresh = false;
@@ -870,8 +922,8 @@ export function startAdminController() {
                 window.dispatchEvent(new CustomEvent('gvdg:admin-member-create-result', { detail: { ok: false, requestId } }));
                 return;
             }
-            if (detail.valid !== true || (!body.pdgaNo && !body.udisc)) {
-                adminMsg('PDGA# or UDisc is required', false);
+            if (detail.valid !== true || (!body.email && !body.pdgaNo && !body.udisc)) {
+                adminMsg('Email, PDGA#, or UDisc is required', false);
                 window.dispatchEvent(new CustomEvent('gvdg:admin-member-create-result', { detail: { ok: false, requestId } }));
                 return;
             }
@@ -898,8 +950,10 @@ export function startAdminController() {
                 const msg = err.error === 'member_exists'
                     ? 'That member is already in the club — use Reissue PIN if they need a new PIN.'
                     : err.error === 'member_conflict'
-                        ? 'That PDGA # or UDisc is already on another member’s account.'
-                        : 'Create failed: ' + (err.error || r.status);
+                        ? 'That email, PDGA #, or UDisc is already on another member’s account.'
+                        : err.error === 'invalid_email'
+                            ? 'Enter a valid email address.'
+                            : 'Create failed: ' + (err.error || r.status);
                 adminMsg(msg, false);
                 window.dispatchEvent(new CustomEvent('gvdg:admin-member-create-result', { detail: { ok: false, requestId } }));
             }
@@ -1599,8 +1653,26 @@ export function startAdminController() {
                 if (!ev || ev.id == null) return;
                 try {
                     const r = await adminApi('/admin/events/' + ev.id, { method: 'DELETE' });
-                    adminMsg(r.ok ? 'Deleted “' + ev.name + '”' : 'Delete failed', r.ok);
-                    if (r.ok) adminLoadEvents();
+                    if (r.ok) {
+                        adminMsg('Deleted “' + ev.name + '”', true);
+                        adminLoadEvents();
+                        return;
+                    }
+                    const e = await r.json().catch(() => ({}));
+                    if (r.status === 409 && e && e.error === 'event_has_data') {
+                        const confirmed = await adminConfirm({
+                            title: 'Event has paid entries or results',
+                            message: e.message || 'This event has paid registrations or recorded results. Deleting it permanently erases them with no automatic refunds. Cancel the event instead, or confirm permanent delete.',
+                            confirmLabel: 'Permanently delete',
+                            danger: true,
+                        });
+                        if (!confirmed) return;
+                        const r2 = await adminApi('/admin/events/' + ev.id + '?force=1', { method: 'DELETE' });
+                        adminMsg(r2.ok ? 'Deleted “' + ev.name + '”' : 'Delete failed', r2.ok);
+                        if (r2.ok) adminLoadEvents();
+                        return;
+                    }
+                    adminMsg((e && e.message) || 'Delete failed', false);
                 } catch (err) {
                     adminMsg('Delete failed', false);
                 }
@@ -1718,12 +1790,37 @@ export function startAdminController() {
                     adminMsg('Delete failed', false);
                 }
             });
+            window.addEventListener('gvdg:admin-member-edit-request', async (event) => {
+                const detail = event.detail || {};
+                const memberId = detail.memberId;
+                if (!memberId || !detail.body) return;
+                try {
+                    const r = await adminApi('/admin/members/' + encodeURIComponent(memberId), { method: 'PATCH', body: detail.body });
+                    if (r.ok) {
+                        adminMsg('Member details updated', true);
+                        adminMembersQuietRefresh = true;
+                        adminLoadMembers();
+                    } else {
+                        let err = {}; try { err = await r.json(); } catch (e) {}
+                        const msg = err.error === 'conflict_email' ? 'That email is already on another account.'
+                            : err.error === 'conflict_pdga' ? 'That PDGA # is already on another account.'
+                            : err.error === 'conflict_udisc' ? 'That UDisc username is already on another account.'
+                            : err.error === 'identifier_required' ? 'Keep at least an email, PDGA #, or UDisc username.'
+                            : err.error === 'invalid_email' ? 'Enter a valid email address.'
+                            : ('Update failed (' + (err.error || r.status) + ')');
+                        adminMsg(msg, false);
+                    }
+                } catch (err) {
+                    adminMsg('Update failed', false);
+                }
+            });
             window.addEventListener('gvdg:admin-member-reset-pin-request', async (event) => {
                 const detail = event.detail || {};
                 const identifier = detail.identifier;
-                if (!identifier) return;
+                const memberId = detail.member && detail.member.memberId;
+                if (!identifier && !memberId) return;
                 try {
-                    const r = await adminApi('/admin/members/reset-pin', { method: 'POST', body: { identifier } });
+                    const r = await adminApi('/admin/members/reset-pin', { method: 'POST', body: { identifier, memberId } });
                     if (r.ok) {
                         const j = await r.json();
                         showTempPin(j.member, j.tempPin);
@@ -1897,9 +1994,10 @@ export function startAdminController() {
                 const detail = event.detail || {};
                 const order = detail.order;
                 if (!order || order.id == null) return;
-                const trackingCarrier = String(detail.trackingCarrier || '').trim();
-                const trackingNumber = String(detail.trackingNumber || '').trim();
-                const ok = await saveOrder(order.id, { status: detail.status, tracking_carrier: trackingCarrier || null, tracking_number: trackingNumber || null });
+                const body = { status: detail.status };
+                if ('trackingCarrier' in detail) body.tracking_carrier = String(detail.trackingCarrier || '').trim() || null;
+                if ('trackingNumber' in detail) body.tracking_number = String(detail.trackingNumber || '').trim() || null;
+                const ok = await saveOrder(order.id, body);
                 window.dispatchEvent(new CustomEvent('gvdg:admin-order-action-result', { detail: { requestId: detail.requestId, ok } }));
             });
             window.addEventListener('gvdg:admin-order-cancel-request', async (event) => {
@@ -1955,7 +2053,10 @@ export function startAdminController() {
                 if (!id) return;
                 let ok = false;
                 try {
-                    const r = await adminApi('/admin/members/applications/' + encodeURIComponent(id) + '/reject', { method: 'POST' });
+                    const r = await adminApi('/admin/members/applications/' + encodeURIComponent(id) + '/reject', {
+                        method: 'POST',
+                        body: { force: Boolean(event.detail && event.detail.force) },
+                    });
                     ok = r.ok;
                     adminMsg(r.ok ? ('Rejected ' + (event.detail.name || 'applicant')) : 'Reject failed', r.ok);
                     if (r.ok) adminLoadMembershipApplications();
@@ -1979,7 +2080,11 @@ export function startAdminController() {
                 const registrationId = detail.registrationId;
                 if (!eventId || registrationId == null) return;
                 try {
-                    const patch = detail.settle ? { checked_in: true, paid_entry: true } : { checked_in: false };
+                    const patch = detail.settle
+                        ? { checked_in: true, paid_entry: true }
+                        : detail.unpay
+                            ? { checked_in: false, paid_entry: false }
+                            : { checked_in: false };
                     const r = await adminApi('/admin/events/' + eventId + '/registrations/' + registrationId, { method: 'PATCH', body: patch });
                     if (!r.ok) adminMsg('Check-in failed', false);
                     if (r.ok && Number(rgEventId) === eventId) rgLoadRoster({ quiet: true });
@@ -2067,6 +2172,29 @@ export function startAdminController() {
             window.addEventListener('gvdg:admin-course-create-request', async (event) => {
                 await adminAddCourseFromReact(event.detail || {});
             });
+            window.addEventListener('gvdg:admin-course-edit-request', async (event) => {
+                const detail = event.detail || {};
+                if (!detail.id || !detail.body) return;
+                try {
+                    const r = await adminApi('/admin/courses/' + encodeURIComponent(detail.id), { method: 'PATCH', body: detail.body });
+                    adminMsg(r.ok ? 'Course updated' : 'Course update failed', r.ok);
+                    if (r.ok) adminLoadCourses();
+                } catch {
+                    adminMsg('Course update failed', false);
+                }
+            });
+            window.addEventListener('gvdg:admin-course-delete-request', async (event) => {
+                const detail = event.detail || {};
+                if (!detail.id) return;
+                try {
+                    const r = await adminApi('/admin/courses/' + encodeURIComponent(detail.id), { method: 'DELETE' });
+                    const e = r.ok ? {} : await r.json().catch(() => ({}));
+                    adminMsg(r.ok ? ('Deleted course' + (detail.name ? ' “' + detail.name + '”' : '')) : (e.error === 'course_in_use' ? 'Cannot delete a course with a live event.' : 'Course delete failed'), r.ok);
+                    if (r.ok) adminLoadCourses();
+                } catch {
+                    adminMsg('Course delete failed', false);
+                }
+            });
             window.addEventListener('gvdg:admin-nearby-courses-import-request', async (event) => {
                 await adminImportNearbyCoursesFromReact(event.detail || {});
             });
@@ -2095,6 +2223,12 @@ export function startAdminController() {
             });
             window.addEventListener('gvdg:admin-scoring-finalize-request', async () => {
                 await scFinalize();
+            });
+            window.addEventListener('gvdg:admin-scoring-reopen-request', async () => {
+                await scReopen();
+            });
+            window.addEventListener('gvdg:admin-scoring-unlock-request', async () => {
+                await scUnlockCards();
             });
             window.addEventListener('gvdg:admin-scoring-cancel-request', async () => {
                 await scCancel();

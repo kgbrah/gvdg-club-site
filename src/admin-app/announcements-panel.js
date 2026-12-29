@@ -85,6 +85,12 @@ export function AdminAnnouncementsPanel() {
       setError("Enter both a title and a message.");
       return;
     }
+    const confirmed = await adminConfirm({
+      title: "Send club-wide announcement?",
+      message: `Post "${trimmedTitle}" to Member Home and send a push notification to all subscribed members?`,
+      confirmText: "Send announcement",
+    });
+    if (!confirmed) return;
     setSubmitting(true);
     const res = await apiJson("/admin/announcements", {
       method: "POST",
@@ -109,7 +115,7 @@ export function AdminAnnouncementsPanel() {
       title: "Delete announcement?",
       message: `Remove "${item.title}" from club announcements?`,
       confirmText: "Delete",
-      tone: "danger",
+      danger: true,
     });
     if (!confirmed) return;
     setDeletingId(item.id);

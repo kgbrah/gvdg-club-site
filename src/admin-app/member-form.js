@@ -3,6 +3,7 @@ import React from "react";
 const h = React.createElement;
 
 const EMPTY_FORM = {
+  email: "",
   isAdmin: false,
   name: "",
   pdgaNo: "",
@@ -15,16 +16,18 @@ function dispatchRequest(name, detail) {
 
 function formBody(form) {
   const name = form.name.trim();
+  const email = form.email.trim();
   const pdgaNo = form.pdgaNo.trim();
   const udisc = form.udisc.trim();
   return {
     body: {
+      email: email || null,
       isAdmin: form.isAdmin,
       name,
       pdgaNo: pdgaNo || null,
       udisc: udisc || null,
     },
-    valid: Boolean(name && (pdgaNo || udisc)),
+    valid: Boolean(name && (email || pdgaNo || udisc)),
   };
 }
 
@@ -80,6 +83,21 @@ export function AdminMemberForm() {
         value: form.name,
       }),
     ]),
+    h("div", { key: "email" }, [
+      h("label", { htmlFor: "amEmail", key: "label" }, "Email"),
+      h("input", {
+        autoCapitalize: "none",
+        autoCorrect: "off",
+        id: "amEmail",
+        key: "input",
+        maxLength: 120,
+        onChange: (event) => updateField("email", event.target.value),
+        placeholder: "optional if PDGA# or UDisc set",
+        spellCheck: false,
+        type: "email",
+        value: form.email,
+      }),
+    ]),
     h("div", { key: "pdga" }, [
       h("label", { htmlFor: "amPdga", key: "label" }, "PDGA #"),
       h("input", {
@@ -88,18 +106,21 @@ export function AdminMemberForm() {
         key: "input",
         maxLength: 12,
         onChange: (event) => updateField("pdgaNo", event.target.value),
-        placeholder: "optional if UDisc set",
+        placeholder: "optional if email or UDisc set",
         value: form.pdgaNo,
       }),
     ]),
     h("div", { key: "udisc" }, [
       h("label", { htmlFor: "amUdisc", key: "label" }, "UDisc username"),
       h("input", {
+        autoCapitalize: "none",
+        autoCorrect: "off",
         id: "amUdisc",
         key: "input",
         maxLength: 50,
         onChange: (event) => updateField("udisc", event.target.value),
-        placeholder: "optional if PDGA# set",
+        placeholder: "optional if email or PDGA# set",
+        spellCheck: false,
         value: form.udisc,
       }),
     ]),

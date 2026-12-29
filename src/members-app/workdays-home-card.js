@@ -4,6 +4,7 @@ import React from "react";
 import { Hammer, MapPin } from "lucide-react";
 
 import { request, requestJson } from "./api.js";
+import { memberConfirm } from "./member-dialogs.js";
 import { formatEventDay } from "./format.js";
 import { AddToCalendarButton } from "../shared/add-to-calendar.js";
 import { calendarEventFromWorkday } from "../shared/event-calendar.js";
@@ -200,6 +201,16 @@ export function WorkdaysHomeCard({ token }) {
   }
 
   async function onCancelSignup(id) {
+    const workday = workdays.find((row) => row.id === id);
+    if (workday?.me?.status === "checked_in") {
+      const ok = await memberConfirm({
+        title: "Cancel checked-in workday?",
+        message: "You've already GPS checked in for this workday. Cancelling will discard your check-in and pending karma.",
+        confirmText: "Cancel check-in",
+        tone: "danger",
+      });
+      if (!ok) return;
+    }
     setBusyId(id);
     setFeedback((c) => ({ ...c, [id]: null }));
     try {

@@ -795,7 +795,7 @@ export function ProShopApp() {
   ]);
 
   if (marketSection) {
-    return h("main", { "data-react-pro-shop": productsStatus, "data-shop-section": section }, [
+    return h("main", { id: "main", "data-react-pro-shop": productsStatus, "data-shop-section": section }, [
       head,
       h(ShopSections, { key: "sections", section }),
       h(MarketBoundary, { key: "market-" + section }, h(React.Suspense, {
@@ -804,7 +804,7 @@ export function ProShopApp() {
     ]);
   }
 
-  return h("main", { "data-react-pro-shop": productsStatus, "data-shop-section": section }, [
+  return h("main", { id: "main", "data-react-pro-shop": productsStatus, "data-shop-section": section }, [
     head,
     h(ShopSections, { key: "sections", section }),
     h(MyOrders, { key: "orders", orders: wallet.orders }),

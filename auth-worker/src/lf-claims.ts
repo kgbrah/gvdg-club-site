@@ -13,6 +13,7 @@
 // ever shown.
 
 import { readJson } from "./http.js";
+import { bustKarmaCache } from "./karma-directory.js";
 import { parseMessage } from "./lf-input.js";
 import { lfUrl, notifyPerson } from "./lf-notify.js";
 import {
@@ -376,6 +377,13 @@ export async function claimAction(c: MarketCtx, id: number, action: string): Pro
         refKey: "lf:claim:" + other.id + ":declined", hash: "mine",
       });
     }
+  } else if (action === "undo-return") {
+    if (!byFinder) return fail(c, 404, "not_found");
+    const result = await c.env.DB.prepare(
+      "UPDATE lf_claims SET status = 'open', returned_at = NULL WHERE id = ? AND finder_id = ? AND status = 'returned'",
+    ).bind(id, me.id).run();
+    if (!changed(result)) return fail(c, 409, "not_returned");
+    await logClaim(c.env, { claimId: id, postId: foundId, actorId: me.id, action: "undo_return", from: "returned", to: "open" });
   } else if (action === "confirm") {
     if (!byOwner) return fail(c, 404, "not_found");
     if (finderId === ownerId) return fail(c, 403, "own_post");
@@ -399,6 +407,7 @@ export async function claimAction(c: MarketCtx, id: number, action: string): Pro
     await c.env.DB.prepare("UPDATE lf_matches SET status = 'dismissed', updated_at = datetime('now') WHERE found_id = ? AND status IN ('suggested', 'notified')")
       .bind(foundId).run();
     await logClaim(c.env, { claimId: id, postId: foundId, actorId: me.id, action: "confirm", from: "returned", to: "confirmed", note: "+" + KARMA_PER_RETURN + " karma" });
+    await bustKarmaCache(c.request);
     notifyPerson(c.env, c.ctx, finderId, {
       title: `+${KARMA_PER_RETURN} karma: disc returned`,
       body: `${me.name} confirmed they got the ${title} back. Thanks for returning it! Post a celebration photo if you like.`,

@@ -42,7 +42,7 @@ async function storedRatingsCurrent(db: D1Like, stream: RatingStream, groups: re
   const stored = new Map<number, Record<string, unknown>>();
   for (let offset = 0; offset < rows.length; offset += 90) {
     const group = rows.slice(offset, offset + 90);
-    const result = await db.prepare(`SELECT source_result_id, source_fingerprint, total, to_par, layout_revision FROM round_ratings
+    const result = await db.prepare(`SELECT source_result_id, source_fingerprint, total, to_par, layout_revision, rating_method FROM round_ratings
         WHERE stream = ? AND source_result_id IN (${group.map(() => "?").join(", ")})`)
       .bind(stream, ...group.map((row) => row.sourceResultId)).all<Record<string, unknown>>();
     if (!result.success) return false;
@@ -50,7 +50,7 @@ async function storedRatingsCurrent(db: D1Like, stream: RatingStream, groups: re
   }
   return rows.every((row) => {
     const saved = stored.get(Number(row.sourceResultId));
-    return saved != null && saved.source_fingerprint === row.sourceFingerprint && saved.total === row.total &&
+    return saved != null && saved.rating_method !== "pdga" && saved.source_fingerprint === row.sourceFingerprint && saved.total === row.total &&
       saved.to_par === row.toPar && saved.layout_revision === row.layoutRevision;
   });
 }
@@ -90,8 +90,13 @@ export async function repairRatingSource(db: D1Like, stream: RatingStream, sourc
       continue;
     }
 
+    let holeCount = 18;
+    try {
+      const card = typeof sample.sourceScorecard === "string" ? JSON.parse(sample.sourceScorecard) : sample.sourceScorecard;
+      if (Array.isArray(card) && card.length > 0 && card.length <= 54) holeCount = card.length;
+    } catch { /* default 18 */ }
     const anchors = await priorRatingAnchors(db, group.map((row) => row.memberId), earliest, guards);
-    const { solved, anchorCount } = calibrateRatingField(group, anchors);
+    const { solved, anchorCount } = calibrateRatingField(group, anchors, holeCount);
     // The field's own day-of solve: stable with 3+ rated players, provisional with 2.
     const context: GroupContext | null = solved ? {
       ...solved, count: solved.propagatorCount, anchors: anchorCount, method: solved.status, baselineEventId: null,

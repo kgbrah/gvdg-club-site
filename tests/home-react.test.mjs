@@ -15,7 +15,7 @@ test('homepage feeds are rendered by the home React bundle', () => {
   assert.match(html, /id="homeReactTournamentsApp"/);
   assert.match(html, /<div id="homeReactEventsApp"><\/div>/);
   assert.match(html, /<div id="homeReactTournamentsApp"><\/div>/);
-  assert.match(html, /<script type="module" src="home-app\/home-app\.js\?v=204"><\/script>/);
+  assert.match(html, /<script type="module" src="home-app\/home-app\.js\?v=205"><\/script>/);
   assert.doesNotMatch(html, /<script type="module" src="home-feeds\.js"><\/script>/);
   assert.doesNotMatch(html, /<div id="homeReactEventsApp"><div class="event-list">/);
   assert.doesNotMatch(html, /<div id="homeReactTournamentsApp"><div class="tournament-list">/);
@@ -33,7 +33,7 @@ test('home React feed components own events and tournaments without DOM fallback
   assert.match(panels, /data-react-home-events/);
   // Area Tournaments: PDGA's API (the Worker's /pdga-events), names linked to pdga.com, PDGA credited.
   assert.match(panels, /fetch\(`\$\{resolveApiBase\(\)\}\/pdga-events\?\$\{query\}`/);
-  assert.match(panels, /h\(PdgaLink, \{ as: "h4", className: "tournament-name", href: tournament\.pdgaUrl/);
+  assert.match(panels, /h\(PdgaLink, \{ as: "h3", className: "tournament-name", href: tournament\.pdgaUrl/);
   assert.match(panels, /h\(PdgaCredit, \{ key: "pdga-credit" \}\)/);
   assert.doesNotMatch(panels, /docs\.google\.com\/spreadsheets\/d\/e\/2PACX-1vRz6V6|discgolfscene/);
   assert.match(panels, /safeExternalUrl/);

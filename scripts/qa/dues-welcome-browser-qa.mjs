@@ -307,7 +307,7 @@ async function guestApply({ width, dark, left }) {
   assert.deepEqual({ kind: posted.kind, email: posted.email, phone: posted.phone, pdgaNo: posted.pdgaNo, udisc: posted.udisc },
     { kind: "guest", email: "drew@example.com", phone: "(864) 555-0123", pdgaNo: "", udisc: "" });
   // They sign in with the email.
-  assert.equal(await page.getByLabel("PDGA #, UDisc username or email").inputValue(), "drew@example.com");
+  assert.equal(await page.getByLabel("Email, PDGA #, or UDisc username").inputValue(), "drew@example.com");
   await context.close();
 }
 await guestApply({ width: 390, dark: true, left: 37 });

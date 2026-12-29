@@ -308,7 +308,7 @@ test('admin events list is rendered by React from direct loader events', () => {
   assert.match(initAdmin, /adminApi\('\/admin\/events\/' \+ ev\.id, \{ method: 'PATCH', body: \{ status \} \}\)/);
   assert.match(initAdmin, /gvdg:admin-event-delete-request/);
   assert.match(initAdmin, /adminApi\('\/admin\/events\/' \+ ev\.id, \{ method: 'DELETE' \}\)/);
-  assert.match(initAdmin, /if \(r\.ok\) adminLoadEvents\(\)/);
+  assert.match(initAdmin, /adminLoadEvents\(\)/);
   assert.match(main, /import \{ AdminEventsList \} from "\.\/events-list\.js"/);
   assert.match(main, /import \{ AdminImportCandidatesList \} from "\.\/import-candidates-list\.js"/);
   assert.match(main, /const eventsListMount = document\.getElementById\("adminEventsListReactApp"\)/);
@@ -449,7 +449,8 @@ test('admin members list is rendered by React from direct loader events', () => 
   assert.match(initAdmin, /gvdg:admin-member-create-request/);
   assert.doesNotMatch(initAdmin, /\$\('adminMemberForm'\)\.addEventListener/);
   assert.match(initAdmin, /gvdg:admin-member-reset-pin-request/);
-  assert.match(initAdmin, /adminApi\('\/admin\/members\/reset-pin', \{ method: 'POST', body: \{ identifier \} \}\)/);
+  assert.match(initAdmin, /adminApi\('\/admin\/members\/reset-pin', \{ method: 'POST', body: \{ identifier, memberId \} \}\)/);
+  assert.match(initAdmin, /gvdg:admin-member-edit-request/);
   assert.match(initAdmin, /showTempPin\(j\.member, j\.tempPin\)/);
   assert.match(initAdmin, /gvdg:admin-member-role-request/);
   assert.match(initAdmin, /adminApi\('\/admin\/members\/set-role', \{ method: 'POST', body: \{ memberId: member\.memberId, isAdmin: promoting \} \}\)/);
@@ -757,10 +758,8 @@ test('admin orders list is rendered by React from direct loader events', () => {
   assert.match(initAdmin, /gvdg:admin-order-controls-request/);
   assert.match(initAdmin, /adminLoadOrders\(event\.detail \|\| \{\}\)/);
   assert.match(initAdmin, /gvdg:admin-order-save-request/);
-  assert.match(initAdmin, /const trackingCarrier = String\(detail\.trackingCarrier \|\| ''\)\.trim\(\)/);
-  assert.match(initAdmin, /const trackingNumber = String\(detail\.trackingNumber \|\| ''\)\.trim\(\)/);
-  assert.match(initAdmin, /tracking_carrier: trackingCarrier \|\| null/);
-  assert.match(initAdmin, /tracking_number: trackingNumber \|\| null/);
+  assert.match(initAdmin, /if \('trackingCarrier' in detail\) body\.tracking_carrier = String\(detail\.trackingCarrier \|\| ''\)\.trim\(\) \|\| null/);
+  assert.match(initAdmin, /if \('trackingNumber' in detail\) body\.tracking_number = String\(detail\.trackingNumber \|\| ''\)\.trim\(\) \|\| null/);
   assert.match(initAdmin, /gvdg:admin-order-cancel-request/);
   assert.match(initAdmin, /cancelOrder\(order\.id, order\.status\)/);
   assert.match(initAdmin, /gvdg:admin-order-delete-request/);

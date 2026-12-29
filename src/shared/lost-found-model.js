@@ -84,7 +84,7 @@ export function discTitle(post) {
   return color ? color + " disc" : "Disc";
 }
 
-const FIELD_LABELS = { brand: "brand", mold: "mold", plastic: "plastic", color: "colour" };
+const FIELD_LABELS = { brand: "brand", mold: "mold", plastic: "plastic", color: "color" };
 
 /** "Brand and mold read from the photo" when the AI filled in details the poster left blank. */
 export function aiFieldsNote(fields) {
@@ -237,7 +237,7 @@ export function validatePost(kind, draft, photoCount, { keepEventDate = false, n
   if (kind === "found" && value("binNote").length > LF_LIMITS.binNote) return { field: "binNote", text: "That's too long." };
   if (kind !== "found" && value("rewardNote").length > LF_LIMITS.rewardNote) return { field: "rewardNote", text: "That's too long." };
   if (kind === "lost" && !value("brand") && !value("mold") && !value("color") && !value("privateInk")) {
-    return { field: "mold", text: "Add the mold, brand, colour or what's written on it so we can match it." };
+    return { field: "mold", text: "Add the mold, brand, color or what's written on it so we can match it." };
   }
   if (kind === "lost" && value("privateInk").length > LF_LIMITS.privateInk) return { field: "privateInk", text: "That's too long." };
   return null;
@@ -250,7 +250,7 @@ export function lfErrorMessage(data, fallback = "That didn't work. Please try ag
     unauthorized: "Sign in or verify your email first.",
     invalid_photo: "That photo couldn't be used. Try a JPEG or PNG under 1.5 MB.",
     invalid_post: "Check the highlighted details and try again.",
-    invalid_claim: "Tell the finder how they'll know it's yours (what's written on it, a mark, the colour).",
+    invalid_claim: "Tell the finder how they'll know it's yours (what's written on it, a mark, the color).",
     own_post: "That's your own post.",
     already_claimed: "You've already claimed this disc.",
     not_open: "This changed in the meantime. Refresh to see where it stands.",

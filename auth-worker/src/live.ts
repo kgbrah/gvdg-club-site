@@ -11,7 +11,7 @@ import { cardHasScoredHole, type JoinRequest } from "./live-join.js";
 import { addWatchReceipt, beginWatchScore, checkWatchScore, readWatchCard, watchActor, watchReceiptKey, type WatchReceipts, type WatchScope, type WatchScoreOperation, type WatchWrite } from "./watch-do.js";
 import { holeMarker } from "./db-courses.js";
 import { normalizeScorecards, playerScorerId, purgeScorerVotes, purgeScoreTargetScorerVotes, recordScoreTargetVote } from "./live-consensus.js";
-import { canCastCtpVote, dropLiveCtp, reconcileLiveCtpsAfterRemoval, recordCtpVote, type LiveCtpStore } from "./live-ctp.js";
+import { canCastCtpVote, dropLiveCtp, reconcileLiveCtpsAfterRemoval, recordCtpVote, retractCtpVote, type LiveCtpStore } from "./live-ctp.js";
 import { isLiveFormatError, normalizeLiveScoringConfig, normalizePairLabel, puttingStationPoints, type LiveScoringConfig } from "./live-format.js";
 import { finalizeLiveEvent } from "./live-finalize.js";
 import { isLoggedInMemberId, locationMoved, locationOnCourse, locationsFromRecord, locationsToRecord, parseLocationBody, type LivePlayerLocation } from "./live-locations.js";
@@ -162,7 +162,7 @@ export class LiveEventDO {
     if (request.method === "GET") return j({ ...this.snapshot(), observedAt: Date.now() }); // public leaderboard/scorecard (no identity)
     const body = await request.json().catch(() => ({}));
     if (action === "watch-card") return this.watchCard(body as { scope?: WatchScope; deviceId?: string }, authMember);
-    if (action === "watch-score") return this.watchScore(body as { scope: WatchScope; deviceId: string; op: WatchScoreOperation }, authMember);
+    if (action === "watch-score") return this.exclusive(() => this.watchScore(body as { scope: WatchScope; deviceId: string; op: WatchScoreOperation }, authMember));
     if (action === "start") return this.exclusive(() => this.start(body as StartBody));
     if (action === "score") return this.score(body as ScoreBody, authMember, authAdmin);
     if (action === "ctp") return this.claimCtp(body as CtpVoteBody, authMember, authAdmin);
@@ -174,7 +174,12 @@ export class LiveEventDO {
     if (action === "approve-join") return this.approveJoin(body as { id?: unknown }, authMember);
     if (action === "decline-join") return this.declineJoin(body as { id?: unknown }, authMember);
     if (action === "guest") return this.addGuest(authMember, (body as { name?: string; team?: string }).name, (body as { team?: string }).team); // add a non-member to my card (+ pair label for doubles)
-    if (action === "remove") return this.removePlayer(body as RemoveBody, authMember, authAdmin); // drop a player (accidental/left/no-show)
+    if (action === "add-player") return this.exclusive(() => this.adminAddPlayer(body as Record<string, unknown>, authAdmin));
+    if (action === "move-card") return this.exclusive(() => this.adminMoveCard(body as Record<string, unknown>, authAdmin));
+    if (action === "unlock-card") return this.exclusive(() => this.adminUnlockCard(body as { cardId?: string | null }, authAdmin));
+    if (action === "reopen") return this.exclusive(() => this.adminReopen(authAdmin));
+    if (action === "change-layout") return this.exclusive(() => this.adminChangeLayout(body as Record<string, unknown>, authAdmin));
+    if (action === "remove") return this.removePlayer(body as RemoveBody, authMember, authAdmin); // drop a player (accidental/left/no-show/DNF)
     if (action === "pairs") return this.updatePairs(body as PairAssignmentBody, authMember, authAdmin);
     if (action === "cancel") return this.cancel(authAdmin); // admin: scrap a mis-started round, reset to none
     if (action === "weather") return this.ensureWeather(body as WeatherBody); // one-time weather backfill
@@ -249,7 +254,7 @@ export class LiveEventDO {
       photo: sanitizeProfilePhoto(p.photo),
     }));
     assignCards(this.players, b.cardSize); // group into cards (by starting hole, else buckets of 4)
-    await this.persist();
+    await this.persist({ locations: {} });
     // Take the FIRST weather reading OFF the round-start path: fire the alarm immediately rather than
     // blocking the start response on an Open-Meteo fetch. The alarm populates + broadcasts weather a moment
     // later, and then reschedules itself every 5 min for the life of the round.
@@ -538,22 +543,166 @@ export class LiveEventDO {
       if ((me.cardId ?? null) !== (target.cardId ?? null)) return j({ error: "wrong_card" }, 403);
       if (isCardLocked(this.meta.lockedCardIds, me.cardId)) return j({ error: "card_locked" }, 409);
     }
-    // TOMBSTONE, don't splice: the array index is how live scorers target a player, and a casual round
-    // has no WebSocket to resync other phones — splicing would shift every later index and silently
-    // re-point their next score to the wrong player. Marking removed keeps indexes stable; the player is
-    // filtered out of the card, snapshot, and standings, and their scores cleared so a rejoin starts fresh.
-    target.removed = true;
-    target.scores = {};
-    target.scorecards = {};
-    target.scoredBy = {};
+    // Soft-DNF keeps the player's entered scores visible for reference while excluding them from unfinished-hole
+    // checks; full removal tombstones the slot and clears scores/votes so indexes never shift.
+    if (authAdmin && b.dnf === true) {
+      target.dnf = true;
+      target.removed = true;
+    } else {
+      target.removed = true;
+      target.scores = {};
+      target.scorecards = {};
+      target.scoredBy = {};
+    }
     this.locations.delete(idx);
     this.liveCtps = reconcileLiveCtpsAfterRemoval(this.liveCtps, this.players, idx, target.cardId ?? null, new Date().toISOString());
     const scoring = scoringState(this.meta, this.players);
     if (scoring.error) purgeScorerVotes(this.players, idx, this.meta.holes);
     else purgeScoreTargetScorerVotes(this.players, idx, this.meta.holes, scoring.targets); // drop this player's votes on cardmates + re-derive consensus, so a leaver can't pin a hole in permanent conflict
-    await this.persist();
+    await this.persist({ locations: locationsToRecord(this.locations) });
     this.broadcast();
     return j(mineData(this.meta, this.players, authMember, this.liveCtps, this.cardLocations(authMember), this.ratingBaseline));
+  }
+
+  /** Admin: add a late arrival / walk-on member or guest onto an active live event card. */
+  private async adminAddPlayer(b: Record<string, unknown>, authAdmin: boolean): Promise<Response> {
+    if (!authAdmin) return j({ error: "forbidden" }, 403);
+    if (!this.meta || this.meta.status !== "live") return j({ error: "not_live" }, 409);
+    const name = String(b.name ?? "").trim().slice(0, 60);
+    if (!name) return j({ error: "name_required" }, 400);
+    const memberId = typeof b.memberId === "string" && b.memberId.trim() ? b.memberId.trim().slice(0, 80) : null;
+    if (memberId && this.players.some((p) => !p.removed && p.memberId === memberId)) {
+      return j({ error: "already_in_round" }, 409);
+    }
+    const startingHole = typeof b.startingHole === "number" && Number.isInteger(b.startingHole) && b.startingHole >= 1 ? b.startingHole : null;
+    const rawCard = typeof b.cardId === "string" && b.cardId.trim() ? b.cardId.trim().slice(0, 32) : null;
+    const cardId = rawCard ?? (startingHole != null ? `h${startingHole}` : (this.players.find((p) => !p.removed)?.cardId ?? "c0"));
+    const division = typeof b.division === "string" && b.division.trim() ? b.division.trim().slice(0, 60) : null;
+    const team = normalizePairLabel(typeof b.team === "string" ? b.team : typeof b.pairLabel === "string" ? b.pairLabel : undefined);
+    this.players.push({
+      memberId,
+      name,
+      division,
+      team,
+      startingHole,
+      cardId,
+      ctpEligible: b.ctpEligible === true ? true : this.meta.ctpBuyInRequired !== true,
+      scores: {},
+      scorecards: {},
+      photo: sanitizeProfilePhoto(b.photo),
+    });
+    // Adding someone to a locked card unlocks it so scores can be entered for them.
+    const cKey = cardKey(cardId);
+    if (Array.isArray(this.meta.lockedCardIds)) this.meta.lockedCardIds = this.meta.lockedCardIds.filter((k) => k !== cKey);
+    if (this.meta.cardAttestations) delete this.meta.cardAttestations[cKey];
+    await this.persist();
+    this.broadcast();
+    return j(this.snapshot());
+  }
+
+  /** Admin: move a player to another card mid-round (updates cardId / startingHole, reconciles CTPs, unlocks affected cards). */
+  private async adminMoveCard(b: Record<string, unknown>, authAdmin: boolean): Promise<Response> {
+    if (!authAdmin) return j({ error: "forbidden" }, 403);
+    if (!this.meta || this.meta.status !== "live") return j({ error: "not_live" }, 409);
+    let idx = -1;
+    if (typeof b.index === "number" && Number.isInteger(b.index)) idx = b.index;
+    else if (typeof b.memberId === "string" && b.memberId) idx = this.players.findIndex((p) => !p.removed && p.memberId === b.memberId);
+    const target = idx >= 0 ? this.players[idx] : undefined;
+    if (!target || target.removed) return j({ error: "no_player" }, 404);
+    const startingHole = typeof b.startingHole === "number" && Number.isInteger(b.startingHole) && b.startingHole >= 1 ? b.startingHole : null;
+    const rawCard = typeof b.cardId === "string" && b.cardId.trim() ? b.cardId.trim().slice(0, 32) : null;
+    const nextCardId = rawCard ?? (startingHole != null ? `h${startingHole}` : null);
+    if (!nextCardId) return j({ error: "card_required" }, 400);
+    const prevCardId = target.cardId ?? null;
+    target.cardId = nextCardId;
+    if (startingHole != null) target.startingHole = startingHole;
+    if (prevCardId !== nextCardId) {
+      this.liveCtps = reconcileLiveCtpsAfterRemoval(this.liveCtps, this.players, idx, prevCardId, new Date().toISOString());
+      for (const cid of [prevCardId, nextCardId]) {
+        const k = cardKey(cid);
+        if (Array.isArray(this.meta.lockedCardIds)) this.meta.lockedCardIds = this.meta.lockedCardIds.filter((x) => x !== k);
+        if (this.meta.cardAttestations) delete this.meta.cardAttestations[k];
+      }
+    }
+    await this.persist();
+    this.broadcast();
+    return j(this.snapshot());
+  }
+
+  /** Admin: unlock a locked card (or all cards when cardId omitted) so cardmates can correct scores. */
+  private async adminUnlockCard(b: { cardId?: string | null }, authAdmin: boolean): Promise<Response> {
+    if (!authAdmin) return j({ error: "forbidden" }, 403);
+    if (!this.meta || this.meta.status !== "live") return j({ error: "not_live" }, 409);
+    if (b.cardId == null || b.cardId === "") {
+      this.meta.lockedCardIds = [];
+      this.meta.cardAttestations = {};
+    } else {
+      const k = cardKey(b.cardId);
+      this.meta.lockedCardIds = (this.meta.lockedCardIds || []).filter((x) => x !== k);
+      if (this.meta.cardAttestations) delete this.meta.cardAttestations[k];
+    }
+    await this.persist();
+    this.broadcast();
+    return j(this.snapshot());
+  }
+
+  /** Admin: reopen an accidentally finalized round back to live so scores/cards can be fixed and re-finalized. */
+  private async adminReopen(authAdmin: boolean): Promise<Response> {
+    if (!authAdmin) return j({ error: "forbidden" }, 403);
+    if (!this.meta) return j({ error: "not_started" }, 409);
+    if (this.meta.status !== "final") return j({ error: "not_final" }, 409);
+    this.meta.status = "live";
+    this.meta.lockedCardIds = [];
+    this.meta.cardAttestations = {};
+    await this.persist();
+    if (this.meta.weather) await this.scheduleWeatherAlarm();
+    this.broadcast();
+    return j(this.snapshot());
+  }
+
+  /** Admin: switch the layout of an in-progress round in-place (preserves entered strokes by hole number). */
+  private async adminChangeLayout(b: Record<string, unknown>, authAdmin: boolean): Promise<Response> {
+    if (!authAdmin) return j({ error: "forbidden" }, 403);
+    if (!this.meta || this.meta.status !== "live") return j({ error: "not_live" }, 409);
+    const rawHoles = Array.isArray(b.holes) ? b.holes : [];
+    const holes = rawHoles
+      .filter((h): h is Record<string, unknown> => Boolean(h && typeof h === "object" && typeof (h as { hole?: unknown }).hole === "number" && typeof (h as { par?: unknown }).par === "number"))
+      .map((h) => {
+        const points = puttingStationPoints(h.points as number | undefined);
+        return {
+          hole: Number(h.hole),
+          par: Number(h.par),
+          distance_ft: typeof h.distance_ft === "number" ? h.distance_ft : null,
+          ...(points != null && points > 1 ? { points } : {}),
+          tee_sign_id: typeof h.tee_sign_id === "number" ? h.tee_sign_id : null,
+          tee: holeMarker(h.tee as never),
+          target: holeMarker(h.target as never),
+        };
+      });
+    if (!holes.length) return j({ error: "invalid_layout" }, 400);
+    const validHoleNums = new Set(holes.map((h) => h.hole));
+    for (const player of this.players) {
+      if (player.scores) {
+        for (const key of Object.keys(player.scores)) {
+          if (!validHoleNums.has(Number(key))) delete player.scores[Number(key)];
+        }
+      }
+      if (player.scorecards) {
+        for (const key of Object.keys(player.scorecards)) {
+          if (!validHoleNums.has(Number(key))) delete player.scorecards[Number(key)];
+        }
+      }
+    }
+    this.meta.holes = holes;
+    if (typeof b.layoutId === "number") this.meta.layoutId = b.layoutId;
+    if (typeof b.layoutName === "string") this.meta.layoutName = b.layoutName;
+    this.meta.overrides = {};
+    this.ratingBaseline = null;
+    this.warmedLayoutId = undefined;
+    this.warmRatingBaseline();
+    await this.persist();
+    this.broadcast();
+    return j(this.snapshot());
   }
 
   private async updatePairs(b: PairAssignmentBody, authMember: string | null, authAdmin: boolean): Promise<Response> {
@@ -607,7 +756,7 @@ export class LiveEventDO {
     this.players = [];
     this.liveCtps = {};
     this.locations = new Map();
-    await this.persist();
+    await this.persist({ locations: {} });
     await this.state.storage.deleteAlarm(); // round reset — stop the background weather refresh
     this.broadcast(); // push the "none" snapshot so live viewers/scorekeepers see the round end
     return j(this.snapshot());
@@ -628,7 +777,11 @@ export class LiveEventDO {
       force,
       persist: () => this.persist(),
       broadcast: () => this.broadcast(),
-      onCommitted: () => { this.locations = new Map(); },
+      onCommitted: async () => {
+        this.locations = new Map();
+        await this.state.storage.put("locations", {});
+        await this.state.storage.deleteAlarm();
+      },
     });
   }
 
@@ -648,6 +801,7 @@ export class LiveEventDO {
     if (!authAdmin) {
       if (!me) return j({ error: "not_on_card" }, 403);
       if ((me.cardId ?? null) !== (voter.cardId ?? null)) return j({ error: "wrong_card" }, 403);
+      if (!canEnterScorecard(voter, authMember)) return j({ error: "wrong_scorer" }, 403);
     }
     const cardId = voter.cardId ?? null;
     if (isCardLocked(this.meta.lockedCardIds, cardId)) return j(this.snapshot());
@@ -691,8 +845,35 @@ export class LiveEventDO {
     if (this.meta.casual) return j({ error: "not_event_ctp" }, 409);
     const ctpId = Number(b.ctpId);
     const hole = Number(b.hole);
-    const nomineeIndex = Number(b.nomineeIndex);
     if (!Number.isInteger(ctpId) || ctpId <= 0) return j({ error: "invalid_ctp" }, 400);
+    if (b.retract === true) {
+      const meIndex = authMember ? this.players.findIndex((player) => player.memberId === authMember && !player.removed) : -1;
+      const me = meIndex >= 0 ? this.players[meIndex] : undefined;
+      if (!authAdmin && !me) return j({ error: "not_on_card" }, 403);
+      const scorerIndex = typeof b.scorerIndex === "number" ? b.scorerIndex : meIndex;
+      const scorer = this.players[scorerIndex];
+      if (!scorer || scorer.removed) return j({ error: "bad_scorer" }, 400);
+      if (!authAdmin) {
+        if ((me?.cardId ?? null) !== (scorer.cardId ?? null)) return j({ error: "wrong_card" }, 403);
+        if (!canCastCtpVote(scorer, authMember, false)) return j({ error: "wrong_scorer" }, 403);
+      }
+      const retracted = retractCtpVote({
+        store: this.liveCtps,
+        players: this.players,
+        ctpId,
+        scorerIndex,
+        cardId: scorer.cardId ?? null,
+      });
+      this.liveCtps = retracted.store;
+      await this.persist();
+      this.broadcast();
+      return j({
+        ok: true,
+        leader: retracted.leader,
+        snapshot: authAdmin && !me ? this.snapshot() : mineData(this.meta, this.players, authMember, this.liveCtps, this.cardLocations(authMember), this.ratingBaseline),
+      });
+    }
+    const nomineeIndex = Number(b.nomineeIndex);
     if (!this.meta.holes.some((item) => item.hole === hole)) return j({ error: "bad_hole" }, 400);
     if (!Number.isInteger(nomineeIndex) || nomineeIndex < 0) return j({ error: "no_player" }, 400);
 
@@ -922,7 +1103,7 @@ export class LiveEventDO {
       const expires = request.headers.get("X-Auth-Expires");
       const expiresAt = (scoring || viewerActor) && expires !== null ? Number(expires) : null;
       server.serializeAttachment({ actor: scoring ? actor : null, admin: scoring && admin, includeMarked, hideJoinCode, viewerActor, expiresAt } satisfies SocketAudience);
-      try { server.send(JSON.stringify(this.socketSnapshot(scoring ? actor : null, includeMarked, hideJoinCode))); } catch { /* disconnected */ }
+      try { server.send(JSON.stringify(this.socketSnapshot(scoring ? actor : null, includeMarked, hideJoinCode, this.snapshot(), scoring && admin && !casualCode))); } catch { /* disconnected */ }
       const headers = protocol === SPECTATOR_SOCKET || protocol === SCORER_SOCKET ? { "Sec-WebSocket-Protocol": protocol } : undefined;
       return new Response(null, { status: 101, webSocket: client, headers });
     });
@@ -940,8 +1121,11 @@ export class LiveEventDO {
     return new Set(indexes);
   }
 
-  private socketSnapshot(actor: string | null, includeMarked = true, hideJoinCode = false, data = this.snapshot()) {
+  private socketSnapshot(actor: string | null, includeMarked = true, hideJoinCode = false, data = this.snapshot(), isAdmin = false) {
     if (!actor) return { type: "snapshot", ...spectatorSnapshot(data, includeMarked, hideJoinCode), observedAt: Date.now() };
+    if (isAdmin && !this.meta?.casual) {
+      return { type: "snapshot", ...data, observedAt: Date.now() };
+    }
     const indexes = this.cardIndexes(actor);
     const players = data.players.map((player) => indexes.has(player.index) ? player : { ...player, throws: {}, scorecards: {}, throwAt: null });
     const playerLocations = data.playerLocations.filter((row) => indexes.has(row.index));
@@ -963,7 +1147,13 @@ export class LiveEventDO {
     const msg = JSON.stringify(obj);
     for (const ws of this.state.getWebSockets()) {
       const actor = this.socketActor(ws);
-      if (!actor || !this.players.some((p) => !p.removed && p.memberId === actor && p.cardId === cardId)) continue;
+      const audience = ws.deserializeAttachment?.() as SocketAudience | undefined;
+      if (!actor) continue;
+      if (audience?.admin && !this.meta?.casual) {
+        try { ws.send(msg); } catch { /* disconnected */ }
+        continue;
+      }
+      if (!this.players.some((p) => !p.removed && p.memberId === actor && p.cardId === cardId)) continue;
       try { ws.send(msg); } catch { /* disconnected */ }
     }
   }
@@ -990,7 +1180,8 @@ export class LiveEventDO {
         if (this.expired(audience) || (audience?.actor && !actor) || (audience?.viewerActor && !this.isSocketActor(audience.viewerActor))) {
           ws.close?.(4403, "Card access changed");
         } else {
-          ws.send(actor ? JSON.stringify(this.socketSnapshot(actor, true, false, data)) : frame(audience));
+          const isAdminSocket = Boolean(audience?.admin && !this.meta?.casual);
+          ws.send(actor ? JSON.stringify(this.socketSnapshot(actor, true, false, data, isAdminSocket)) : frame(audience));
         }
       } catch { /* disconnected */ }
     }

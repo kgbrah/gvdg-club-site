@@ -147,9 +147,19 @@ async function addPhoto(request: Request, env: Env, owner: string, origin: strin
   if (await kvRateLimited(env, "bagphoto:" + owner, 30, 3600)) return json({ error: "rate_limited" }, 429, origin);
   const key = `bag/${ownerFolder(owner)}/${itemId}/${crypto.randomUUID()}.${image.ext}`;
   await env.PHOTOS.put(key, image.bytes, { httpMetadata: { contentType: image.contentType } });
-  const row = await env.DB.prepare("INSERT INTO bag_photos (owner, disc_id, subject, photo_key, photo_type, photo_bytes) VALUES (?, ?, ?, ?, ?, ?) RETURNING id")
-    .bind(owner, itemId, subject, key, image.contentType, image.bytes.length).first<{ id: number }>();
-  const photo: Record<string, unknown> = { id: Number(row?.id), subject };
+  let row: { id: number } | null = null;
+  try {
+    row = await env.DB.prepare("INSERT INTO bag_photos (owner, disc_id, subject, photo_key, photo_type, photo_bytes) VALUES (?, ?, ?, ?, ?, ?) RETURNING id")
+      .bind(owner, itemId, subject, key, image.contentType, image.bytes.length).first<{ id: number }>();
+  } catch (err) {
+    await env.PHOTOS.delete(key).catch(() => {});
+    throw err;
+  }
+  if (!row?.id) {
+    await env.PHOTOS.delete(key).catch(() => {});
+    return json({ error: "save_failed" }, 500, origin);
+  }
+  const photo: Record<string, unknown> = { id: Number(row.id), subject };
   if (subject === "disc") photo.discId = itemId;
   if (subject === "accessory") photo.accessoryId = Number(itemId.slice(4));
   return json({ photo }, 201, origin);

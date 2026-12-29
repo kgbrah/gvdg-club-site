@@ -160,12 +160,26 @@ export async function offerAction(c: MarketCtx, offerId: number, action: string)
   }
   if (action !== "accept") return fail(c, 404, "not_found");
   if (await isSuspended(c.env, buyerId)) return fail(c, 409, "buyer_suspended");
-  const batchResults = await c.env.DB.batch([
+  const offeredIds = parseIdList(
+    (() => { try { return JSON.parse(str(offerRow, "offered_ids") || "[]"); } catch { return []; } })(),
+    4,
+  ) ?? [];
+  if (offeredIds.length) {
+    const avail = (await c.env.DB.prepare(
+      `SELECT id FROM market_listings WHERE seller_id = ? AND status = 'active' AND hidden = 0 AND id IN (${offeredIds.map(() => "?").join(",")})`,
+    ).bind(buyerId, ...offeredIds).all<{ id: number }>()).results ?? [];
+    if (avail.length !== offeredIds.length) return fail(c, 409, "offered_listing_unavailable");
+  }
+  const offeredCheckSql = offeredIds.length
+    ? ` AND (SELECT COUNT(*) FROM market_listings WHERE seller_id = ? AND status = 'active' AND hidden = 0 AND id IN (${offeredIds.map(() => "?").join(",")})) = ?`
+    : "";
+  const offeredCheckBinds = offeredIds.length ? [buyerId, ...offeredIds, offeredIds.length] : [];
+  const stmts = [
     c.env.DB.prepare(
       `UPDATE market_offers SET status = 'accepted', responded_at = datetime('now')
        WHERE id = ? AND listing_id = ? AND status = 'open'
-         AND EXISTS (SELECT 1 FROM market_listings WHERE id = ? AND seller_id = ? AND status = 'active' AND hidden = 0)`,
-    ).bind(offerId, listingId, listingId, seller.id),
+         AND EXISTS (SELECT 1 FROM market_listings WHERE id = ? AND seller_id = ? AND status = 'active' AND hidden = 0)${offeredCheckSql}`,
+    ).bind(offerId, listingId, listingId, seller.id, ...offeredCheckBinds),
     c.env.DB.prepare(
       `UPDATE market_listings SET status = 'pending', updated_at = datetime('now')
        WHERE id = ? AND seller_id = ? AND status = 'active' AND hidden = 0
@@ -180,10 +194,20 @@ export async function offerAction(c: MarketCtx, offerId: number, action: string)
          AND NOT EXISTS (SELECT 1 FROM market_deals WHERE offer_id = ?)
        RETURNING id`,
     ).bind(listingId, seller.id, buyerId, offerId, title, offerId, listingId, offerId),
-  ]);
+    ...(offeredIds.length
+      ? [c.env.DB.prepare(
+        `UPDATE market_listings SET status = 'pending', updated_at = datetime('now')
+         WHERE seller_id = ? AND status = 'active' AND hidden = 0 AND id IN (${offeredIds.map(() => "?").join(",")})
+           AND EXISTS (SELECT 1 FROM market_deals WHERE offer_id = ? AND status = 'pending')`,
+      ).bind(buyerId, ...offeredIds, offerId)]
+      : []),
+  ];
+  const batchResults = await c.env.DB.batch(stmts);
   const insertedRow = batchResults[2]?.results?.[0] as { id?: number } | undefined;
   const dealId = Number(insertedRow?.id) || 0;
-  if (!batchResults[0] || !changed(batchResults[0]) || !batchResults[1] || !changed(batchResults[1]) || !dealId) return fail(c, 409, "not_available");
+  if (!batchResults[0] || !changed(batchResults[0]) || !batchResults[1] || !changed(batchResults[1]) || !dealId) {
+    return fail(c, 409, "not_available");
+  }
   await logDeal(c.env, { listingId, offerId, dealId, actorId: seller.id, action: "offer_accept", from: "active", to: "pending" });
   notifyTrader(c.env, c.ctx, buyerId, {
     title: "Trade accepted: " + title,
@@ -216,6 +240,15 @@ export async function dealAction(c: MarketCtx, dealId: number, action: string): 
   const title = str(deal, "listing_title");
   const buyerId = str(deal, "buyer_id");
   const sellerId = str(deal, "seller_id");
+  const offerId = deal.offer_id != null ? num(deal, "offer_id") : 0;
+  let tradeOfferedIds: number[] = [];
+  if (offerId > 0) {
+    const offerMeta = await c.env.DB.prepare("SELECT offered_ids FROM market_offers WHERE id = ?").bind(offerId).first<{ offered_ids?: string }>();
+    try {
+      const parsed = parseIdList(JSON.parse(offerMeta?.offered_ids || "[]"), 4);
+      if (parsed) tradeOfferedIds = parsed;
+    } catch { /* ignore */ }
+  }
 
   if (action === "release" || action === "cancel") {
     const next = action === "release" ? "released" : "cancelled";
@@ -227,6 +260,12 @@ export async function dealAction(c: MarketCtx, dealId: number, action: string): 
          WHERE id = ? AND status = 'pending'
            AND NOT EXISTS (SELECT 1 FROM market_deals WHERE listing_id = ? AND status = 'pending')`,
       ).bind(listingId, listingId),
+      ...(tradeOfferedIds.length
+        ? [c.env.DB.prepare(
+          `UPDATE market_listings SET status = 'active', updated_at = datetime('now')
+           WHERE seller_id = ? AND status = 'pending' AND id IN (${tradeOfferedIds.map(() => "?").join(",")})`,
+        ).bind(buyerId, ...tradeOfferedIds)]
+        : []),
     ]);
     if (!batchResults[0] || !changed(batchResults[0])) return fail(c, 409, "not_pending");
     await logDeal(c.env, { listingId, dealId, actorId: who.id, action, from: "pending", to: next, note: "listing pending -> active" });
@@ -257,6 +296,15 @@ export async function dealAction(c: MarketCtx, dealId: number, action: string): 
          AND (SELECT status FROM market_listings WHERE id = ?) <> 'active'`,
     ).bind(listingId, listingId),
     c.env.DB.prepare("SELECT status, quantity FROM market_listings WHERE id = ?").bind(listingId),
+    ...(tradeOfferedIds.length
+      ? [c.env.DB.prepare(
+        `UPDATE market_listings
+         SET status = CASE WHEN quantity > 1 THEN 'active' ELSE 'traded' END,
+             quantity = CASE WHEN quantity > 1 THEN quantity - 1 ELSE quantity END,
+             updated_at = datetime('now')
+         WHERE seller_id = ? AND status = 'pending' AND id IN (${tradeOfferedIds.map(() => "?").join(",")})`,
+      ).bind(buyerId, ...tradeOfferedIds)]
+      : []),
   ]);
   if (!batchResults[0] || !changed(batchResults[0])) return fail(c, 409, "not_pending");
   const listingAfter = batchResults[3]?.results?.[0] as { status?: string; quantity?: number } | undefined;

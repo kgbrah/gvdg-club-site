@@ -55,6 +55,18 @@
   }
 
   function reloadFresh() {
+    if (navigator.onLine === false) {
+      note("You appear to be offline — reconnect before clearing saved files.");
+      var offlineNotice = document.getElementById("gvdgBootRescueOffline");
+      if (!offlineNotice && panel) {
+        offlineNotice = document.createElement("p");
+        offlineNotice.id = "gvdgBootRescueOffline";
+        offlineNotice.style.cssText = "margin:12px 0 0;font-weight:700;";
+        offlineNotice.textContent = "You're offline. Reconnect before clearing saved files so the app stays available.";
+        panel.firstChild && panel.firstChild.appendChild(offlineNotice);
+      }
+      return;
+    }
     var jobs = [refreshAppCode()];
     try {
       if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {

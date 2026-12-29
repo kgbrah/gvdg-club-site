@@ -1,7 +1,7 @@
 // Shared by the theme glass QA scripts.
 // Renders `scope` with its text hidden, then checks every text run's colour against the worst-case
 // (95th percentile) background pixels beneath it. Returns failing runs (AA: 4.5, large text 3).
-export async function measureContrast(page, scope, { top = 56, bottomInset = 64 } = {}) {
+export async function measureContrast(page, scope, { top = 0, bottomInset = 0 } = {}) {
   const texts = await page.evaluate(({ scope, top, bottomInset }) => {
     const out = [];
     const walker = document.createTreeWalker(document.querySelector(scope), NodeFilter.SHOW_TEXT);

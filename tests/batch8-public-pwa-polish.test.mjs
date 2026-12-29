@@ -219,7 +219,7 @@ test("sw.js precaches public-app/chunks and retains previous public chunks acros
 
 test("sw.js offline navigation falls back to scoring-app.html (with query), gvdg-members.html, and Response.error() when uncached", async () => {
   const caches = new MemoryCaches();
-  const cache = await caches.open("gvdg-club-v380");
+  const cache = await caches.open("gvdg-club-v381");
   await cache.put("scoring-app.html", fakeResponse("<html>scoring app shell</html>", { type: "text/html" }));
   await cache.put("gvdg-members.html", fakeResponse("<html>members shell</html>", { type: "text/html" }));
 
@@ -342,13 +342,13 @@ test("Batch 8 PWA, cache-header, widget, and hero accessibility invariants hold 
   const fieldTestHtml = fs.readFileSync(path.join(ROOT, "field-test.html"), "utf8");
   const scoringHtml = fs.readFileSync(path.join(ROOT, "scoring-app.html"), "utf8");
   const eventsHtml = fs.readFileSync(path.join(ROOT, "events.html"), "utf8");
-  assert.match(fieldTestHtml, /site\.webmanifest\?v=179/);
-  assert.match(scoringHtml, /site\.webmanifest\?v=179/);
+  assert.match(fieldTestHtml, /site\.webmanifest\?v=180/);
+  assert.match(scoringHtml, /site\.webmanifest\?v=180/);
   assert.doesNotMatch(eventsHtml, /public-app\/public-app\.js\?v=220/);
 
   const indexHtml = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   const homepagePolish = fs.readFileSync(path.join(ROOT, "homepage-polish.css"), "utf8");
-  assert.match(indexHtml, /home-app\/home-app\.js\?v=204/);
+  assert.match(indexHtml, /home-app\/home-app\.js\?v=205/);
   assert.match(indexHtml, /\.carousel-pause\s*\{[^}]*padding:\s*0/);
   assert.match(homepagePolish, /\.hero \.carousel-pause\s*\{[^}]*right:\s*156px;[^}]*padding:\s*0/);
 

@@ -628,7 +628,7 @@ async function verifyActions(width, mode) {
     await screen("appearance-editor-" + width);
     await go("account");
     await page.getByRole("button", { name: "Edit profile" }).click();
-    await page.getByLabel("PDGA # (optional)").waitFor();
+    await page.locator("#profilePdgaInput").waitFor();
     await page.locator("#photoInput").focus();
     assert.equal(await page.locator("#photoInput").evaluate((input) => input === document.activeElement), true);
     await screen("profile-edit-" + width);
@@ -709,7 +709,7 @@ async function verifyAuth() {
     await screen("apply-390");
     const application = page.locator("#applyForm");
     await application.getByLabel("Name", { exact: true }).fill("New Member");
-    await application.getByLabel("PDGA #", { exact: true }).fill("123456");
+    await application.getByLabel("PDGA # (optional)", { exact: true }).fill("123456");
     await application.getByLabel("Email", { exact: true }).fill("new.member@example.com");
     await application.getByLabel("Choose a PIN").fill("1234");
     await application.getByLabel("Confirm PIN").fill("1234");
@@ -717,12 +717,12 @@ async function verifyAuth() {
     await application.getByRole("button", { name: "Submit application" }).click();
     assert.equal((await submitted).status(), 201);
     await page.getByText("Application sent. After an admin approves you, log in with this PIN.", { exact: true }).waitFor();
-    await page.getByLabel("PDGA #, UDisc username or email").fill("bad");
+    await page.getByLabel("Email, PDGA #, or UDisc username").fill("bad");
     await page.getByLabel("PIN", { exact: true }).fill("0000");
     await page.getByRole("button", { name: "Log In", exact: true }).click();
     await page.locator('[data-react-auth-error="login"][data-react-auth-error-state="shown"]').waitFor();
     await screen("sign-in-error-390");
-    await page.getByLabel("PDGA #, UDisc username or email").fill("123456");
+    await page.getByLabel("Email, PDGA #, or UDisc username").fill("123456");
     await page.getByLabel("PIN", { exact: true }).fill("1234");
     await page.getByRole("button", { name: "Log In", exact: true }).click();
     await page.locator("[data-react-auth-gate='pin']").waitFor();

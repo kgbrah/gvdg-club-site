@@ -12,8 +12,26 @@ const FOCUSABLE = [
   "input:not([disabled]):not([tabindex='-1'])",
   "select:not([disabled]):not([tabindex='-1'])",
   "textarea:not([disabled]):not([tabindex='-1'])",
+  "summary:not([tabindex='-1'])",
   "[tabindex]:not([tabindex='-1'])",
 ].join(",");
+
+const inertCounts = new WeakMap();
+let scrollLockCount = 0;
+let savedBodyOverflow = "";
+
+function acquireBodyScrollLock() {
+  if (typeof document === "undefined") return;
+  if (scrollLockCount === 0) savedBodyOverflow = document.body.style.overflow;
+  scrollLockCount += 1;
+  document.body.style.overflow = "hidden";
+}
+
+function releaseBodyScrollLock() {
+  if (typeof document === "undefined" || scrollLockCount <= 0) return;
+  scrollLockCount -= 1;
+  if (scrollLockCount === 0) document.body.style.overflow = savedBodyOverflow;
+}
 
 const polite = { queue: [], busy: false };
 const assertive = { queue: [], busy: false };
@@ -132,7 +150,9 @@ function isolateSiblings(overlay, applied) {
     // inert a later confirm, or Remove / Leave never receive the tap.
     if (isA11yOverlay(node) && isOverlayAbove(node, overlay)) continue;
     if (inertSupported) {
-      if (node.hasAttribute("inert")) continue;
+      const count = inertCounts.get(node) || 0;
+      if (count === 0 && node.hasAttribute("inert")) continue;
+      inertCounts.set(node, count + 1);
       node.setAttribute("inert", "");
       applied.push({ node, kind: "inert" });
     } else {
@@ -153,7 +173,13 @@ function clearIsolation(applied) {
   for (const row of applied) {
     if (!row.node) continue;
     if (row.kind === "inert") {
-      row.node.removeAttribute("inert");
+      const next = (inertCounts.get(row.node) || 1) - 1;
+      if (next <= 0) {
+        inertCounts.delete(row.node);
+        row.node.removeAttribute("inert");
+      } else {
+        inertCounts.set(row.node, next);
+      }
     } else {
       if (row.ariaHidden == null) row.node.removeAttribute("aria-hidden");
       else row.node.setAttribute("aria-hidden", row.ariaHidden);
@@ -175,6 +201,8 @@ export function useAccessibleDialog({
   label,
   returnFocus,
   closeOnBackdrop = true,
+  isolate = true,
+  lockScroll = true,
 } = {}) {
   const overlayRef = React.useRef(null);
   const panelRef = React.useRef(null);
@@ -199,18 +227,24 @@ export function useAccessibleDialog({
     }
     const overlay = overlayRef.current;
     const panel = panelRef.current;
-    if (!overlay || !panel) return undefined;
+    if (!panel || (isolate && !overlay)) return undefined;
 
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const applied = isolateSiblings(overlay, []);
+    let locked = false;
+    if (lockScroll) {
+      acquireBodyScrollLock();
+      locked = true;
+    }
+    const applied = isolate && overlay ? isolateSiblings(overlay, []) : [];
     setIsolated(applied.length > 0);
 
-    const observer = new MutationObserver(() => {
-      isolateSiblings(overlay, applied);
-    });
-    observer.observe(document.body, { childList: true });
+    let observer = null;
+    if (isolate && overlay) {
+      observer = new MutationObserver(() => {
+        isolateSiblings(overlay, applied);
+      });
+      observer.observe(document.body, { childList: true });
+    }
 
     const heading = labelledBy ? document.getElementById(labelledBy) : null;
     if (heading && !heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
@@ -235,7 +269,9 @@ export function useAccessibleDialog({
     }
 
     function onKeyDown(event) {
-      if (!isTopmostOverlay(overlay)) return;
+      if (overlay) {
+        if (!isTopmostOverlay(overlay)) return;
+      }
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
@@ -260,12 +296,14 @@ export function useAccessibleDialog({
     }
 
     function onBackdrop(event) {
+      if (!overlay) return;
       if (!isTopmostOverlay(overlay)) return;
       if (closeOnBackdrop && event.target === overlay) close();
     }
 
     let swipeCleanup = () => {};
     if (closeOnBackdrop) {
+      if (overlay) {
       let startX = 0;
       let startY = 0;
       let startTime = 0;
@@ -273,8 +311,10 @@ export function useAccessibleDialog({
       let dragging = false;
       let blocked = false;
       let swallowClick = false;
+      let swallowTimer = 0;
       let settled = false;
       let dismissTimer = 0;
+      let snapBackTimer = 0;
 
       function pullBlocked(startNode) {
         let el = startNode instanceof Element ? startNode : null;
@@ -300,6 +340,14 @@ export function useAccessibleDialog({
         settled = true;
         window.clearTimeout(dismissTimer);
         close();
+        // If onClose vetoed closing (e.g. unsaved changes confirm), snap the sheet back on screen.
+        snapBackTimer = window.setTimeout(() => {
+          if (!panel.isConnected) return;
+          settled = false;
+          panel.classList.remove("is-sheet-dragging");
+          panel.style.transition = "transform 180ms ease";
+          panel.style.transform = "";
+        }, 260);
       }
 
       function onStart(event) {
@@ -344,6 +392,8 @@ export function useAccessibleDialog({
         dragging = false;
         if (!wasDragging) return;
         swallowClick = true;
+        window.clearTimeout(swallowTimer);
+        swallowTimer = window.setTimeout(() => { swallowClick = false; }, 350);
         if (dy > 96 || flung) {
           panel.style.transition = "transform 160ms ease";
           panel.style.transform = "translateY(110%)";
@@ -364,6 +414,7 @@ export function useAccessibleDialog({
       function onClick(event) {
         if (!swallowClick) return;
         swallowClick = false;
+        window.clearTimeout(swallowTimer);
         event.preventDefault();
         event.stopPropagation();
       }
@@ -376,6 +427,8 @@ export function useAccessibleDialog({
       swipeCleanup = () => {
         settled = true;
         window.clearTimeout(dismissTimer);
+        window.clearTimeout(swallowTimer);
+        window.clearTimeout(snapBackTimer);
         panel.removeEventListener("touchstart", onStart);
         panel.removeEventListener("touchmove", onMove);
         panel.removeEventListener("touchend", onEnd);
@@ -384,30 +437,37 @@ export function useAccessibleDialog({
         panel.removeEventListener("transitionend", dismiss);
         clearDrag();
       };
-    }
-
-    function onPageHide() {
-      try {
-        clearIsolation(applied);
-      } finally {
-        document.body.style.overflow = previousOverflow;
       }
     }
 
-    overlay.addEventListener("click", onBackdrop);
+    function releaseResources() {
+      try {
+        clearIsolation(applied);
+      } finally {
+        if (locked) {
+          locked = false;
+          releaseBodyScrollLock();
+        }
+      }
+    }
+
+    function onPageHide() {
+      releaseResources();
+    }
+
+    if (overlay) overlay.addEventListener("click", onBackdrop);
     document.addEventListener("keydown", onKeyDown, true);
     window.addEventListener("pagehide", onPageHide);
 
     return () => {
       swipeCleanup();
-      observer.disconnect();
-      overlay.removeEventListener("click", onBackdrop);
+      if (observer) observer.disconnect();
+      if (overlay) overlay.removeEventListener("click", onBackdrop);
       document.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("pagehide", onPageHide);
       try {
-        clearIsolation(applied);
+        releaseResources();
       } finally {
-        document.body.style.overflow = previousOverflow;
         setIsolated(false);
       }
       const requested = returnFocusRef.current?.();
@@ -420,7 +480,7 @@ export function useAccessibleDialog({
         }
       }
     };
-  }, [open, labelledBy, label, closeOnBackdrop]);
+  }, [open, labelledBy, label, closeOnBackdrop, isolate, lockScroll]);
 
   return { overlayRef, panelRef, isolated };
 }

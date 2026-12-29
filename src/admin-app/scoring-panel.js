@@ -310,7 +310,7 @@ function LiveControls({ state }) {
   React.useEffect(() => {
     function finish(event) {
       const kind = event.detail?.kind;
-      if (kind === "finalize" || kind === "cancel") setActionBusy("");
+      if (kind === "finalize" || kind === "cancel" || kind === "reopen" || kind === "unlock") setActionBusy("");
     }
     window.addEventListener("gvdg:admin-scoring-action-result", finish);
     return () => window.removeEventListener("gvdg:admin-scoring-action-result", finish);
@@ -329,7 +329,7 @@ function LiveControls({ state }) {
     h("h4", { className: "al-h", key: "board-title", style: { marginTop: "1rem" } }, "Live leaderboard"),
     h(AdminScoringLeaderboard, { key: "board", snapshot: snap }),
     h("div", { className: "al-row", key: "actions", style: { marginTop: "0.75rem" } }, [
-      h("button", {
+      snap.status !== "final" ? h("button", {
         className: "admin-btn danger",
         disabled: Boolean(actionBusy),
         id: "scFinalizeBtn",
@@ -340,7 +340,31 @@ function LiveControls({ state }) {
           dispatchRequest("gvdg:admin-scoring-finalize-request");
         },
         type: "button",
-      }, actionBusy === "finalize" ? "Finalizing…" : "Finalize results"),
+      }, actionBusy === "finalize" ? "Finalizing…" : "Finalize results") : null,
+      snap.status === "final" ? h("button", {
+        className: "admin-btn secondary",
+        disabled: Boolean(actionBusy),
+        id: "scReopenBtn",
+        key: "reopen",
+        onClick: () => {
+          if (actionBusy) return;
+          setActionBusy("reopen");
+          dispatchRequest("gvdg:admin-scoring-reopen-request");
+        },
+        type: "button",
+      }, actionBusy === "reopen" ? "Reopening…" : "Reopen round") : null,
+      snap.status === "live" && submitted > 0 ? h("button", {
+        className: "admin-btn secondary",
+        disabled: Boolean(actionBusy),
+        id: "scUnlockBtn",
+        key: "unlock",
+        onClick: () => {
+          if (actionBusy) return;
+          setActionBusy("unlock");
+          dispatchRequest("gvdg:admin-scoring-unlock-request");
+        },
+        type: "button",
+      }, actionBusy === "unlock" ? "Unlocking…" : "Unlock submitted cards") : null,
       state.canCancel === true ? h("button", {
         className: "admin-btn secondary",
         disabled: Boolean(actionBusy),
@@ -353,9 +377,11 @@ function LiveControls({ state }) {
         },
         type: "button",
       }, actionBusy === "cancel" ? "Cancelling…" : "Cancel scoring") : null,
-      h("span", { className: "al-note", key: "note" }, submitted
-        ? submitted + " card" + (submitted === 1 ? "" : "s") + " submitted. Finalize writes results and closes the event. Cancel scraps a mis-started round and returns the event to Scheduled."
-        : "Finalize writes results and closes the event. Cancel scraps a mis-started round and returns the event to Scheduled."),
+      h("span", { className: "al-note", key: "note" }, snap.status === "final"
+        ? "Round is finalized. Reopen round to fix a mis-scored hole and re-finalize."
+        : submitted
+          ? submitted + " card" + (submitted === 1 ? "" : "s") + " submitted. Finalize writes results and closes the event. Cancel scraps a mis-started round and returns the event to Scheduled."
+          : "Finalize writes results and closes the event. Cancel scraps a mis-started round and returns the event to Scheduled."),
     ]),
   ]);
 }

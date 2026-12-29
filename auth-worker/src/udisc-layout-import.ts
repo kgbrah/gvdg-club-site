@@ -671,7 +671,9 @@ export async function runUdiscLayoutImportTick(env: Env): Promise<UdiscLayoutImp
     const next = pickNextUdiscImportCourse(courses, imports);
     if (!next) break;
     last = await importOneCourse(env, now, next, courses, indexUrls);
-    imports = await listUdiscImports(env.DB).catch(() => imports);
+    if (n + 1 < UDISC_IMPORTS_PER_TICK) {
+      imports = await listUdiscImports(env.DB).catch(() => imports);
+    }
     const updated = courses.find((course) => course.id === next.id);
     if (updated && last.udisc_url) updated.udisc_url = last.udisc_url;
     if (last.action === "imported" && last.mapped && updated) updated.mapped = 1;

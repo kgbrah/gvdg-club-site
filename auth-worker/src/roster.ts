@@ -403,11 +403,116 @@ export async function createMember(kv: KVLike, input: CreateMemberInput, pinHash
   return { ok: true, member: m };
 }
 
-/** Reissue a temporary PIN for an EXISTING member (resolved by PDGA#/UDisc): sets the new hash and
+export type AdminMemberPatch = {
+  name?: string;
+  pdgaNo?: string | null;
+  udisc?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  memberThroughYear?: number;
+};
+
+export type AdminUpdateResult =
+  | { ok: true; member: Member }
+  | { ok: false; reason: "not_found" | "invalid" | "no_identifier" | "conflict_pdga" | "conflict_udisc" | "conflict_email" };
+
+/**
+ * Admin-side member profile edit: updates name, PDGA #, UDisc username, email, phone, and/or
+ * memberThroughYear while keeping all login indexes consistent. Checks conflicts before mutating.
+ * Non-held accounts must retain at least one login identifier (email, PDGA #, or UDisc).
+ */
+export async function adminUpdateMember(kv: KVLike, memberId: string, patch: AdminMemberPatch): Promise<AdminUpdateResult> {
+  const m = await getMember(kv, memberId);
+  if (!m) return { ok: false, reason: "not_found" };
+
+  const newName = patch.name === undefined ? undefined : patch.name.trim();
+  if (newName !== undefined && !newName) return { ok: false, reason: "invalid" };
+
+  const newPdga = patch.pdgaNo === undefined ? undefined : (normPdga(String(patch.pdgaNo ?? "")) || null);
+  const newUdisc = patch.udisc === undefined ? undefined : (String(patch.udisc ?? "").trim() || null);
+  const newEmail = patch.email === undefined ? undefined : (normEmail(String(patch.email ?? "")) || null);
+
+  const finalPdga = newPdga === undefined ? (m.pdgaNo || null) : newPdga;
+  const finalUdisc = newUdisc === undefined ? (m.udisc || null) : newUdisc;
+  const finalEmail = newEmail === undefined ? (m.email || null) : newEmail;
+
+  if (m.held !== true && !finalPdga && !finalUdisc && !finalEmail) {
+    return { ok: false, reason: "no_identifier" };
+  }
+
+  if (m.held !== true) {
+    if (newPdga) {
+      const owner = await kv.get(IDX_PDGA(newPdga));
+      if (owner && owner !== memberId && (await getMember(kv, owner))) return { ok: false, reason: "conflict_pdga" };
+    }
+    if (newUdisc) {
+      const owner = (await kv.get(IDX_UDISC(newUdisc))) ?? (await kv.get(LEGACY_IDX_UDISC(newUdisc)));
+      if (owner && owner !== memberId && (await getMember(kv, owner))) return { ok: false, reason: "conflict_udisc" };
+    }
+    if (newEmail) {
+      const owner = await kv.get(IDX_EMAIL(newEmail));
+      if (owner && owner !== memberId && (await getMember(kv, owner))) return { ok: false, reason: "conflict_email" };
+    }
+  }
+
+  if (newName !== undefined) m.name = newName;
+
+  if (newPdga !== undefined) {
+    if (m.held !== true && m.pdgaNo && normPdga(m.pdgaNo) !== newPdga && (await kv.get(IDX_PDGA(m.pdgaNo))) === memberId) {
+      await kv.delete(IDX_PDGA(m.pdgaNo));
+    }
+    if (newPdga) {
+      m.pdgaNo = newPdga;
+      if (m.held !== true) await kv.put(IDX_PDGA(newPdga), memberId);
+    } else {
+      delete m.pdgaNo;
+    }
+  }
+
+  if (newUdisc !== undefined) {
+    if (m.held !== true && m.udisc && bareUdisc(m.udisc) !== (newUdisc ? bareUdisc(newUdisc) : "")) {
+      if ((await kv.get(IDX_UDISC(m.udisc))) === memberId) await kv.delete(IDX_UDISC(m.udisc));
+      if ((await kv.get(LEGACY_IDX_UDISC(m.udisc))) === memberId) await kv.delete(LEGACY_IDX_UDISC(m.udisc));
+    }
+    if (newUdisc) {
+      if (m.held !== true && (await kv.get(LEGACY_IDX_UDISC(newUdisc))) === memberId) await kv.delete(LEGACY_IDX_UDISC(newUdisc));
+      m.udisc = newUdisc;
+      if (m.held !== true) await kv.put(IDX_UDISC(newUdisc), memberId);
+    } else {
+      delete m.udisc;
+    }
+  }
+
+  if (newEmail !== undefined) {
+    if (m.held !== true && m.email && normEmail(m.email) !== newEmail && (await kv.get(IDX_EMAIL(m.email))) === memberId) {
+      await kv.delete(IDX_EMAIL(m.email));
+    }
+    if (newEmail) {
+      m.email = newEmail;
+      if (m.held !== true) await kv.put(IDX_EMAIL(newEmail), memberId);
+    } else {
+      delete m.email;
+    }
+  }
+
+  if (patch.phone !== undefined) {
+    if (patch.phone) m.phone = patch.phone;
+    else delete m.phone;
+  }
+
+  if (patch.memberThroughYear !== undefined && Number.isInteger(patch.memberThroughYear)) {
+    m.memberThroughYear = patch.memberThroughYear;
+  }
+
+  await kv.put(RECORD(memberId), JSON.stringify(m));
+  return { ok: true, member: m };
+}
+
+/** Reissue a temporary PIN for an EXISTING member (resolved by PDGA#, UDisc, email, or memberId): sets the new hash and
  *  forces a change on next login; other fields are untouched. Returns the member, or null if not found. */
 export async function resetMemberPin(kv: KVLike, identifier: string, pinHash: string): Promise<Member | null> {
-  const m = await resolveMember(kv, identifier);
-  if (!m) return null;
+  const m = (await resolveMember(kv, identifier)) ?? (identifier.startsWith("m_") ? await getMember(kv, identifier) : null);
+  if (!m || m.held === true) return null;
   m.pinHash = pinHash;
   m.mustChangePin = true;
   m.pinVer = (m.pinVer ?? 0) + 1;

@@ -111,4 +111,40 @@ describe("self-serve membership applications", () => {
     expect((await worker.fetch(req("/membership/apply", "POST", undefined, { name: "NoId", pin: "4444" }), env)).status).toBe(400);
     expect((await worker.fetch(req("/membership/apply", "POST", undefined, { name: "BadPin", pdgaNo: "888", pin: "12", email: "badpin@example.com" }), env)).status).toBe(400);
   });
+
+  it("allows email-only club member applications without PDGA # or UDisc, and logs in by email once approved", async () => {
+    const apply = await worker.fetch(req("/membership/apply", "POST", undefined, {
+      name: "Email Only Member",
+      email: "emailonly@example.com",
+      pin: "2580",
+    }), env);
+    expect(apply.status).toBe(201);
+
+    const admin = await login("1", "4821");
+    const apps = (await json(await worker.fetch(req("/admin/members/applications", "GET", admin), env))).applications as { id: string }[];
+    expect(apps).toHaveLength(1);
+
+    const approved = await worker.fetch(req(`/admin/members/applications/${apps[0]!.id}/approve`, "POST", admin), env);
+    expect(approved.status).toBe(200);
+    expect((await json(approved)).member).toMatchObject({ name: "Email Only Member", email: "emailonly@example.com", tier: "member" });
+
+    const loginRes = await worker.fetch(req("/login", "POST", undefined, { identifier: "emailonly@example.com", pin: "2580" }), env);
+    expect(loginRes.status).toBe(200);
+  });
+
+  it("blocks mark-paid on guest applications", async () => {
+    const guestApply = await worker.fetch(req("/membership/apply", "POST", undefined, {
+      kind: "guest",
+      name: "Guest Applicant",
+      email: "guest.app@example.com",
+      phone: "2525551212",
+      pin: "3690",
+    }), env);
+    expect(guestApply.status).toBe(201);
+    const guestId = (await json(guestApply)).application.id as string;
+
+    const admin = await login("1", "4821");
+    const guestMark = await worker.fetch(req(`/admin/members/applications/${guestId}/mark-paid`, "POST", admin, { note: "cash" }), env);
+    expect(guestMark.status).toBe(400);
+  });
 });

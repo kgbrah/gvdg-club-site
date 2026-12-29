@@ -68,7 +68,7 @@ function cartItems(body: Record<string, unknown> | null): CartItem[] | null {
     if (productId == null || quantity == null || quantity < 1 || quantity > 20) return null;
     merged.set(productId, (merged.get(productId) ?? 0) + quantity);
   }
-  if (merged.size > 50) return null; // bound the cart so a huge id list can't overflow the SQL IN(...) params
+  if (merged.size > 18) return null; // bound cart lines so checkout stays safely under D1's per-request query cap
   const items = Array.from(merged.entries()).map(([productId, quantity]) => ({ productId, quantity }));
   return items.length ? items : null;
 }
@@ -287,6 +287,7 @@ export async function handleClubShop(
       await shopDb.releaseStorePaymentSession(env.DB, orderId);
       return json({ error: "payment_incomplete" }, 402, origin);
     }
+    const contact = rowText(session, "contact");
     let order: unknown = null;
     try {
       order = await shopDb.createStoreOrder(env.DB, {
@@ -295,6 +296,8 @@ export async function handleClubShop(
         total_cents: total,
         payment_method: "paypal",
         payment_ref: orderId,
+        paypal_capture_id: cap.captureId || null,
+        admin_note: contact ? "Contact: " + contact : null,
       });
     } catch (err) {
       await shopDb.restoreStoreProductStock(env.DB, lines);
@@ -314,13 +317,20 @@ export async function handleClubShop(
       await shopDb.releaseStorePaymentSession(env.DB, orderId);
       return json({ error: "order_failed" }, 500, origin);
     }
-    await shopDb.createStoreOrderItems(env.DB, orderIdNum, lines);
-    const contact = rowText(session, "contact");
-    if (contact) {
-      const updated = await shopDb.updateStoreOrderFulfillment(env.DB, orderIdNum, { admin_note: "Contact: " + contact });
-      if (updated) order = updated;
+    if (typeof env.DB.batch === "function") {
+      const stmts = [
+        ...lines.map((line) =>
+          env.DB.prepare(
+            "INSERT INTO store_order_items (order_id, product_id, name_snapshot, price_cents, quantity) VALUES (?, ?, ?, ?, ?)",
+          ).bind(orderIdNum, line.product_id, line.name_snapshot, line.price_cents, line.quantity),
+        ),
+        env.DB.prepare("UPDATE store_payment_sessions SET status = 'captured', captured_at = datetime('now') WHERE paypal_order_id = ?").bind(orderId),
+      ];
+      await env.DB.batch(stmts);
+    } else {
+      await shopDb.createStoreOrderItems(env.DB, orderIdNum, lines);
+      await shopDb.markStorePaymentSessionCaptured(env.DB, orderId);
     }
-    await shopDb.markStorePaymentSessionCaptured(env.DB, orderId);
     ctx?.waitUntil(notifyNewOrder(env, order, lines));
     return json({ order: safeOrder(order), balance_cents: await balanceFor() }, 201, origin);
   }

@@ -5,12 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=overlays-content">
     <title>Events | Greenville Disc Golf Club</title>
     <meta name="theme-color" content="#1A1A2E">
+    <meta name="color-scheme" content="light dark">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="GVDG Club">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="icon" type="image/png" href="img/logo-small.png">
-    <link rel="manifest" href="site.webmanifest?v=179">
+    <link rel="manifest" href="site.webmanifest?v=180">
     <link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
     <link rel="modulepreload" href="public-app/public-app.js">
     <link rel="stylesheet" href="tokens.css">
@@ -188,7 +189,7 @@
         .status-badge { font-size: 0.68rem; }
         .status-badge.live { background: var(--primary-strong); color: white; }
         .status-badge.scheduled { background: rgba(0, 78, 137, 0.15); color: var(--secondary-text); }
-        [data-theme="dark"] .status-badge.scheduled { background: rgba(47, 127, 196, 0.25); color: #7fb3e0; }
+        [data-theme="dark"] .status-badge.scheduled { background: rgba(47, 127, 196, 0.25); color: color-mix(in srgb, var(--secondary-text) 55%, white); }
         .status-badge.final { background: var(--bg-tertiary); color: var(--text-muted); border: 1px solid var(--border-color); }
         .status-badge.cancelled { background: rgba(200, 16, 46, 0.15); color: #c8102e; text-decoration: line-through; }
         [data-theme="dark"] .status-badge.cancelled { color: #e63950; }
@@ -302,13 +303,13 @@
         .fr-progress { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.5rem; }
         .fundraiser-body { color: var(--text-secondary); line-height: 1.6; }
         .fundraiser-body p { margin: 0.5rem 0; } .fundraiser-body ul { margin: 0.5rem 0 0.5rem 1.25rem; }
-        .donate-btn { display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 0.75rem; background: #2e9e44; color: #fff; padding: 0.6rem 1.25rem; border-radius: 10px; font-weight: 700; text-decoration: none; }
-        .donate-btn:hover { background: #25883a; }
+        .donate-btn { display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 0.75rem; background: var(--donate-bg); color: var(--light); padding: 0.6rem 1.25rem; border-radius: 10px; font-weight: 700; text-decoration: none; }
+        .donate-btn:hover { background: var(--donate-bg-hover); }
         .fr-share { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.85rem; }
         .fr-share-label { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; }
         .fr-share-btn { display: inline-flex; align-items: center; gap: 0.3rem; font: inherit; font-size: 0.8rem; font-weight: 600; padding: 0.35rem 0.7rem; border-radius: 999px; border: 1px solid var(--border-color); background: var(--bg-tertiary); color: var(--text-secondary); text-decoration: none; cursor: pointer; }
         .fr-share-btn:hover { border-color: var(--secondary); color: var(--text-primary); }
-        .fr-share-btn.fb { color: #1877f2; } .fr-share-btn.tw { color: var(--text-primary); }
+        .fr-share-btn.fb { color: var(--fb-text); } .fr-share-btn.tw { color: var(--text-primary); }
         @keyframes lbflash { from { background: rgba(255,107,53,0.18); } to { background: transparent; } }
         .lb-table tbody tr.lb-upd td { animation: lbflash 0.9s ease-out; }
 
@@ -376,7 +377,7 @@
         .retry-btn { margin-top: 1rem; background: var(--primary-strong); color: white; border: none; padding: 0.75rem 1.75rem; min-height: 44px; border-radius: 50px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; cursor: pointer; transition: all 0.3s ease; }
         .retry-btn:hover { background: var(--primary); }
         .last-updated { text-align: center; color: var(--text-muted); font-size: 0.8rem; margin-top: 1.5rem; }
-        .back-link { display: inline-block; margin-top: 0.5rem; color: var(--secondary); text-decoration: none; font-size: 0.95rem; background: none; border: none; cursor: pointer; font: inherit; }
+        .back-link { display: inline-block; margin-top: 0.5rem; color: var(--secondary-text); text-decoration: none; font-size: 0.95rem; background: none; border: none; cursor: pointer; font: inherit; }
         .back-link:hover { color: var(--primary); }
 
         /* ---- Footer (mirrors index.html) ---- */
@@ -483,10 +484,11 @@
   <link rel="stylesheet" href="public-polish.css">
 </head>
 <body data-public-polish="events" data-api-base="" data-page="events" data-events-view="status">
+    <a class="skip-link" href="#main">Skip to content</a>
     <div id="publicReactPageChrome"></div>
     <div id="eventsViewControllerReactApp"></div>
 
-    <main>
+    <main id="main">
         <div class="events-intro">
             <h1 class="page-title">Club events</h1>
             <p class="page-subtitle">Tournaments, league rounds, fundraisers and club meetings.</p>

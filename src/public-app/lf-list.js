@@ -15,7 +15,7 @@ export function PostCard({ post, showPoster = true }) {
   const title = discTitle(post);
   const status = post.status === "open" ? null : POST_STATUS_LABELS[post.status] || post.status;
   return h("article", { className: "product-card market-card lf-card", "data-lf-post": post.id, "data-lf-kind": post.kind, "data-status": post.status }, [
-    h("a", { "aria-hidden": "true", className: "market-card-photo", href, key: "photo", tabIndex: -1 }, [
+    h("a", { "aria-hidden": "true", "aria-label": title, className: "market-card-photo", href, key: "photo", tabIndex: -1 }, [
       h(LfPhoto, { alt: "", key: "img", photo: post.photos?.[0] }),
       status ? h("span", { className: "market-chip market-chip-pending market-card-flag", key: "flag" }, status) : null,
     ]),
@@ -124,7 +124,7 @@ export function PostList({ kind, route }) {
         h(AutocompleteInput, {
           suggestions: LF_SUGGESTIONS, wrapperClassName: "shop-search-ac",
           "aria-label": found ? "Search found discs" : "Search lost discs", id: "lfSearch", key: "search", maxLength: 60, onChange: (event) => setQ(event.target.value),
-          placeholder: "Brand, mold, colour…", type: "search", value: q,
+          placeholder: "Brand, mold, color…", type: "search", value: q,
         }),
       ]),
       h(CoursePicker, {

@@ -2,7 +2,7 @@ import React from "react";
 
 import { TOKEN_KEY, requestJson, storageGet } from "./api.js";
 import { applyOfficialRyderTally } from "../public-app/ryder-board-merge.js";
-import { fetchMergedRyderData } from "../shared/ryder-cup-data.js";
+import { RYDER_CUP_LEAGUE_ID, fetchMergedRyderData } from "../shared/ryder-cup-data.js";
 import { ActiveStandingsPanel } from "./active-standings-panel.js";
 import { ClubRatings } from "./club-ratings.js";
 import { MoreLink } from "./more-link.js";
@@ -161,14 +161,18 @@ function SeasonPageBody({ resultsOnly = false } = {}) {
       if (!core || controller.signal.aborted) return;
       setState({ status: "ready", ratings: core.ratings, page: buildSeasonPage({ ...withRyder(core, ryder), memberName: context.name }) });
     };
-    if (!resultsOnly) {
-      fetchMergedRyderData().then((tally) => { ryder = tally; show(); }, () => { ryder = null; show(); });
-    } else {
+    if (resultsOnly) {
       ryder = null;
     }
     loadSeasonPayload(token, controller.signal, { resultsOnly })
       .then((payload) => {
         core = payload;
+        const hasRyder = !resultsOnly && payload.rawLeagues.some((item) => Number(item?.league?.id ?? item?.id) === RYDER_CUP_LEAGUE_ID);
+        if (hasRyder) {
+          fetchMergedRyderData().then((tally) => { ryder = tally; show(); }, () => { ryder = null; show(); });
+        } else {
+          ryder = null;
+        }
         show();
       })
       .catch((error) => {

@@ -20,10 +20,11 @@ function dispatchRequest(detail) {
   window.dispatchEvent(new CustomEvent("gvdg:admin-registration-manual-player-add-request", { detail }));
 }
 
-function nameControl({ disabled, id, names, onChange, placeholder, value }) {
+function nameControl({ "aria-label": ariaLabel, disabled, id, names, onChange, placeholder, value }) {
   if (names.length) {
     const options = value && !names.includes(value) ? [value, ...names] : names;
     return h("select", {
+      "aria-label": ariaLabel,
       disabled,
       id,
       key: id,
@@ -35,6 +36,7 @@ function nameControl({ disabled, id, names, onChange, placeholder, value }) {
     ]);
   }
   return h("input", {
+    "aria-label": ariaLabel,
     disabled,
     id,
     key: id,

@@ -451,7 +451,7 @@ async function runFlows() {
   await lostForm.getByLabel("Brand", { exact: true }).selectOption("Innova");
   await lostForm.getByLabel("Mold", { exact: true }).fill("Destroyer");
   await lostForm.getByLabel("Plastic", { exact: true }).selectOption("Star");
-  await lostForm.getByLabel("Colour", { exact: true }).selectOption("Orange");
+  await lostForm.getByLabel("Color", { exact: true }).selectOption("Orange");
   await lostForm.getByLabel("Weight (if you know it)", { exact: true }).selectOption("175");
   await pickCourse(lostForm, "ECU North", "ECU North Rec Complex");
   await lostForm.getByLabel("Hole lost on", { exact: true }).selectOption("7");
@@ -941,7 +941,7 @@ async function runCamera() {
   const tracks = await cameraTracks(member.page);
   assert(tracks.length > 0 && tracks.every((track) => track === "video:ended"), "the camera is off after Done (" + tracks.join(", ") + ")");
   await form.getByLabel("Mold", { exact: true }).fill("Firebird");
-  await form.getByLabel("Colour", { exact: true }).selectOption("Red");
+  await form.getByLabel("Color", { exact: true }).selectOption("Red");
   await form.getByRole("button", { name: "Post lost disc" }).click();
   await member.page.waitForURL(/#post\/\d+$/);
   const cameraPostId = Number(/post\/(\d+)$/.exec(member.page.url())[1]);
@@ -1178,7 +1178,7 @@ async function runPickers() {
   await form.getByLabel("Brand (not listed)").fill("Yikun");
   assert.equal(await brand.inputValue(), "__other__");
   assert.equal(await plastic.inputValue(), "Champion", "an unlisted brand keeps the plastic (every plastic is offered)");
-  await form.getByLabel("Colour", { exact: true }).selectOption("Pink");
+  await form.getByLabel("Color", { exact: true }).selectOption("Pink");
   const weights = await form.getByLabel("Weight (if you know it)", { exact: true }).locator("option").allTextContents();
   assert.deepEqual([weights[1], weights.at(-1)], ["200 g", "100 g"]);
   await assertFits(view.page, "found form pick-lists");
@@ -1194,10 +1194,10 @@ async function runPickers() {
   await view.page.waitForTimeout(1200);
   await form.getByRole("button", { name: "Stop recording" }).click();
   await form.locator(".disc-voice-heard").getByText("Heard: “Orange Star Destroyer, 175 grams, found it on hole 12.”").waitFor();
-  assert.deepEqual(await Promise.all([brand, plastic, form.getByLabel("Colour", { exact: true }), form.getByLabel("Weight (if you know it)", { exact: true }), hole]
+  assert.deepEqual(await Promise.all([brand, plastic, form.getByLabel("Color", { exact: true }), form.getByLabel("Weight (if you know it)", { exact: true }), hole]
     .map((node) => node.inputValue())), ["Innova", "Star", "Orange", "175", "12"]);
   assert.equal(await form.getByLabel("Mold", { exact: true }).inputValue(), "Destroyer");
-  await form.locator(".disc-voice-result").getByText("Filled in the brand, mold, plastic, colour, weight and hole. Check them below.").waitFor();
+  await form.locator(".disc-voice-result").getByText("Filled in the brand, mold, plastic, color, weight and hole. Check them below.").waitFor();
   const sent = whisperCalls.at(-1);
   assert.deepEqual([sent.provider, sent.model, sent.auth], ["groq", "whisper-large-v3-turbo", "Bearer gsk_qa"], "Groq's free Whisper goes first");
   assert.match(sent.prompt || "", /Buzzz/, "with the disc spelling hint");
@@ -1337,7 +1337,7 @@ async function runLocation() {
   await lost.getByRole("button", { name: "Say the disc details" }).click();
   await speaker.page.waitForTimeout(900);
   await lost.getByRole("button", { name: "Stop recording" }).click();
-  await lost.locator(".disc-voice-result").getByText("Filled in the brand, mold, plastic, colour, course, hole and where exactly. Check them below.").waitFor();
+  await lost.locator(".disc-voice-result").getByText("Filled in the brand, mold, plastic, color, course, hole and where exactly. Check them below.").waitFor();
   await lost.locator("[data-course-picker=chosen]").getByText(course.name, { exact: true }).waitFor();
   assert.equal(await lost.locator("#lfHole").inputValue(), "3");
   assert.equal(await lost.getByLabel("Where exactly (optional)", { exact: true }).inputValue(), "In the woods left of the fairway");
@@ -1449,7 +1449,7 @@ async function runBag() {
   await go(view.page, "new/lost?from=bag", "form[aria-label='Post a lost disc']");
   const form = view.page.locator("form[aria-label='Post a lost disc']");
   await form.getByText("Filled in from your bag. Add where you lost it, check the rest, and post.").waitFor();
-  assert.deepEqual(await Promise.all(["Brand", "Plastic", "Colour", "Weight (if you know it)", "Mold"].map((label) => form.getByLabel(label, { exact: true }).inputValue())),
+  assert.deepEqual(await Promise.all(["Brand", "Plastic", "Color", "Weight (if you know it)", "Mold"].map((label) => form.getByLabel(label, { exact: true }).inputValue())),
     ["MVP", "Neutron", "Blue", "171", "Wave"]);
   assert.equal(await form.getByLabel("What's written on it (private)").inputValue(), "JP 252-555-0166");
   const chooser = form.locator("[data-lf-bag-photos]");
@@ -1473,7 +1473,7 @@ async function runBag() {
   await view.page.waitForURL(/#edit\/\d+$/);
   const editForm = view.page.locator("form[aria-label='Edit your post']");
   await editForm.waitFor();
-  assert.deepEqual(await Promise.all(["Brand", "Mold", "Colour", "Weight (if you know it)", "Hole lost on"].map((label) => editForm.getByLabel(label, { exact: true }).inputValue())),
+  assert.deepEqual(await Promise.all(["Brand", "Mold", "Color", "Weight (if you know it)", "Hole lost on"].map((label) => editForm.getByLabel(label, { exact: true }).inputValue())),
     ["MVP", "Wave", "Blue", "171", "4"]);
   assert.equal(await editForm.getByLabel("What's written on it (private)").inputValue(), "JP 252-555-0166");
   const editPhotos = editForm.locator("[data-lf-edit-photos]");
@@ -1518,7 +1518,7 @@ async function runBag() {
   await shot(pickView.page, "lost-bag-picker-390-light");
   await picker.locator(`[data-lf-bag-pick='${destroyer}']`).click();
   await pickForm.getByText("Filled in from your bag.", { exact: false }).waitFor();
-  assert.deepEqual(await Promise.all(["Brand", "Mold", "Plastic", "Colour", "Weight (if you know it)"].map((label) => pickForm.getByLabel(label, { exact: true }).inputValue())),
+  assert.deepEqual(await Promise.all(["Brand", "Mold", "Plastic", "Color", "Weight (if you know it)"].map((label) => pickForm.getByLabel(label, { exact: true }).inputValue())),
     ["Innova", "Destroyer", "Star", "Orange", "175"]);
   assert.equal(await pickForm.getByLabel("What's written on it (private)").inputValue(), "JP 4");
   assert.equal(await pickForm.locator("[data-lf-bag-picker]").count(), 0, "the picker steps aside once a disc is picked");

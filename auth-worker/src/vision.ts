@@ -120,7 +120,10 @@ async function openRouterVision(env: VisionEnv, bytes: Uint8Array, contentType: 
   return { ...out, source: "openrouter:" + (env.OPENROUTER_VISION_MODEL || DEFAULT_OR_VISION) };
 }
 
+const MAX_WORKERS_AI_IMAGE_BYTES = 1_000_000;
+
 async function workersAiVision(env: VisionEnv, bytes: Uint8Array): Promise<VisionResult> {
+  if (bytes.byteLength > MAX_WORKERS_AI_IMAGE_BYTES) throw new Error("workers_ai_image_too_large");
   const model = env.VISION_MODEL || DEFAULT_WAI_VISION;
   // env.AI.run takes no abort signal, so race it against a timeout (matches OpenRouter's 30s cap):
   // a hung model rejects and the chain falls through instead of blocking the request indefinitely.
@@ -200,6 +203,7 @@ async function openRouterText(env: VisionEnv, bytes: Uint8Array, contentType: st
 }
 
 async function workersAiText(env: VisionEnv, bytes: Uint8Array, prompt: string): Promise<string> {
+  if (bytes.byteLength > MAX_WORKERS_AI_IMAGE_BYTES) throw new Error("workers_ai_image_too_large");
   const model = env.VISION_MODEL || DEFAULT_WAI_VISION;
   const out = await Promise.race([
     env.AI!.run(model, { image: Array.from(bytes), prompt, max_tokens: 300 }),

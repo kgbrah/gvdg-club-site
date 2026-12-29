@@ -23,12 +23,15 @@ export async function updateLeague(
   id: number,
   l: { name?: string | null; season?: string | null; format?: string | null; description?: string | null },
 ) {
-  return db
-    .prepare(
-      "UPDATE leagues SET name=COALESCE(?,name), season=COALESCE(?,season), format=COALESCE(?,format), description=COALESCE(?,description) WHERE id=? RETURNING *",
-    )
-    .bind(l.name ?? null, l.season ?? null, l.format ?? null, l.description ?? null, id)
-    .first();
+  const sets: string[] = [];
+  const binds: unknown[] = [];
+  if (l.name !== undefined) { sets.push("name = ?"); binds.push(l.name); }
+  if (l.season !== undefined) { sets.push("season = ?"); binds.push(l.season); }
+  if (l.format !== undefined) { sets.push("format = ?"); binds.push(l.format); }
+  if (l.description !== undefined) { sets.push("description = ?"); binds.push(l.description); }
+  if (!sets.length) return getLeague(db, id);
+  binds.push(id);
+  return db.prepare(`UPDATE leagues SET ${sets.join(", ")} WHERE id = ? RETURNING *`).bind(...binds).first();
 }
 
 export async function deleteLeague(db: D1Like, id: number) {

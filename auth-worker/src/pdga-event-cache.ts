@@ -39,8 +39,8 @@ export function freshPdgaEventCopy(raw: string | null | undefined, now = Date.no
 export async function refreshClubPdgaEventCopies(env: { DB: D1Like } & Partial<PdgaApiEnv>, now = Date.now()) {
   const keepFrom = new Date(now - PDGA_EVENT_KEEP_DAYS * DAY_MS).toISOString().slice(0, 10);
   const past = await env.DB.prepare(`SELECT ec.event_id FROM event_config ec JOIN events e ON e.id = ec.event_id
-      WHERE (e.status = 'cancelled' OR (COALESCE(substr(e.date, 1, 10), substr(e.starts_at, 1, 10)) IS NOT NULL
-          AND COALESCE(substr(e.date, 1, 10), substr(e.starts_at, 1, 10)) < ?))
+      WHERE (e.status = 'cancelled' OR (COALESCE(substr(e.date, 1, 10), substr(e.starts_at, 1, 10), substr(e.created_at, 1, 10)) IS NOT NULL
+          AND COALESCE(substr(e.date, 1, 10), substr(e.starts_at, 1, 10), substr(e.created_at, 1, 10)) < ?))
         AND (ec.pdga_event IS NOT NULL OR EXISTS (SELECT 1 FROM registrations r WHERE r.event_id = ec.event_id
           AND (r.pdga_status IS NOT NULL OR r.pdga_rating IS NOT NULL)))`).bind(keepFrom).all<{ event_id: number }>();
   const pastIds = (past.results ?? []).map((row) => Number(row.event_id));

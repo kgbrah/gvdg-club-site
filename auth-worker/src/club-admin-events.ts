@@ -10,6 +10,7 @@ import { AdminLiveConfigError, adminLiveScoringConfigJson, withPreservedPuttingS
 import { isLiveFormatError, normalizeLiveScoringConfig } from "./live-format.js";
 import { inlineLayout } from "./admin-event-layout.js";
 import { defaultCtpPayoutNote } from "./admin-payout-notes.js";
+import { queueRatingRepair } from "./rating-store.js";
 import { playersMatch } from "./player-identity.js";
 import { isTournament, type TournamentConfig } from "./tournament-routes.js";
 import { createWalletCreditOnce } from "./wallet-idempotency.js";
@@ -192,9 +193,20 @@ export async function handleAdminEvents(
       if (error instanceof AdminLiveConfigError) return json({ error: "invalid_config" }, 400, origin);
       throw error;
     }
+    const parseFee = (raw: unknown): number | null | "invalid" => {
+      if (raw == null || raw === "") return null;
+      const n = asInt(raw);
+      return n == null || n < 0 ? "invalid" : n;
+    };
+    const entryFee = parseFee(b.entry_fee_cents);
+    const ctpFee = parseFee(b.ctp_fee_cents);
+    const aceFee = parseFee(b.ace_fee_cents);
+    if (entryFee === "invalid" || ctpFee === "invalid" || aceFee === "invalid") {
+      return json({ error: "invalid_config" }, 400, origin);
+    }
     const row = await db.upsertEventConfig(env.DB, id, {
-      registration_open: b.registration_open ? 1 : 0, entry_fee_cents: asInt(b.entry_fee_cents), ctp_fee_cents: asInt(b.ctp_fee_cents),
-      ace_fee_cents: asInt(b.ace_fee_cents), divisions: divs, teams, play_format: fmt, live_scoring_config: liveScoringConfig, notes: asStr(b.notes, 2000),
+      registration_open: b.registration_open ? 1 : 0, entry_fee_cents: entryFee, ctp_fee_cents: ctpFee,
+      ace_fee_cents: aceFee, divisions: divs, teams, play_format: fmt, live_scoring_config: liveScoringConfig, notes: asStr(b.notes, 2000),
     });
     return json({ config: row }, 200, origin);
   }
@@ -293,6 +305,10 @@ export async function handleAdminEvents(
       }
       if (hasField(b, "checked_in")) patch.checked_in = b.checked_in == null ? null : (b.checked_in ? 1 : 0);
       if (hasField(b, "paid_entry")) patch.paid_entry = b.paid_entry == null ? null : (b.paid_entry ? 1 : 0);
+      const touchesLiveCard = patch.starting_hole !== undefined || patch.team !== undefined || patch.division !== undefined;
+      if (touchesLiveCard && await liveScoringActive(env, id)) {
+        return json({ error: "scoring_started", message: "Live scoring is active — move cards or edit pairs on the Live Scoring screen." }, 409, origin);
+      }
       const row = await db.adminUpdateRegistration(env.DB, rid, patch, id);
       return row ? json({ registration: row }, 200, origin) : json({ error: "not_found" }, 404, origin);
     }
@@ -427,6 +443,48 @@ export async function handleAdminEvents(
     }
     return json({ registrations: await db.listRegistrations(env.DB, id) }, 200, origin);
   }
+  if (seg[3] === "results" && seg.length === 5 && id != null && method === "PATCH") {
+    const rid = asInt(seg[4]);
+    if (rid == null) return json({ error: "not_found" }, 404, origin);
+    const b = (await readJson(request)) ?? {};
+    const existing = await env.DB.prepare("SELECT * FROM results WHERE id = ? AND event_id = ?").bind(rid, id).first<Record<string, unknown>>();
+    if (!existing) return json({ error: "not_found" }, 404, origin);
+    const sets: string[] = [];
+    const binds: unknown[] = [];
+    if (hasField(b, "total")) {
+      const total = asInt(b.total);
+      if (total == null || total < 1 || total > 500) return json({ error: "invalid_result" }, 400, origin);
+      sets.push("total = ?");
+      binds.push(total);
+    }
+    if (hasField(b, "to_par")) {
+      const toPar = b.to_par == null ? null : asInt(b.to_par);
+      if (b.to_par != null && (toPar == null || toPar < -100 || toPar > 300)) return json({ error: "invalid_result" }, 400, origin);
+      sets.push("to_par = ?");
+      binds.push(toPar);
+    }
+    if (hasField(b, "place")) {
+      const place = b.place == null ? null : asInt(b.place);
+      if (b.place != null && (place == null || place < 1)) return json({ error: "invalid_result" }, 400, origin);
+      sets.push("place = ?");
+      binds.push(place);
+    }
+    if (hasField(b, "scorecard")) {
+      if (b.scorecard == null) {
+        sets.push("scorecard = NULL");
+      } else if (Array.isArray(b.scorecard)) {
+        sets.push("scorecard = ?");
+        binds.push(JSON.stringify(b.scorecard));
+      } else {
+        return json({ error: "invalid_result" }, 400, origin);
+      }
+    }
+    if (!sets.length) return json({ result: existing }, 200, origin);
+    binds.push(rid, id);
+    const updated = await env.DB.prepare(`UPDATE results SET ${sets.join(", ")} WHERE id = ? AND event_id = ? RETURNING *`).bind(...binds).first();
+    try { await queueRatingRepair(env.DB, "competition", id, "admin_result_edit"); } catch { /* optional */ }
+    return json({ result: updated }, 200, origin);
+  }
   if (method === "POST" && seg.length === 2) {
     const b = await readJson(request);
     const v = b && validEventInput(b);
@@ -474,7 +532,7 @@ export async function handleAdminEvents(
     }
     return json(layout ? { event: row, layout } : { event: row }, 201, origin);
   }
-  if (method === "PATCH" && id != null) {
+  if (method === "PATCH" && seg.length === 3 && id != null) {
     const b = (await readJson(request)) ?? {};
     const patch: db.EventPatch = {};
     if (hasField(b, "type")) {
@@ -570,7 +628,32 @@ export async function handleAdminEvents(
     if (scoring) await db.saveEventScoringConfig(env.DB, id, scoring.playFormat, scoring.live);
     return json(createdLayout ? { event: row, layout: createdLayout } : { event: row }, 200, origin);
   }
-  if (method === "DELETE" && id != null) {
+  if (method === "DELETE" && seg.length === 3 && id != null) {
+    const status = await db.getEventStatus(env.DB, id);
+    if (status === "live" || await liveScoringActive(env, id)) {
+      return json({ error: "event_live", message: "Finish or cancel live scoring before deleting this event." }, 409, origin);
+    }
+    const force = new URL(request.url).searchParams.get("force") === "1";
+    if (!force) {
+      let paidCount = 0;
+      let resultsCount = 0;
+      try {
+        const paidRow = await env.DB.prepare("SELECT COUNT(*) AS n FROM registrations WHERE event_id = ? AND paid_entry = 1").bind(id).first<{ n?: number }>();
+        paidCount = Number(paidRow?.n ?? 0);
+      } catch { /* partial schema */ }
+      try {
+        const resRow = await env.DB.prepare("SELECT COUNT(*) AS n FROM results WHERE event_id = ?").bind(id).first<{ n?: number }>();
+        resultsCount = Number(resRow?.n ?? 0);
+      } catch { /* partial schema */ }
+      if (paidCount > 0 || resultsCount > 0) {
+        return json({
+          error: "event_has_data",
+          paidCount,
+          resultsCount,
+          message: `This event has ${paidCount} paid registration(s) and ${resultsCount} recorded result(s). Cancel the event instead, or confirm force delete.`,
+        }, 409, origin);
+      }
+    }
     await db.deleteEvent(env.DB, id);
     return json({ ok: true }, 200, origin);
   }

@@ -11,7 +11,9 @@ function claims(token) {
   try {
     const parts = token.split(".");
     if (parts.length !== 3 || !parts[2]) return null;
-    const bytes = Uint8Array.from(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")), (char) => char.charCodeAt(0));
+    const base = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base + "=".repeat((4 - (base.length % 4)) % 4);
+    const bytes = Uint8Array.from(atob(padded), (char) => char.charCodeAt(0));
     return JSON.parse(new TextDecoder().decode(bytes));
   } catch { return null; }
 }

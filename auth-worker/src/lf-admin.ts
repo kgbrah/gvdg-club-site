@@ -4,6 +4,7 @@
 // codes only.
 
 import { openKarmaFlagCount, openKarmaFlags, recentKarmaPenalties, reviewKarmaFlag, undoKarmaPenalty } from "./karma-watch.js";
+import { bustKarmaCache } from "./karma-directory.js";
 import { adminGate } from "./authz.js";
 import { readJson } from "./http.js";
 import { purgePostPhotos } from "./lf-process.js";
@@ -249,6 +250,7 @@ export async function handleLostFoundAdmin(c: MarketCtx, method: string, seg: st
     ).bind(award.person_id, id, -KARMA_PER_RETURN, adminId, reason).run();
     if (!changed(result)) return fail(c, 409, "already_reversed");
     await logModeration(c.env, adminId, "karma_reverse", "claim", id, reason);
+    await bustKarmaCache(c.request);
     return ok(c, { ok: true });
   }
 

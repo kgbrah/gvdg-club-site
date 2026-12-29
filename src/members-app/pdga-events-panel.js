@@ -78,6 +78,23 @@ function EventCard({ event }) {
 export function PdgaEventsSection() {
   const [active, setActive] = React.useState(eventsTabActive);
   const [state, setState] = React.useState({ status: "idle", events: [], source: "club" });
+  const [locating, setLocating] = React.useState(false);
+
+  async function useMyLocation() {
+    if (locating) return;
+    setLocating(true);
+    try {
+      const origin = await readPlayerOrigin();
+      if (!origin) return;
+      const data = await requestJson(`/pdga-events?lat=${encodeURIComponent(origin.lat)}&lng=${encodeURIComponent(origin.lng)}`);
+      const events = Array.isArray(data?.events) ? data.events : [];
+      setState({ status: events.length ? "ready" : "empty", events, source: "player" });
+    } catch {
+      /* keep current club-centered results */
+    } finally {
+      setLocating(false);
+    }
+  }
 
   React.useEffect(() => {
     function sync(event) {
@@ -124,11 +141,18 @@ export function PdgaEventsSection() {
           setState({ status: "error", events: [], source: "club" });
         }
       });
-      readPlayerOrigin().then((origin) => {
-        if (cancelled || !origin) return null;
-        return load(origin, "player").then(({ data, source }) => {
-          sawPlayer = true;
-          apply(data, source);
+      // Only auto-read geolocation if permission was already granted; otherwise wait for an explicit click.
+      const checkGranted = typeof navigator !== "undefined" && navigator.permissions?.query
+        ? navigator.permissions.query({ name: "geolocation" }).then((perm) => perm?.state === "granted").catch(() => false)
+        : Promise.resolve(false);
+      checkGranted.then((granted) => {
+        if (cancelled || !granted) return null;
+        return readPlayerOrigin().then((origin) => {
+          if (cancelled || !origin) return null;
+          return load(origin, "player").then(({ data, source }) => {
+            sawPlayer = true;
+            apply(data, source);
+          });
         });
       }).catch((error) => {
         if (!cancelled && !sawPlayer && error?.name !== "AbortError") {
@@ -145,12 +169,21 @@ export function PdgaEventsSection() {
   if (!active && state.status === "idle") return null;
 
   const note = state.source === "player"
-    ? "PDGA events within 100 miles, soonest first."
-    : "PDGA events within 100 miles of Greenville, soonest first. Allow location to use where you are.";
+    ? "PDGA events within 100 miles of you, soonest first."
+    : "PDGA events within 100 miles of Greenville, soonest first.";
 
-  return h("section", { className: "pdga-events", "data-pdga-events": state.status }, [
+  return h("section", { className: "player-card pdga-events", "data-pdga-events": state.status }, [
     h("h3", { className: "my-dashboard-title", key: "title" }, "Nearby PDGA"),
     h("p", { className: "dash-note", key: "note" }, note),
+    state.source !== "player" && typeof navigator !== "undefined" && navigator.geolocation
+      ? h("button", {
+        type: "button",
+        className: "dashboard-action",
+        disabled: locating,
+        onClick: () => { void useMyLocation(); },
+        key: "locate",
+      }, locating ? "Checking location…" : "Use my location")
+      : null,
     state.status === "loading" ? h("p", { className: "dash-note", key: "loading" }, "Finding nearby PDGA events…") : null,
     state.status === "error" ? h("p", { className: "dash-note", key: "error" }, "PDGA events are temporarily unavailable.") : null,
     state.status === "empty" ? h("p", { className: "dash-note", key: "empty" }, "No PDGA events in range.") : null,

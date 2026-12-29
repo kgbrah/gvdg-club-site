@@ -4,7 +4,7 @@ import { COMPETITION_FIELD_REVISION, singlesStrokeEvidence } from "./rating-sour
 import { makeRatingValidator, RATING_EVIDENCE_FIELDS } from "./ratings.js";
 
 async function validateListedResultRatings(db: D1Like, stream: RatingStream, rows: Record<string, unknown>[]) {
-  const checked = rows.filter((row) => singlesStrokeEvidence(row, "competition") && row.source_result_id != null);
+  const checked = rows.filter((row) => singlesStrokeEvidence(row, stream) && row.source_result_id != null);
   const verdicts = await makeRatingValidator(db)(checked, stream);
   const stillValid = new Map(checked.map((row, index) => [row, verdicts[index]]));
   return rows.map((row) => {
@@ -12,7 +12,7 @@ async function validateListedResultRatings(db: D1Like, stream: RatingStream, row
       propagator_count, baseline_event_id, unrated_reason, round_date, wind_gust_mph, event_status, starts_at,
       format, play_format, scoring_config, started_at, layout_holes, field_revision, pdga_baseline_ssa, pdga_baseline_rounds, rated_at,
       ...result } = row;
-    if (!singlesStrokeEvidence(row, "competition") || (source_result_id != null && !stillValid.get(row))) {
+    if (!singlesStrokeEvidence(row, stream) || (source_result_id != null && !stillValid.get(row))) {
       result.round_rating = null;
       if (stream === "competition") result.rating = null;
     } else if (stream === "competition" && source_result_id != null) {

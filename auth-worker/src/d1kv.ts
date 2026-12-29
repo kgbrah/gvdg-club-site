@@ -42,6 +42,28 @@ export class D1KV implements KVListLike {
     await this.db.prepare("DELETE FROM kv_store WHERE ns = ?1 AND key = ?2").bind(this.ns, key).run();
   }
 
+  /**
+   * Atomically increments an integer counter in `kv_store` within a fixed window, resetting to 1
+   * when expired or absent. Avoids the read-then-write race of `get()` + `put()`.
+   */
+  async increment(key: string, windowSec: number): Promise<number> {
+    const now = Date.now();
+    const expiresAt = now + Math.max(1, Math.ceil(windowSec)) * 1000;
+    const row = await this.db
+      .prepare(
+        "INSERT INTO kv_store (ns, key, value, expires_at) VALUES (?1, ?2, '1', ?3) " +
+          "ON CONFLICT(ns, key) DO UPDATE SET " +
+          "value = CASE WHEN kv_store.expires_at IS NOT NULL AND kv_store.expires_at <= ?4 THEN '1' " +
+          "ELSE CAST(COALESCE(CAST(kv_store.value AS INTEGER), 0) + 1 AS TEXT) END, " +
+          "expires_at = CASE WHEN kv_store.expires_at IS NOT NULL AND kv_store.expires_at <= ?4 THEN ?3 " +
+          "ELSE COALESCE(kv_store.expires_at, ?3) END " +
+          "RETURNING value",
+      )
+      .bind(this.ns, key, expiresAt, now)
+      .first<{ value?: string }>();
+    return parseInt(row?.value || "1", 10) || 1;
+  }
+
   async list(
     opts?: { prefix?: string; cursor?: string; limit?: number },
   ): Promise<{ keys: { name: string }[]; list_complete: boolean; cursor?: string }> {

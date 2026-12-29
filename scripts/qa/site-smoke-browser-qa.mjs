@@ -96,7 +96,7 @@ const pages = [
   {
     name: "members-auth",
     path: "/gvdg-members.html",
-    text: ["Members Only", "PDGA #, UDisc username or email"],
+    text: ["Members Only", "Email, PDGA #, or UDisc username"],
   },
   {
     name: "admin-auth",

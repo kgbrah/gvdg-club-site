@@ -3,12 +3,12 @@ import { ratingTimestamp } from "./rating-layout.js";
 
 export type ScoredMember = { memberId: string; total: number };
 
-export function calibrateRatingField(rows: readonly ScoredMember[], anchors: ReadonlyMap<string, number>) {
+export function calibrateRatingField(rows: readonly ScoredMember[], anchors: ReadonlyMap<string, number>, holeCount = 18) {
   const propagators = rows.flatMap(({ memberId, total }) => {
     const rating = anchors.get(memberId);
     return rating == null ? [] : [{ score: total, rating }];
   });
-  return { solved: solveSsa(propagators), anchorCount: propagators.length };
+  return { solved: solveSsa(propagators, holeCount), anchorCount: propagators.length };
 }
 
 export type ValidationAnchor = { memberId: string; rating: number; observedAt: string; effectiveAt: string };

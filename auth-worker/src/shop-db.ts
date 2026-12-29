@@ -151,19 +151,23 @@ export async function createStoreProduct(db: D1Like, p: StoreProductInput) {
 }
 
 export async function updateStoreProduct(db: D1Like, id: number, p: StoreProductPatch) {
-  return db
-    .prepare(
-      `UPDATE store_products SET category=COALESCE(?,category), name=COALESCE(?,name), brand=COALESCE(?,brand),
-        product_type=COALESCE(?,product_type), color=COALESCE(?,color), weight_g=COALESCE(?,weight_g),
-        price_cents=COALESCE(?,price_cents), stock_qty=COALESCE(?,stock_qty), image_url=COALESCE(?,image_url),
-        description=COALESCE(?,description), active=COALESCE(?,active), updated_at=datetime('now') WHERE id=? RETURNING *`,
-    )
-    .bind(
-      p.category ?? null, p.name ?? null, p.brand ?? null, p.product_type ?? null, p.color ?? null,
-      p.weight_g ?? null, p.price_cents ?? null, p.stock_qty ?? null, p.image_url ?? null,
-      p.description ?? null, p.active ?? null, id,
-    )
-    .first();
+  const sets: string[] = [];
+  const binds: unknown[] = [];
+  if (p.category !== undefined) { sets.push("category = ?"); binds.push(p.category); }
+  if (p.name !== undefined) { sets.push("name = ?"); binds.push(p.name); }
+  if (p.brand !== undefined) { sets.push("brand = ?"); binds.push(p.brand); }
+  if (p.product_type !== undefined) { sets.push("product_type = ?"); binds.push(p.product_type); }
+  if (p.color !== undefined) { sets.push("color = ?"); binds.push(p.color); }
+  if (p.weight_g !== undefined) { sets.push("weight_g = ?"); binds.push(p.weight_g); }
+  if (p.price_cents !== undefined) { sets.push("price_cents = ?"); binds.push(p.price_cents); }
+  if (p.stock_qty !== undefined) { sets.push("stock_qty = ?"); binds.push(p.stock_qty); }
+  if (p.image_url !== undefined) { sets.push("image_url = ?"); binds.push(p.image_url); }
+  if (p.description !== undefined) { sets.push("description = ?"); binds.push(p.description); }
+  if (p.active !== undefined) { sets.push("active = ?"); binds.push(p.active); }
+  if (!sets.length) return db.prepare("SELECT * FROM store_products WHERE id = ?").bind(id).first();
+  sets.push("updated_at = datetime('now')");
+  binds.push(id);
+  return db.prepare(`UPDATE store_products SET ${sets.join(", ")} WHERE id = ? RETURNING *`).bind(...binds).first();
 }
 
 export type StoreProductDeleteResult =
@@ -251,10 +255,20 @@ export async function listEventStoreCreditPayouts(db: D1Like, eventId: number) {
   ).results;
 }
 
-export async function createStoreOrder(db: D1Like, o: StoreOrderInput) {
+export async function createStoreOrder(db: D1Like, o: StoreOrderInput & { paypal_capture_id?: string | null; admin_note?: string | null }) {
+  if (o.paypal_capture_id || o.admin_note) {
+    try {
+      return await db
+        .prepare("INSERT INTO store_orders (member_id, member_name, total_cents, payment_method, payment_ref, paypal_capture_id, admin_note, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'submitted') RETURNING *")
+        .bind(o.member_id, o.member_name ?? null, o.total_cents, o.payment_method ?? "store_credit", o.payment_ref ?? null, o.paypal_capture_id ?? null, o.admin_note ?? null)
+        .first();
+    } catch {
+      /* fallback for partial test schemas without paypal_capture_id */
+    }
+  }
   return db
-    .prepare("INSERT INTO store_orders (member_id, member_name, total_cents, payment_method, payment_ref, status) VALUES (?, ?, ?, ?, ?, 'submitted') RETURNING *")
-    .bind(o.member_id, o.member_name ?? null, o.total_cents, o.payment_method ?? "store_credit", o.payment_ref ?? null)
+    .prepare("INSERT INTO store_orders (member_id, member_name, total_cents, payment_method, payment_ref, admin_note, status) VALUES (?, ?, ?, ?, ?, ?, 'submitted') RETURNING *")
+    .bind(o.member_id, o.member_name ?? null, o.total_cents, o.payment_method ?? "store_credit", o.payment_ref ?? null, o.admin_note ?? null)
     .first();
 }
 

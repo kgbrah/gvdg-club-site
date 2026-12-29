@@ -512,20 +512,29 @@ describe("listings", () => {
 });
 
 describe("payment details visibility", () => {
-  it("shows pay links to members and verified guests only", async () => {
+  it("hides seller pay handles on active listings until a buyer commits to a pending deal", async () => {
     await setSettings("m_ada", { paypalMe: "AdaDiscs", cashtag: "", zelle: "ada@example.com" });
     const listing = await createListing();
     const pub = (await call(`/market/listings/${listing.id}`)).data.listing;
     expect(pub.pay).toBeNull();
     expect(pub.payLocked).toBe(true);
     expect(JSON.stringify(pub)).not.toContain("AdaDiscs");
+    expect(JSON.stringify(pub)).not.toContain("ada@example.com");
+    // Unengaged browsing members and guests do NOT see seller payment handles before buying.
     const asMember = (await call(`/market/listings/${listing.id}`, "GET", await token("m_bo"))).data.listing;
-    expect(asMember.payLocked).toBe(false);
-    expect(asMember.pay.methods.map((m: { method: string }) => m.method)).toEqual(["paypal", "zelle"]);
-    expect(asMember.pay.methods[0].url).toBe("https://paypal.me/AdaDiscs/18.00");
+    expect(asMember.pay).toBeNull();
+    expect(asMember.payLocked).toBe(true);
     const guest = await guestToken();
     const asGuest = (await call(`/market/listings/${listing.id}`, "GET", guest.token)).data.listing;
-    expect(asGuest.pay.methods[1].instruction).toBe("Send $18.00 via Zelle to ada@example.com");
+    expect(asGuest.pay).toBeNull();
+    expect(asGuest.payLocked).toBe(true);
+    // Seller sees own pay handles; buyer sees them once a deal is started.
+    const asSeller = (await call(`/market/listings/${listing.id}`, "GET", await token("m_ada"))).data.listing;
+    expect(asSeller.payLocked).toBe(false);
+    expect(asSeller.pay.methods.map((m: { method: string }) => m.method)).toEqual(["paypal", "zelle"]);
+    const bought = await call(`/market/listings/${listing.id}/buy`, "POST", guest.token);
+    expect(bought.status).toBe(201);
+    expect(bought.data.deal.pay.methods[1].instruction).toBe("Send $18.00 via Zelle to ada@example.com");
     // Settings are member-only and validated.
     expect((await call("/market/settings", "PUT", guest.token, { paypalMe: "x" })).status).toBe(403);
     const bad = await call("/market/settings", "PUT", await token("m_ada"), { paypalMe: "paypal.me/ada" });

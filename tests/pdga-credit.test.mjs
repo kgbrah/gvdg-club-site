@@ -63,7 +63,7 @@ test("PDGA event names and players link to their pdga.com pages", () => {
   assert.match(readFileSync("src/members-app/club-directory-panel.js", "utf8"), /h\(PdgaLink, \{ href: pdgaPlayerHref\(member\.pdga\)/);
   assert.match(readFileSync("src/members-app/community-panel.js", "utf8"), /h\(PdgaLink, \{ href: pdgaPlayerHref\(profile\.pdgaNo\)/);
   assert.match(readFileSync("src/members-app/overview-dashboard.js", "utf8"), /h\(PdgaLink, \{ as: "div", className: "player-event-name", href: event\.pdgaUrl/);
-  assert.match(readFileSync("src/home-app/feed-panels.js", "utf8"), /h\(PdgaLink, \{ as: "h4", className: "tournament-name", href: tournament\.pdgaUrl/);
+  assert.match(readFileSync("src/home-app/feed-panels.js", "utf8"), /h\(PdgaLink, \{ as: "h3", className: "tournament-name", href: tournament\.pdgaUrl/);
 });
 
 test("an event can be marked a PDGA event in the event form, and lists badge it", () => {

@@ -6,7 +6,7 @@ import { requestJson } from "./api.js";
 import { formatToPar } from "./format.js";
 import { applyOfficialRyderTally } from "../public-app/ryder-board-merge.js";
 import { displayMatchStatus } from "../shared/match-status.js";
-import { fetchMergedRyderData } from "../shared/ryder-cup-data.js";
+import { RYDER_CUP_LEAGUE_ID, fetchMergedRyderData } from "../shared/ryder-cup-data.js";
 
 const h = React.createElement;
 
@@ -133,18 +133,25 @@ export function ActiveStandingsPanel({ standalone = false } = {}) {
   React.useEffect(() => {
     const controller = new AbortController();
     requestJson("/leagues/active", { signal: controller.signal })
-      .then((data) => setState((current) => ({
-        ...current,
-        status: "ready",
-        leagues: Array.isArray(data.leagues) ? data.leagues : [],
-        liveEvents: Array.isArray(data.liveEvents) ? data.liveEvents : Array.isArray(data.events) ? data.events : [],
-      })))
+      .then((data) => {
+        const leagues = Array.isArray(data.leagues) ? data.leagues : [];
+        const hasRyder = leagues.some((item) => Number(item?.league?.id ?? item?.id) === RYDER_CUP_LEAGUE_ID);
+        setState((current) => ({
+          ...current,
+          status: "ready",
+          leagues,
+          liveEvents: Array.isArray(data.liveEvents) ? data.liveEvents : Array.isArray(data.events) ? data.events : [],
+          ryderTally: hasRyder ? current.ryderTally : null,
+        }));
+        if (hasRyder) {
+          fetchMergedRyderData()
+            .then((tally) => { if (!controller.signal.aborted) setState((current) => ({ ...current, ryderTally: tally })); })
+            .catch(() => { if (!controller.signal.aborted) setState((current) => ({ ...current, ryderTally: null })); });
+        }
+      })
       .catch((error) => {
         if (error.name !== "AbortError") setState({ status: "error", leagues: [], liveEvents: [], ryderTally: null });
       });
-    fetchMergedRyderData()
-      .then((tally) => setState((current) => ({ ...current, ryderTally: tally })))
-      .catch(() => setState((current) => ({ ...current, ryderTally: null })));
     return () => controller.abort();
   }, []);
 

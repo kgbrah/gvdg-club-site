@@ -23,14 +23,18 @@ function normalizeMember(member) {
   const memberId = normalizeText(source.memberId);
   const pdgaNo = normalizeText(source.pdgaNo);
   const udisc = normalizeText(source.udisc);
-  const identifier = pdgaNo || udisc || memberId;
+  const email = normalizeText(source.email);
+  const identifier = pdgaNo || udisc || email || memberId;
   return {
     source,
+    email,
     identifier,
     isAdmin: source.isAdmin === true,
     memberId,
     mustChangePin: source.mustChangePin === true,
     name: normalizeText(source.name, "Unnamed member"),
+    pdgaNo,
+    udisc,
     renewalYear: Number.isInteger(source.renewalYear) ? source.renewalYear : null,
     throughYear: Number.isInteger(source.memberThroughYear) ? source.memberThroughYear : null,
     tier: source.tier === "admin" || source.tier === "guest" ? source.tier : source.isAdmin === true ? "admin" : "member",
@@ -67,7 +71,9 @@ function memberSummary(member) {
   ].filter(Boolean) : [
     member.identifier || member.memberId || "no id",
     member.tier === "admin" ? "admin" : member.tier === "guest" ? (member.source.guestPromo === true ? "guest (promo)" : "guest") : "",
-    member.tier === "guest" ? [member.source.email, member.source.phone].filter((value) => typeof value === "string" && value).join(" - ") : "",
+    member.tier === "guest"
+      ? [member.source.email && member.source.email !== member.identifier ? member.source.email : "", member.source.phone].filter((value) => typeof value === "string" && value).join(" - ")
+      : (member.email && member.email !== member.identifier ? member.email : ""),
     member.tier === "guest" ? "" : member.lapsed ? "lapsed" : member.throughYear ? `through ${member.throughYear}` : "",
     member.mustChangePin ? "PIN not set" : "",
   ].filter(Boolean);
@@ -76,9 +82,9 @@ function memberSummary(member) {
 
 function memberPinLabel(member) {
   if (member.source && typeof member.source.pdgaNo === "string" && member.source.pdgaNo) return `PDGA# ${member.source.pdgaNo}`;
-  return member.source && typeof member.source.udisc === "string" && member.source.udisc
-    ? member.source.udisc
-    : member.memberId || member.identifier || "member id unavailable";
+  if (member.source && typeof member.source.udisc === "string" && member.source.udisc) return member.source.udisc;
+  if (member.source && typeof member.source.email === "string" && member.source.email) return member.source.email;
+  return member.memberId || member.identifier || "member id unavailable";
 }
 
 function TierPicker({ member, isSelf, isLastAdmin }) {
@@ -127,6 +133,14 @@ function LinkHeld({ member, members }) {
 }
 
 function AdminMemberRow({ adminCount, currentMemberId, member, members = [] }) {
+  const [editing, setEditing] = React.useState(false);
+  const [editForm, setEditForm] = React.useState({
+    name: member.name,
+    email: member.email || "",
+    pdgaNo: member.pdgaNo || "",
+    udisc: member.udisc || "",
+    memberThroughYear: member.throughYear ? String(member.throughYear) : "",
+  });
   const isLastAdmin = member.isAdmin && adminCount <= 1;
   const isSelf = currentMemberId && currentMemberId === member.memberId;
   const removeBlocked = isSelf || isLastAdmin;
@@ -135,6 +149,31 @@ function AdminMemberRow({ adminCount, currentMemberId, member, members = [] }) {
     : isSelf
       ? "You can't remove your own login"
       : undefined;
+
+  function openEdit() {
+    setEditForm({
+      name: member.name,
+      email: member.email || "",
+      pdgaNo: member.pdgaNo || "",
+      udisc: member.udisc || "",
+      memberThroughYear: member.throughYear ? String(member.throughYear) : "",
+    });
+    setEditing(true);
+  }
+
+  function submitEdit(event) {
+    event.preventDefault();
+    const body = {
+      name: editForm.name.trim(),
+      email: editForm.email.trim() || null,
+      pdgaNo: editForm.pdgaNo.trim() || null,
+      udisc: editForm.udisc.trim() || null,
+    };
+    const yr = parseInt(editForm.memberThroughYear, 10);
+    if (Number.isInteger(yr) && yr >= 2000 && yr <= 2100) body.memberThroughYear = yr;
+    dispatchRequest("gvdg:admin-member-edit-request", { memberId: member.memberId, body });
+    setEditing(false);
+  }
 
   async function requestPinReset() {
     const confirmed = await adminConfirm({
@@ -190,6 +229,7 @@ function AdminMemberRow({ adminCount, currentMemberId, member, members = [] }) {
       h(MemberMoreMenu, {
         key: "more", member,
         items: [
+          !member.memberId ? null : { key: "edit", label: "Edit details", onSelect: openEdit },
           member.held || !member.identifier ? null : { key: "pin", label: "Reissue PIN", onSelect: requestPinReset },
           member.held || !member.memberId ? null : {
             key: "locks", label: "Clear lockouts", attrs: { "data-admin-clear-locks": member.memberId },
@@ -199,6 +239,32 @@ function AdminMemberRow({ adminCount, currentMemberId, member, members = [] }) {
         ].filter(Boolean),
       }),
     ]),
+    editing ? h("form", { className: "admin-form admin-member-edit-form", key: "edit-form", onSubmit: submitEdit }, [
+      h("div", { key: "name" }, [
+        h("label", { htmlFor: `edit-name-${member.memberId}`, key: "l" }, "Name"),
+        h("input", { id: `edit-name-${member.memberId}`, key: "i", maxLength: 80, onChange: (e) => setEditForm((c) => ({ ...c, name: e.target.value })), required: true, value: editForm.name }),
+      ]),
+      h("div", { key: "email" }, [
+        h("label", { htmlFor: `edit-email-${member.memberId}`, key: "l" }, "Email"),
+        h("input", { autoCapitalize: "none", autoCorrect: "off", id: `edit-email-${member.memberId}`, key: "i", maxLength: 120, onChange: (e) => setEditForm((c) => ({ ...c, email: e.target.value })), spellCheck: false, type: "email", value: editForm.email }),
+      ]),
+      h("div", { key: "pdga" }, [
+        h("label", { htmlFor: `edit-pdga-${member.memberId}`, key: "l" }, "PDGA #"),
+        h("input", { id: `edit-pdga-${member.memberId}`, inputMode: "numeric", key: "i", maxLength: 12, onChange: (e) => setEditForm((c) => ({ ...c, pdgaNo: e.target.value })), value: editForm.pdgaNo }),
+      ]),
+      h("div", { key: "udisc" }, [
+        h("label", { htmlFor: `edit-udisc-${member.memberId}`, key: "l" }, "UDisc username"),
+        h("input", { autoCapitalize: "none", autoCorrect: "off", id: `edit-udisc-${member.memberId}`, key: "i", maxLength: 50, onChange: (e) => setEditForm((c) => ({ ...c, udisc: e.target.value })), spellCheck: false, value: editForm.udisc }),
+      ]),
+      !member.held && member.tier !== "guest" ? h("div", { key: "year" }, [
+        h("label", { htmlFor: `edit-year-${member.memberId}`, key: "l" }, "Paid through year"),
+        h("input", { id: `edit-year-${member.memberId}`, inputMode: "numeric", key: "i", maxLength: 4, onChange: (e) => setEditForm((c) => ({ ...c, memberThroughYear: e.target.value })), value: editForm.memberThroughYear }),
+      ]) : null,
+      h("div", { className: "admin-member-edit-actions", key: "btns" }, [
+        h("button", { className: "admin-btn", key: "save", type: "submit" }, "Save details"),
+        h("button", { className: "admin-btn secondary", key: "cancel", onClick: () => setEditing(false), type: "button" }, "Cancel"),
+      ]),
+    ]) : null,
   ]);
 }
 
@@ -286,7 +352,9 @@ export function AdminMemberTempPin() {
 
   if (!state.tempPin) return null;
 
-  const loginMethod = state.member.source && state.member.source.pdgaNo ? "PDGA#" : "UDisc";
+  const src = state.member.source || {};
+  const loginMethod = src.pdgaNo ? "PDGA#" : src.udisc ? "UDisc" : src.email ? "email" : "sign-in ID";
+  const signInId = src.pdgaNo || src.udisc || src.email || state.member.identifier;
   return h("section", {
     "aria-live": "polite",
     className: "admin-temp-pin",
@@ -306,7 +374,7 @@ export function AdminMemberTempPin() {
       }, "Hide"),
     ]),
     copyFailed ? h("p", { className: "al-note", key: "copy-error" }, "Select the PIN and copy it manually.") : null,
-    h("div", { className: "admin-temp-pin-note", key: "note" }, `Give this to ${state.member.name}. They log in with their ${loginMethod} and this PIN, then set their own PIN. It stays here until you hide it.`),
+    h("div", { className: "admin-temp-pin-note", key: "note" }, `Give this to ${state.member.name}. They log in with ${signInId ? `${loginMethod} (${signInId})` : `their ${loginMethod}`} and this PIN, then set their own PIN. It stays here until you hide it.`),
   ]);
 }
 
@@ -391,8 +459,16 @@ function ApplicationRow({ row, duesOnline }) {
     setNote("");
   }
 
-  function approveApplication() {
+  async function approveApplication() {
     if (busyAction) return;
+    if (!row.guest && !paid) {
+      const confirmed = await adminConfirm({
+        title: `Approve ${row.name} without recorded dues?`,
+        message: "Dues are not marked paid yet. Approving creates their active club login right away.",
+        confirmText: "Approve anyway",
+      });
+      if (!confirmed) return;
+    }
     setBusyAction("approve");
     dispatchRequest("gvdg:admin-membership-approve-request", { id: row.id, name: row.name });
   }
@@ -401,13 +477,15 @@ function ApplicationRow({ row, duesOnline }) {
     if (busyAction) return;
     const confirmed = await adminConfirm({
       title: `Reject ${row.name}?`,
-      message: "Remove this membership application? They can reapply later if needed.",
+      message: paid
+        ? "Dues were already recorded as paid for this application. Rejecting deletes the application without refunding PayPal automatically."
+        : "Remove this membership application? They can reapply later if needed.",
       confirmText: "Reject",
       danger: true,
     });
     if (!confirmed) return;
     setBusyAction("reject");
-    dispatchRequest("gvdg:admin-membership-reject-request", { id: row.id, name: row.name });
+    dispatchRequest("gvdg:admin-membership-reject-request", { id: row.id, name: row.name, force: paid });
   }
 
   return h("div", { className: "admin-evrow", "data-admin-application-id": row.id, "data-admin-application-kind": row.guest ? "guest" : "member" }, [
@@ -476,6 +554,7 @@ export function AdminMembershipApplications() {
 
 export function AdminMembersList() {
   const [state, setState] = React.useState(() => normalizeState(EMPTY_STATE));
+  const [query, setQuery] = React.useState("");
 
   React.useEffect(() => {
     function update(event) {
@@ -498,6 +577,12 @@ export function AdminMembersList() {
   const adminCount = view.members.filter((member) => member.isAdmin).length;
   const lapsed = view.members.filter((member) => member.lapsed && member.tier === "member").length;
   const held = view.members.filter((member) => member.held).length;
+  const needle = query.trim().toLowerCase();
+  const visibleMembers = needle
+    ? view.members.filter((member) =>
+      [member.name, member.email, member.pdgaNo, member.udisc, member.tier, member.held ? "held" : "", member.lapsed ? "lapsed" : ""]
+        .some((field) => field && field.toLowerCase().includes(needle)))
+    : view.members;
   async function moveLapsed() {
     const confirmed = await adminConfirm({
       title: `Move ${lapsed} lapsed ${lapsed === 1 ? "member" : "members"} to Guest?`,
@@ -507,17 +592,33 @@ export function AdminMembersList() {
     if (confirmed) dispatchRequest("gvdg:admin-members-lapsed-to-guest-request", {});
   }
   return h("div", { "data-react-admin-members-list": "ready" }, [
+    h("div", { className: "admin-form", key: "search", style: { marginBottom: "0.75rem" } }, [
+      h("label", { htmlFor: "adminMembersSearch", key: "l" }, "Find a member"),
+      h("input", {
+        autoCapitalize: "none",
+        autoCorrect: "off",
+        id: "adminMembersSearch",
+        key: "i",
+        onChange: (event) => setQuery(event.target.value),
+        placeholder: "Search by name, email, PDGA #, or UDisc…",
+        spellCheck: false,
+        type: "search",
+        value: query,
+      }),
+    ]),
     lapsed ? h("button", { className: "admin-btn secondary", "data-admin-lapsed-to-guest": lapsed, key: "lapsed", onClick: () => { void moveLapsed(); }, type: "button" },
       `Move ${lapsed} lapsed ${lapsed === 1 ? "member" : "members"} to Guest`) : null,
     held ? h("p", { className: "al-note", key: "held" }, `${held} held ${held === 1 ? "account" : "accounts"} from the club's sheets: they carry over when that player signs up, or link one to a member already here.`) : null,
-    ...view.members.map((member, index) => (
-      h(AdminMemberRow, {
-        adminCount,
-        currentMemberId: view.currentMemberId,
-        key: member.memberId || member.identifier || `${member.name}-${index}`,
-        member,
-        members: view.members,
-      })
-    )),
+    visibleMembers.length
+      ? visibleMembers.map((member, index) => (
+        h(AdminMemberRow, {
+          adminCount,
+          currentMemberId: view.currentMemberId,
+          key: member.memberId || member.identifier || `${member.name}-${index}`,
+          member,
+          members: view.members,
+        })
+      ))
+      : h("p", { className: "al-note", key: "no-match", role: "status" }, "No members match that search."),
   ]);
 }

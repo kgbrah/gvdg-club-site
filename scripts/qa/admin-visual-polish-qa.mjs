@@ -637,6 +637,7 @@ async function verifyRoutes(variant) {
       assert.ok((await row.innerText()).includes("+100 karma when confirmed"), "+10 karma a dollar");
       await shot(page, "donations-" + variant.name);
       await row.getByRole("button", { name: "Received", exact: true }).click();
+      await page.getByRole("button", { name: "Confirm received" }).click();
       await donations.getByText("Jordan Reyes · $10 · received, +100 karma", { exact: false }).waitFor();
       assert.ok(requested.some((call) => call.path === "/admin/donations/4/review" && call.body?.decision === "received"));
     }
@@ -725,7 +726,7 @@ async function verifyRoutes(variant) {
     const pin = page.getByRole("dialog", { name: "Temporary PIN for New QA Member" });
     await pin.getByText("6831", { exact: true }).waitFor();
     await shot(page, "temporary-pin-" + variant.name);
-    await pin.getByRole("button", { name: "Copy PIN" }).click();
+    await pin.getByRole("button", { name: "Copy ID & PIN" }).click();
     await pin.getByRole("button", { name: "Copied" }).waitFor();
     await pin.getByRole("button", { name: "Done" }).click();
 
@@ -746,7 +747,7 @@ async function verifyRoutes(variant) {
     await shot(members.locator("[data-admin-member-id='m_casey']"), "member-row-renew-" + variant.name);
     await jordanRow.locator(".admin-member-more > summary").click();
     const more = jordanRow.getByRole("menu");
-    assert.deepEqual(await more.getByRole("menuitem").allTextContents(), ["Reissue PIN", "Clear lockouts", "Remove member"]);
+    assert.deepEqual(await more.getByRole("menuitem").allTextContents(), ["Edit details", "Reissue PIN", "Clear lockouts", "Remove member"]);
     await jordanRow.scrollIntoViewIfNeeded();
     await shot(page, "member-row-more-" + variant.name);
     // Clear lockouts: one tap lifts wrong-PIN lockouts and "too many tries" limits.
@@ -879,7 +880,7 @@ async function verifyRoutes(variant) {
     assert.doesNotMatch(await recent.innerText(), /manual_adjustment|event_payout/);
     const ledgerJordanRow = recent.locator("[data-admin-wallet-row='0']");
     assert.match(await ledgerJordanRow.innerText(), /Jordan Reyes[\s\S]*Admin adjustment[\s\S]*Club payout[\s\S]*by Casey Lin/);
-    await ledgerJordanRow.getByRole("button").click();
+    await ledgerJordanRow.getByRole("button").first().click();
     assert.equal(await ledgerJordanRow.getByRole("button").first().getAttribute("aria-expanded"), "true");
     const history = ledgerJordanRow.locator("[data-wallet-ledger='ready']");
     await history.waitFor();
@@ -1156,6 +1157,7 @@ async function verifyAnnouncements() {
     await pane.locator("#annHref").selectOption("/gvdg-members.html#events");
     const postedRes = page.waitForResponse((response) => response.url().endsWith("/admin/announcements") && response.request().method() === "POST");
     await pane.getByRole("button", { name: "Post announcement & send push" }).click();
+    await page.getByRole("dialog", { name: "Send club-wide announcement?" }).getByRole("button", { name: "Send announcement" }).click();
     assert.equal((await postedRes).status(), 200);
     await pane.getByText('Posted "Bag Tag Kickoff" and queued push notifications (4 active member(s)).').waitFor();
     const createdCard = pane.locator("[data-admin-announcement='6']");

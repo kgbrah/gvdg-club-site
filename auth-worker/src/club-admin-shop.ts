@@ -74,7 +74,11 @@ function cleanProductPatch(body: Record<string, unknown>): shopDb.StoreProductPa
     if (!inSet(PRODUCT_CATEGORIES, body.category)) return null;
     patch.category = body.category;
   }
-  if ("name" in body) patch.name = asStr(body.name, 160);
+  if ("name" in body) {
+    const name = asStr(body.name, 160);
+    if (!name) return null;
+    patch.name = name;
+  }
   if ("brand" in body) patch.brand = asStr(body.brand, 80);
   if ("product_type" in body) patch.product_type = asStr(body.product_type, 60);
   if ("color" in body) patch.color = asStr(body.color, 60);
@@ -221,6 +225,7 @@ export async function handleAdminShop(
       const identifier = asStr(body.member_id, 80);
       const amount = asSignedInt(body.amount_cents);
       if (!identifier || amount == null) return json({ error: "invalid_wallet_adjustment" }, 400, origin);
+      if (Math.abs(amount) > 1_000_000) return json({ error: "amount_too_large" }, 400, origin);
       const resolved = await resolveMemberFlexible(env.ROSTER as unknown as KVListLike, identifier);
       if (!resolved.ok) {
         return resolved.reason === "ambiguous"
@@ -245,6 +250,35 @@ export async function handleAdminShop(
       }
       const tx = await shopDb.createWalletTransaction(env.DB, txInput);
       return json({ transaction: tx, balance_cents: await shopDb.walletBalance(env.DB, member.memberId) }, 201, origin);
+    }
+    if (method === "POST" && seg.length === 4 && seg[3] === "reverse") {
+      const txId = asInt(seg[2]);
+      if (txId == null || txId <= 0) return json({ error: "not_found" }, 404, origin);
+      const orig = await env.DB.prepare("SELECT * FROM wallet_transactions WHERE id = ?").bind(txId).first<Record<string, unknown>>();
+      if (!orig) return json({ error: "not_found" }, 404, origin);
+      const origAmount = Number(orig.amount_cents);
+      const memberId = String(orig.member_id ?? "");
+      if (!memberId || !Number.isFinite(origAmount) || origAmount === 0) return json({ error: "invalid_reversal" }, 409, origin);
+      const body = (await readJson(request)) ?? {};
+      const reason = asStr(body.note, 200);
+      const rev = await createWalletAdjustmentOnce(env.DB, {
+        member_id: memberId,
+        member_name: orig.member_name ? String(orig.member_name) : null,
+        amount_cents: -origAmount,
+        transaction_type: "refund",
+        source: "admin_reversal",
+        event_id: orig.event_id != null ? Number(orig.event_id) : null,
+        order_id: orig.order_id != null ? Number(orig.order_id) : null,
+        note: reason ? `Reversal of #${txId}: ${reason}` : `Reversal of #${txId}`,
+        created_by: adminId,
+        idempotency_key: `reverse:wallet:${txId}`,
+      });
+      if (!rev.ok) return json({ error: rev.error }, 409, origin);
+      return json({
+        transaction: rev.transaction,
+        reversed: rev.created,
+        balance_cents: await shopDb.walletBalance(env.DB, memberId),
+      }, rev.created ? 201 : 200, origin);
     }
   }
 
@@ -297,7 +331,7 @@ export async function handleAdminShop(
     }
     if (method === "DELETE" && id != null) {
       // Deleting an order still owes the member their money/stock back — reverse before the row (and its
-      // ON DELETE CASCADE items) are gone.
+      // ON DELETE CASCADE items) are gone. If reversal throws, refuse to delete the order row.
       if (!(await shopDb.getStoreOrderById(env.DB, id))) return json({ error: "not_found" }, 404, origin);
       const rev = await reverseStoreOrder(env, id, { by: adminId });
       const deleted = await shopDb.deleteStoreOrder(env.DB, id);

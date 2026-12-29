@@ -14,7 +14,7 @@ export async function handleAdminTeeSigns(
   adminId: string,
   id: number | null,
 ): Promise<Response | null> {
-  if (method === "GET" && id == null) {
+  if (method === "GET" && seg.length === 2 && id == null) {
     const status = new URL(request.url).searchParams.get("status") || "candidate";
     const teeSigns = (await db.listTeeSignsByStatus(env.DB, status)) as (Record<string, unknown> & { extracted_json?: string | null; course_id?: number; suggestedRows?: unknown[] })[];
     const layoutsByCourse = new Map<number, { id: number; name: string }[]>();
@@ -37,7 +37,7 @@ export async function handleAdminTeeSigns(
     }
     return json({ teeSigns }, 200, origin);
   }
-  if (id != null && seg[3] === "extract" && method === "POST") {
+  if (id != null && seg.length === 4 && seg[3] === "extract" && method === "POST") {
     if (await kvRateLimited(env, "extract:" + adminId, 30, 60)) return json({ error: "rate_limited" }, 429, origin);
     const sign = await db.getTeeSign(env.DB, id);
     if (!sign) return json({ error: "not_found" }, 404, origin);
@@ -48,7 +48,7 @@ export async function handleAdminTeeSigns(
     await db.setTeeSignExtraction(env.DB, id, JSON.stringify({ hole: v.hole, layouts: v.layouts }), v.source ?? null);
     return json({ ok: true, extracted: v }, 200, origin);
   }
-  if (id != null && seg[3] === "approve" && method === "POST") {
+  if (id != null && seg.length === 4 && seg[3] === "approve" && method === "POST") {
     const b = (await readJson(request)) ?? {};
     const rawRows = Array.isArray(b.rows) ? b.rows : [];
     const rows: db.ApproveRow[] = [];
@@ -76,7 +76,7 @@ export async function handleAdminTeeSigns(
     for (const key of demotedKeys) await env.PHOTOS?.delete(key)?.catch(() => {});
     return json({ ok: true, affectedLayouts: affected }, 200, origin);
   }
-  if (id != null && seg[3] === "reject" && method === "POST") {
+  if (id != null && seg.length === 4 && seg[3] === "reject" && method === "POST") {
     const sign = await db.getTeeSign(env.DB, id);
     if (!sign) return json({ error: "not_found" }, 404, origin);
     await db.setTeeSignStatus(env.DB, id, "rejected", adminId);
@@ -84,7 +84,7 @@ export async function handleAdminTeeSigns(
     await env.PHOTOS?.delete(sign.r2_key)?.catch(() => {});
     return json({ ok: true }, 200, origin);
   }
-  if (id != null && method === "DELETE") {
+  if (id != null && seg.length === 3 && method === "DELETE") {
     const r2Key = await db.deleteTeeSign(env.DB, id);
     if (r2Key) await env.PHOTOS?.delete(r2Key)?.catch(() => {});
     return json({ ok: true }, 200, origin);

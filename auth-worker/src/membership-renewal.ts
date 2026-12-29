@@ -40,19 +40,24 @@ export async function sendMembershipRenewalReminders(env: Env, now = new Date())
       .filter((member) => member.held !== true && membershipStatus(member, now).renewalYear != null)
       .map((member) => member.memberId),
   );
-  // Claim before sending so a cron retry cannot double-notify the same phones.
-  await kv.put(key, new Date(now).toISOString());
-  if (!due.size) return { sent: 0, skipped: null, year };
+  if (!due.size) {
+    await kv.put(key, new Date(now).toISOString());
+    return { sent: 0, skipped: null, year };
+  }
 
   let rows: SubRow[] = [];
   try {
     const listed = await env.DB.prepare(
-      "SELECT endpoint, member_id, p256dh, auth FROM member_push_subscriptions LIMIT 500",
+      "SELECT endpoint, member_id, p256dh, auth FROM member_push_subscriptions ORDER BY created_at LIMIT 200",
     ).all<SubRow>();
-    rows = (listed.results ?? []).filter((row) => due.has(row.member_id));
+    rows = (listed.results ?? []).filter((row) => due.has(row.member_id)).slice(0, 35);
   } catch {
+    // Do not write the annual marker when D1 fails so the next cron run can retry.
     return { sent: 0, skipped: null, year };
   }
+
+  // Claim after D1 succeeded and before sending so a cron retry cannot double-notify the same phones.
+  await kv.put(key, new Date(now).toISOString());
 
   const nextYear = year + 1;
   const payload = text.encode(JSON.stringify({
@@ -64,17 +69,19 @@ export async function sendMembershipRenewalReminders(env: Env, now = new Date())
   }));
 
   let sent = 0;
-  await Promise.all(rows.map(async (row) => {
-    try {
-      const status = await postPush(keys, row, payload);
-      if (status === 404 || status === 410) {
-        await env.DB.prepare("DELETE FROM member_push_subscriptions WHERE endpoint = ?").bind(row.endpoint).run();
-        return;
+  for (let i = 0; i < rows.length; i += 10) {
+    await Promise.all(rows.slice(i, i + 10).map(async (row) => {
+      try {
+        const status = await postPush(keys, row, payload);
+        if (status === 404 || status === 410) {
+          await env.DB.prepare("DELETE FROM member_push_subscriptions WHERE endpoint = ?").bind(row.endpoint).run();
+          return;
+        }
+        if (status >= 200 && status < 300) sent += 1;
+      } catch {
+        /* one dead phone does not stop the others */
       }
-      if (status >= 200 && status < 300) sent += 1;
-    } catch {
-      /* one dead phone does not stop the others */
-    }
-  }));
+    }));
+  }
   return { sent, skipped: null, year };
 }

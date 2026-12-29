@@ -5,12 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=overlays-content">
     <title>Admin | Greenville Disc Golf Club</title>
     <meta name="theme-color" content="#1A1A2E">
+    <meta name="color-scheme" content="light dark">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="GVDG Club">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="icon" type="image/png" href="img/logo-small.png">
-    <link rel="manifest" href="site.webmanifest?v=179">
+    <link rel="manifest" href="site.webmanifest?v=180">
     <link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
     <script src="pwa.js" defer></script>
     <link rel="modulepreload" href="admin-app/admin-app.js">
@@ -746,9 +747,10 @@
     <link rel="stylesheet" href="camera.css">
 </head>
 <body class="admin-page" data-auth-base="" data-admin-panel="hidden" data-admin-tab="today">
+    <a class="skip-link" href="#main">Skip to content</a>
     <div id="adminReactPageChromeApp"></div>
 
-    <main>
+    <main id="main">
         <h1 class="page-title">Admin</h1>
         <p class="page-subtitle">Event management for club admins</p>
 

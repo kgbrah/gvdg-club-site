@@ -8,20 +8,22 @@ import { waitlistOrder } from "./tournament.js";
 
 export const CLAIM_MINUTES = 15;
 export const OFFER_HOURS = 48;
+export const ZELLE_HOLD_HOURS = 48;
 
 const cutoff = (now: Date, minutes: number) => new Date(now.getTime() - minutes * 60_000).toISOString();
 
-/** Spots used by registrations other than `selfId` (SQL with 4 binds: event, self, claim cutoff, offer cutoff). */
+/** Spots used by registrations other than `selfId` (SQL with 5 binds: event, self, claim cutoff, offer cutoff, zelle cutoff). */
 const USED_BY_OTHERS = `(SELECT COUNT(*) FROM registrations o WHERE o.event_id = ? AND o.id != ? AND (
     o.paid_entry = 1
     OR (o.spot_claimed_at IS NOT NULL AND o.spot_claimed_at > ?)
-    OR (o.offered_at IS NOT NULL AND o.waitlisted = 0 AND o.paid_entry = 0 AND o.offered_at > ?)))`;
+    OR (o.offered_at IS NOT NULL AND o.waitlisted = 0 AND o.paid_entry = 0 AND o.offered_at > ?)
+    OR (o.payment_method = 'zelle' AND o.zelle_sent_at IS NOT NULL AND o.waitlisted = 0 AND o.paid_entry = 0 AND o.zelle_sent_at > ?)))`;
 
 /** Whether another player is already on the waitlist ahead of unoffered signups (SQL with 2 binds: event, self). */
 const HAS_WAITLIST = `(EXISTS (SELECT 1 FROM registrations w WHERE w.event_id = ? AND w.id != ? AND w.waitlisted = 1 AND w.paid_entry = 0))`;
 
 function usedBinds(eventId: number, selfId: number, now: Date) {
-  return [eventId, selfId, cutoff(now, CLAIM_MINUTES), cutoff(now, OFFER_HOURS * 60)];
+  return [eventId, selfId, cutoff(now, CLAIM_MINUTES), cutoff(now, OFFER_HOURS * 60), cutoff(now, ZELLE_HOLD_HOURS * 60)];
 }
 
 /** True when a waitlist offer was issued and its 48-hour payment window has elapsed without paying. */
@@ -128,14 +130,31 @@ export async function spotOpen(db: D1Like, registrationId: number, eventId: numb
 
 /** The player's payment choice before paying: method, the fee they cover, their gift, and a Zelle memo code. */
 export async function setPaymentChoice(db: D1Like, registrationId: number, choice: { method: string; feeCents: number; donationCents: number; zelleCode?: string | null }) {
-  return db.prepare(`UPDATE registrations SET payment_method = ?, fee_cents = ?, donation_cents = ?, zelle_code = COALESCE(?, zelle_code)
-      WHERE id = ? AND paid_entry = 0 RETURNING *`)
-    .bind(choice.method, choice.feeCents, choice.donationCents, choice.zelleCode ?? null, registrationId).first<Record<string, unknown>>();
+  try {
+    return await db.prepare(`UPDATE registrations SET payment_method = ?, fee_cents = ?, donation_cents = ?, zelle_code = COALESCE(?, zelle_code),
+        paypal_order_id = CASE WHEN ? = 'zelle' THEN NULL ELSE paypal_order_id END,
+        quoted_total_cents = CASE WHEN ? = 'zelle' THEN NULL ELSE quoted_total_cents END
+        WHERE id = ? AND paid_entry = 0 RETURNING *`)
+      .bind(choice.method, choice.feeCents, choice.donationCents, choice.zelleCode ?? null, choice.method, choice.method, registrationId).first<Record<string, unknown>>();
+  } catch {
+    return db.prepare(`UPDATE registrations SET payment_method = ?, fee_cents = ?, donation_cents = ?, zelle_code = COALESCE(?, zelle_code)
+        WHERE id = ? AND paid_entry = 0 RETURNING *`)
+      .bind(choice.method, choice.feeCents, choice.donationCents, choice.zelleCode ?? null, registrationId).first<Record<string, unknown>>();
+  }
+}
+
+/** Persist the server-quoted PayPal order ID and total cents at create-order time so capture verifies against the exact quoted amount. */
+export async function setPayPalQuote(db: D1Like, registrationId: number, orderId: string, quotedTotalCents: number): Promise<void> {
+  try {
+    await db.prepare(`UPDATE registrations SET paypal_order_id = ?, quoted_total_cents = ? WHERE id = ? AND paid_entry = 0`)
+      .bind(orderId, quotedTotalCents, registrationId).run();
+  } catch { /* partial schemas without migration 0086 */ }
 }
 
 export async function markZelleSent(db: D1Like, registrationId: number, now = new Date()) {
-  return db.prepare(`UPDATE registrations SET zelle_sent_at = ? WHERE id = ? AND paid_entry = 0 AND payment_method = 'zelle' RETURNING *`)
-    .bind(now.toISOString(), registrationId).first<Record<string, unknown>>();
+  const at = now.toISOString();
+  return db.prepare(`UPDATE registrations SET zelle_sent_at = ?, spot_claimed_at = ? WHERE id = ? AND paid_entry = 0 AND payment_method = 'zelle' RETURNING *`)
+    .bind(at, at, registrationId).first<Record<string, unknown>>();
 }
 
 /** Entered: paid, with when the fee was received (the field's order) and how. */
@@ -152,9 +171,10 @@ export async function markTournamentPaid(
     .bind(paid.ref, paid.amountCents, paid.paidAt, paid.method, paid.feeCents ?? null, registrationId, ...extraBinds).first<Record<string, unknown>>();
 }
 
-/** The field was full when they paid or tried to: to the end of the waitlist. */
-export async function moveToWaitlist(db: D1Like, registrationId: number, now = new Date()) {
-  await db.prepare(`UPDATE registrations SET waitlisted = 1, waitlisted_at = ?, offered_at = NULL, spot_claimed_at = NULL
+/** The field was full when they paid or tried to: to the waitlist (toEnd=true moves an expired offer to the back). */
+export async function moveToWaitlist(db: D1Like, registrationId: number, now = new Date(), opts: { toEnd?: boolean } = {}) {
+  const tsExpr = opts.toEnd ? "?" : "COALESCE(waitlisted_at, ?)";
+  await db.prepare(`UPDATE registrations SET waitlisted = 1, waitlisted_at = ${tsExpr}, offered_at = NULL, spot_claimed_at = NULL
       WHERE id = ? AND paid_entry = 0`).bind(now.toISOString(), registrationId).run();
 }
 
@@ -172,7 +192,7 @@ export async function offerSpot(
 ): Promise<OfferResult> {
   await expireStaleOffers(db, eventId, now);
   const rows = (await db.prepare(
-    `SELECT id, paid_entry, waitlisted, waitlisted_at, pdga_number, spot_claimed_at, offered_at
+    `SELECT id, paid_entry, waitlisted, waitlisted_at, pdga_number, spot_claimed_at, offered_at, payment_method, zelle_sent_at
      FROM registrations WHERE event_id = ?`,
   ).bind(eventId).all<Record<string, unknown>>()).results ?? [];
   const target = rows.find((row) => Number(row.id) === registrationId);
@@ -187,10 +207,12 @@ export async function offerSpot(
   }
   const claimCutoff = cutoff(now, CLAIM_MINUTES);
   const offerCutoff = cutoff(now, OFFER_HOURS * 60);
+  const zelleCutoff = cutoff(now, ZELLE_HOLD_HOURS * 60);
   const used = rows.filter((row) => Number(row.id) !== registrationId && (
     Number(row.paid_entry) === 1
     || (row.spot_claimed_at != null && String(row.spot_claimed_at) > claimCutoff)
     || (row.offered_at != null && Number(row.waitlisted) === 0 && Number(row.paid_entry) !== 1 && String(row.offered_at) > offerCutoff)
+    || (row.payment_method === "zelle" && row.zelle_sent_at != null && Number(row.waitlisted) === 0 && Number(row.paid_entry) !== 1 && String(row.zelle_sent_at) > zelleCutoff)
   )).length;
   if (cap != null && used >= cap) {
     return { ok: false, error: "field_full" };
@@ -214,10 +236,11 @@ export type PublicField = {
 
 /** The published lists (PDGA 1.02.7–8): paid players in field order, and the waitlist in order. */
 export async function publicField(db: D1Like, eventId: number, now = new Date(), registrationId: number | null = null): Promise<PublicField> {
-  const rows = (await db.prepare(`SELECT id, member_id, name, division, paid_entry, paid_at, pdga_number, waitlisted, waitlisted_at, spot_claimed_at, offered_at
+  const rows = (await db.prepare(`SELECT id, member_id, name, division, paid_entry, paid_at, pdga_number, waitlisted, waitlisted_at, spot_claimed_at, offered_at, payment_method, zelle_sent_at
       FROM registrations WHERE event_id = ?`).bind(eventId).all<Record<string, unknown>>()).results ?? [];
   const claim = cutoff(now, CLAIM_MINUTES);
   const offer = cutoff(now, OFFER_HOURS * 60);
+  const zelleCutoff = cutoff(now, ZELLE_HOLD_HOURS * 60);
   const paid = rows.filter((row) => Number(row.paid_entry) === 1).sort((a, b) => {
     const at = String(a.paid_at ?? "￿").localeCompare(String(b.paid_at ?? "￿"));
     return at || (Number(a.pdga_number) || Number.MAX_SAFE_INTEGER) - (Number(b.pdga_number) || Number.MAX_SAFE_INTEGER) || Number(a.id) - Number(b.id);
@@ -226,7 +249,8 @@ export async function publicField(db: D1Like, eventId: number, now = new Date(),
     .sort(waitlistOrder);
   const used = rows.filter((row) => Number(row.paid_entry) === 1
     || (row.spot_claimed_at != null && String(row.spot_claimed_at) > claim)
-    || (row.offered_at != null && Number(row.waitlisted) === 0 && String(row.offered_at) > offer)).length;
+    || (row.offered_at != null && Number(row.waitlisted) === 0 && String(row.offered_at) > offer)
+    || (row.payment_method === "zelle" && row.zelle_sent_at != null && Number(row.waitlisted) === 0 && Number(row.paid_entry) !== 1 && String(row.zelle_sent_at) > zelleCutoff)).length;
   const fieldKey = (row: Record<string, unknown>) => karmaKey(typeof row.member_id === "string" ? row.member_id : null);
   return {
     paid: paid.map((row) => {
@@ -260,7 +284,13 @@ export type TournamentSettings = {
 export async function saveTournamentSettings(db: D1Like, eventId: number, settings: TournamentSettings) {
   return db.prepare(`INSERT INTO event_config (event_id, pdga_event_id, pdga_event, pdga_rules, player_cap, paypal_fee_passthrough, zelle_to, zelle_name, td_email)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(event_id) DO UPDATE SET pdga_event_id = excluded.pdga_event_id, pdga_event = excluded.pdga_event,
+      ON CONFLICT(event_id) DO UPDATE SET pdga_event_id = excluded.pdga_event_id,
+        pdga_event = CASE
+          WHEN excluded.pdga_event_id IS NULL THEN NULL
+          WHEN excluded.pdga_event IS NOT NULL THEN excluded.pdga_event
+          WHEN excluded.pdga_event_id = event_config.pdga_event_id THEN event_config.pdga_event
+          ELSE NULL
+        END,
         pdga_rules = excluded.pdga_rules, player_cap = excluded.player_cap, paypal_fee_passthrough = excluded.paypal_fee_passthrough,
         zelle_to = excluded.zelle_to, zelle_name = excluded.zelle_name, td_email = excluded.td_email
       RETURNING *`)

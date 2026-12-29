@@ -4,12 +4,16 @@
    pre-paint <head> init (see the pages) + the header toggle. Raw hex outside this file is linted in CI
    (scripts/lint-hex.mjs). */
 :root {
+  color-scheme: light;
   /* Brand */
   --primary: #FF6B35;          /* brand orange — decorative / large text / on-dark only */
   --primary-strong: #C8410F;   /* accessible orange — use for CTA fills w/ white text AND link text on light (>=4.5:1) */
   --secondary: #004E89;
   --accent: #F7B801;
   --green: #2D5016;
+  --donate-bg: #1e7e34;        /* WCAG AA >= 5.1:1 with white text */
+  --donate-bg-hover: #186429;
+  --fb-text: #0f5cc0;          /* WCAG AA >= 6.1:1 on light surfaces */
   /* Text in the brand orange and green that stays readable in both themes (the fills above don't change). */
   --primary-text: #C8410F;
   --green-text: #2D5016;
@@ -95,6 +99,8 @@
 
   --team-red: #e63950;
   --team-blue: #2f7fc4;
+  --fb-text: #6cb4e8;
+  color-scheme: dark;
 }
 
 /* Logged-in member wallpaper + palette — shared by every page, not just dashboard/scoring. */
@@ -519,14 +525,14 @@ body.player-theme-glass[data-member-shell="members"] #members :is(.member-page-h
 /* Grouped-list titles (Club hub, Account) sit straight on the lighter glass wallpaper: in dark glass their ink
    leans a little toward white so they keep AA contrast wherever the wallpaper falls behind them. */
 :root[data-theme="dark"] body.player-theme-glass[data-member-shell="members"] #members .member-link-section > h2 {
-  color: color-mix(in srgb, var(--text-primary) 70%, white);
+  color: white;
 }
 
 /* Member app: containers (cards, grouped lists, panels) */
 body.player-theme-glass[data-member-shell="members"] #members :is(
   .member-link-list, .member-course-results, .member-list-rows, .bag-tag-home:not(.member-home-tags),
   .members-react-club-panel :is(.course-conditions-panel, .meeting-minutes-container, .members-chart-container),
-  .members-stat-card, .board-compose, .board-post, .board-reply, .ts-controls, .ts-card,
+  .members-stat-card, .board-compose, .board-post, .ts-controls, .ts-card,
   .member-appearance .dash-theme, .champion-card, .dash-standings-card, .doubles-league-container,
   .doubles-table-wrap, .player-home .play-stats-panel,
   .player-card, .club-rating-panel, .register-card, .wallet-panel, .app-tool-results,
@@ -558,13 +564,30 @@ body.player-theme-glass[data-member-shell="members"] #members :is(
   }
 }
 
+/* Nested replies inside glass posts tint without nesting a second backdrop-filter layer. */
+body.player-theme-glass[data-member-shell="members"] #members .board-reply {
+  background: var(--glass-chip);
+  border-color: var(--glass-line);
+  text-shadow: none;
+}
+/* Controls inside member glass stay crisp without halo text-shadow on button labels. */
+body.player-theme-glass[data-member-shell="members"] #members :is(input, select, textarea, button, summary, .btn, .passkey-btn, .player-btn, .dashboard-action) {
+  text-shadow: none;
+}
+
 /* Member header + bottom dock */
 body.player-theme-glass[data-member-shell="members"] .member-app-header {
+  --member-chrome-ink: var(--text-primary);
+  --member-chrome-hover: var(--glass-chip);
+  color: var(--text-primary);
   background: var(--glass-fill-chrome);
   border-bottom-color: var(--glass-line);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
   box-shadow: var(--glass-edge);
+}
+body.player-theme-glass[data-member-shell="members"] .member-app-header :is(a, button, .member-header-brand, .member-header-action) {
+  color: var(--member-chrome-ink);
 }
 body.player-theme-glass[data-member-shell="members"] .player-app-nav {
   background: var(--glass-fill);
@@ -588,11 +611,19 @@ body.player-theme-glass :is(.admin-dialog, .member-dialog, .score-dialog, .playe
 /* Scorecard: header, weather strip, stats strip, hole strip, tools dock */
 body.score-glove.player-theme-glass #scoreRoot .topbar,
 body.score-glove.player-theme-glass.player-theme-page:has(.score-bottom-layout) #scoreRoot .topbar {
+  --member-chrome-ink: var(--text-primary);
+  --score-header-ink: var(--text-primary);
+  --member-chrome-hover: var(--glass-chip);
+  --score-header-hover: var(--glass-chip);
+  color: var(--text-primary);
   background: var(--glass-fill-chrome);
   border-bottom-color: var(--glass-line);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
   box-shadow: var(--glass-edge);
+}
+body.score-glove.player-theme-glass #scoreRoot .topbar :is(.top-link, .iconbtn, .title, a, button) {
+  color: var(--score-header-ink);
 }
 body.score-glove.player-theme-glass #scoreRoot .scorecard-weather {
   background: var(--glass-fill);
@@ -675,7 +706,7 @@ body.score-glove.player-theme-glass.player-theme-page .score-bottom-layout .scor
       -webkit-backdrop-filter: var(--glass-filter);
       backdrop-filter: var(--glass-filter);
     }
-    @media (max-width: 768px) {
+    @media (max-width: 1024px) {
       body.player-theme-glass[data-public-polish] :is(#homeReactPageChromeApp, #publicReactPageChrome) header .nav-links {
         background: var(--glass-fill-sheet) !important;
         border-top-color: var(--glass-line);
@@ -732,12 +763,23 @@ body.score-glove.player-theme-glass.player-theme-page .score-bottom-layout .scor
       text-shadow: none;
     }
 
-    /* Section heads and notes that sit on the bare wallpaper get a light plate so small text keeps AA over a bright photo. */
-    body.player-theme-glass[data-public-polish] :is(.events-section-head, .events-group-head) {
+    /* Section heads, timestamps, and back links that sit on the bare wallpaper get a light plate so small text keeps AA over a bright photo. */
+    body.player-theme-glass[data-public-polish] :is(.events-section-head, .events-group-head, .last-updated) {
       background: var(--glass-chip);
       border-radius: 10px;
       padding-inline: .75rem;
       padding-block: .4rem;
+      text-shadow: none;
+    }
+    body.player-theme-glass[data-public-polish] .last-updated {
+      color: var(--text-primary);
+    }
+    body.player-theme-glass[data-public-polish] .back-link {
+      background: var(--glass-chip);
+      border: 1px solid var(--glass-line);
+      border-radius: 999px;
+      padding: .35rem .85rem;
+      color: var(--text-primary);
       text-shadow: none;
     }
     /* Scorecard setup / browse screens (not the live scorecard): cards, course rows, install prompt, header */
@@ -773,11 +815,19 @@ body.score-glove.player-theme-glass.player-theme-page .score-bottom-layout .scor
     body.player-theme-glass:not(.score-glove) #scoreRoot .card .tap-row { background: var(--glass-chip); border-color: var(--glass-line); text-shadow: none; }
     body.player-theme-glass:not(.score-glove) #scoreRoot :is(.card, .course-filters, .tap-row) :is(input, select, textarea, button, .btn) { text-shadow: none; }
     body.player-theme-glass:not(.score-glove) #scoreRoot .topbar {
+      --member-chrome-ink: var(--text-primary);
+      --score-header-ink: var(--text-primary);
+      --member-chrome-hover: var(--glass-chip);
+      --score-header-hover: var(--glass-chip);
+      color: var(--text-primary);
       background: var(--glass-fill-chrome);
       border-bottom-color: var(--glass-line);
       box-shadow: var(--glass-edge);
       -webkit-backdrop-filter: var(--glass-filter);
       backdrop-filter: var(--glass-filter);
+    }
+    body.player-theme-glass:not(.score-glove) #scoreRoot .topbar :is(.top-link, .iconbtn, .title, a, button) {
+      color: var(--score-header-ink);
     }
   }
 }
@@ -797,6 +847,12 @@ body.score-glove.player-theme-glass.player-theme-page .score-bottom-layout .scor
     --glass-drop: none;
     --glass-halo: none;
   }
+  body.player-theme-glass[data-member-shell="members"] .member-app-header,
+  body.player-theme-glass #scoreRoot .topbar {
+    --member-chrome-ink: #EAF0F0;
+    --score-header-ink: #EAF0F0;
+    color: #EAF0F0;
+  }
   body.player-theme-active.player-theme-glass,
   body.score-glove.player-theme-active.player-theme-glass { background-image: var(--player-theme-image); }
 }
@@ -813,6 +869,12 @@ body.score-glove.player-theme-glass.player-theme-page .score-bottom-layout .scor
     --glass-edge: none;
     --glass-drop: none;
     --glass-halo: none;
+  }
+  body.player-theme-glass[data-member-shell="members"] .member-app-header,
+  body.player-theme-glass #scoreRoot .topbar {
+    --member-chrome-ink: #EAF0F0;
+    --score-header-ink: #EAF0F0;
+    color: #EAF0F0;
   }
   body.player-theme-active.player-theme-glass,
   body.score-glove.player-theme-active.player-theme-glass { background-image: var(--player-theme-image); }
@@ -955,3 +1017,23 @@ footer .footer-pdga-credit a, footer p.footer-pdga-credit a { display: inline; m
 .ac-label { min-width: 0; overflow-wrap: anywhere; }
 .ac-hint { flex: none; color: var(--text-secondary); font-size: .82rem; }
 .ac.ac-up .ac-list { top: auto; bottom: calc(100% + 4px); }
+
+/* Accessible keyboard skip link across public, member, and admin pages. */
+.skip-link {
+  position: fixed;
+  top: -120px;
+  left: 16px;
+  z-index: 2000;
+  padding: 0.7rem 1rem;
+  border-radius: 8px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 2px solid var(--primary);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 8px 20px var(--shadow);
+}
+.skip-link:focus,
+.skip-link:focus-visible {
+  top: 12px;
+}

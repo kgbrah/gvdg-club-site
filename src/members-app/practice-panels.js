@@ -174,9 +174,9 @@ function DiscForm({ initial, onSave, onClose, savedDiscs, scope }) {
         onChange: (value) => setForm((current) => ({ ...current, weightGrams: value })),
       }),
     ]),
-    field("Colour", {
+    field("Color", {
       name: "color", value: form.color, onChange: (event) => setForm((current) => ({ ...current, color: event.target.value })),
-      options: [["", "Choose a colour"], ...(form.color && !DISC_COLOR_NAMES.includes(form.color) ? [[form.color, form.color]] : []),
+      options: [["", "Choose a color"], ...(form.color && !DISC_COLOR_NAMES.includes(form.color) ? [[form.color, form.color]] : []),
         ...DISC_COLOR_NAMES.map((name) => [name, name])],
     }),
     h("div", { className: "member-practice-field", key: "ink" }, [
