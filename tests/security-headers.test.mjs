@@ -3,26 +3,30 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
-test("_headers enforces baseline CSP, COOP, and pins every inline script hash in report-only CSP", () => {
+test("_headers enforces strict CSP, COOP, and pins every inline script hash", () => {
   const headers = readFileSync("_headers", "utf8");
   assert.match(headers, /X-Frame-Options:\s*DENY/);
   assert.match(headers, /X-Content-Type-Options:\s*nosniff/);
   assert.match(headers, /Referrer-Policy:\s*strict-origin-when-cross-origin/);
   assert.match(headers, /Cross-Origin-Opener-Policy:\s*same-origin-allow-popups/);
-  assert.match(headers, /Content-Security-Policy:\s*[^\n]*frame-ancestors 'none'/);
-  assert.match(headers, /Content-Security-Policy:\s*[^\n]*object-src 'none'/);
-  assert.match(headers, /Content-Security-Policy:\s*[^\n]*base-uri 'self'/);
+  assert.doesNotMatch(headers, /Content-Security-Policy-Report-Only:/);
 
-  const reportOnly = headers.match(/Content-Security-Policy-Report-Only:\s*([^\n]+)/)?.[1] || "";
-  assert.ok(reportOnly.includes("default-src 'self'"), "report-only CSP defines default-src");
-  assert.ok(reportOnly.includes("script-src 'self'"), "report-only CSP defines script-src");
+  const csp = headers.match(/Content-Security-Policy:\s*([^\n]+)/)?.[1] || "";
+  assert.ok(csp.includes("default-src 'self'"), "CSP defines default-src");
+  assert.ok(csp.includes("script-src 'self'"), "CSP defines script-src");
+  assert.ok(csp.includes("frame-ancestors 'none'"), "CSP defines frame-ancestors");
+  assert.ok(csp.includes("object-src 'none'"), "CSP defines object-src");
+  assert.ok(csp.includes("base-uri 'self'"), "CSP defines base-uri");
+  assert.ok(csp.includes("https://static.cloudflareinsights.com"), "CSP allows Cloudflare Insights beacon script");
+  assert.ok(csp.includes("https://cloudflareinsights.com"), "CSP allows Cloudflare Insights connect");
+  assert.match(csp, /media-src[^;]*https:\/\/auth\.gvdgclub\.com/, "CSP media-src allows Worker media playback");
 
   const htmlFiles = readdirSync(".").filter((f) => f.endsWith(".html")).sort();
   for (const file of htmlFiles) {
     const html = readFileSync(file, "utf8");
     for (const match of html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)) {
       const hash = "sha256-" + createHash("sha256").update(match[1], "utf8").digest("base64");
-      assert.ok(reportOnly.includes(`'${hash}'`), `${file} inline script hash '${hash}' must be listed in _headers CSP`);
+      assert.ok(csp.includes(`'${hash}'`), `${file} inline script hash '${hash}' must be listed in _headers CSP`);
     }
   }
 });
