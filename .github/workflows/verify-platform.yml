@@ -23,8 +23,8 @@ jobs:
       - run: npm ci
       - name: Test and build all app entry points
         run: |
-          npm test
           npm run build
+          npm test
           node scripts/lint-hex.mjs
       - name: Check React
         run: npm run qa:react

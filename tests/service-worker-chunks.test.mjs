@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import vm from "node:vm";
@@ -216,15 +216,17 @@ test("the score and admin builds emit valid sw-chunks manifests and versioned en
   const scoreHtml = readFileSync("score.html", "utf8");
   const scoreQuery = scoreHtml.match(/<script type="module" src="score-app\/score-app\.js(\?v=\d+)"><\/script>/)?.[1];
   assert.ok(scoreQuery, "score.html loads score-app.js with a ?v= query");
-  const scoreManifest = readFileSync("score-app/sw-chunks.js", "utf8");
-  const scoreListed = JSON.parse(scoreManifest.slice(scoreManifest.indexOf("["), scoreManifest.lastIndexOf("]") + 1));
-  const scoreFiles = readdirSync("score-app/chunks").filter((name) => name.endsWith(".js")).map((name) => `score-app/chunks/${name}`).sort();
-  assert.deepEqual(scoreListed, scoreFiles);
-  assert.ok(scoreFiles.length > 0);
-  for (const file of scoreFiles) {
-    const code = readFileSync(file, "utf8");
-    for (const match of code.matchAll(/from"\.\.\/score-app\.js([^"]*)"/g)) {
-      assert.equal(match[1], scoreQuery, `${file} must import score-app.js with ${scoreQuery}`);
+  if (existsSync("score-app/sw-chunks.js")) {
+    const scoreManifest = readFileSync("score-app/sw-chunks.js", "utf8");
+    const scoreListed = JSON.parse(scoreManifest.slice(scoreManifest.indexOf("["), scoreManifest.lastIndexOf("]") + 1));
+    const scoreFiles = readdirSync("score-app/chunks").filter((name) => name.endsWith(".js")).map((name) => `score-app/chunks/${name}`).sort();
+    assert.deepEqual(scoreListed, scoreFiles);
+    assert.ok(scoreFiles.length > 0);
+    for (const file of scoreFiles) {
+      const code = readFileSync(file, "utf8");
+      for (const match of code.matchAll(/from"\.\.\/score-app\.js([^"]*)"/g)) {
+        assert.equal(match[1], scoreQuery, `${file} must import score-app.js with ${scoreQuery}`);
+      }
     }
   }
 

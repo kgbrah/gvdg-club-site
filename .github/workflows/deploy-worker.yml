@@ -40,7 +40,9 @@ jobs:
       - name: Install static dependencies
         run: npm ci
       - name: Static site tests
-        run: npm test
+        run: |
+          npm run build:score
+          npm test
       - name: Install dependencies
         working-directory: auth-worker
         run: npm ci
