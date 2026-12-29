@@ -161,17 +161,10 @@ try {
 
   // Text contrast over the bright wallpaper, even at the most see-through setting.
   for (const mode of ["dark", "light"]) {
-    const baseline = new Set();
     for (const glass of ["off", "frosted", "clear", "60-0"]) {
       const { page, context } = await open(glass, mode);
       const fails = await measureContrast(page, "#scoreRoot", { top: 0, bottomInset: 0 });
-      const key = (f) => f.split("|")[0];
-      if (glass === "off") {
-        fails.forEach((f) => baseline.add(key(f)));
-        console.log("  base-AA misses (scorecard " + mode + "): " + (fails.join("; ") || "none"));
-      } else {
-        assert.deepEqual(fails.filter((f) => !baseline.has(key(f))), [], "scorecard AA " + mode + " " + glass);
-      }
+      assert.deepEqual(fails, [], "scorecard AA " + mode + " " + glass);
       await context.close();
     }
   }

@@ -207,18 +207,15 @@ try {
   // Texts that already miss AA with glass Off (palette/disabled styling) are the base's, not glass's.
   for (const mode of ["dark", "light"]) {
     for (const route of ["home", "club-hub"]) {
-      const baseline = new Set();
       for (const glass of ["off", "frosted", "clear", "60-0"]) {
         const { page, context } = await open(390, 844, route, { glass, mode });
         await page.locator("#members").first().waitFor();
         await page.waitForTimeout(500);
         const fails = await measureContrast(page, "#members");
-        const key = (f) => f.split("|")[0];
         if (glass === "off") {
-          fails.forEach((f) => baseline.add(key(f)));
-          console.log("  base-AA misses (" + mode + " " + route + "): " + (fails.join("; ") || "none"));
+          assert.deepEqual(fails, [], "base AA (" + mode + " " + route + ")");
         } else {
-          assert.deepEqual(fails.filter((f) => !baseline.has(key(f))), [], "AA over wallpaper " + mode + " " + glass + " " + route);
+          assert.deepEqual(fails, [], "AA over wallpaper " + mode + " " + glass + " " + route);
         }
         await context.close();
       }
@@ -300,7 +297,6 @@ try {
   // saved locally and synced; Off and Reset return to the true default.
   for (const mode of ["dark", "light"]) {
     for (const [route, ready] of [["home", ".player-home"], ["club-hub", "#members"]]) {
-      const baseline = new Set();
       for (const glass of ["off", "frosted", "clear"]) {
         const { page, context, errors } = await open(390, 844, route, { glass, mode, wp: "default" });
         await page.locator(ready).first().waitFor();
@@ -319,8 +315,8 @@ try {
         assert.equal(state.dark, mode === "dark", "site light/dark mode untouched");
         await page.screenshot({ path: join(images, "default-" + route + "-" + glass + "-" + mode + "-390.png"), animations: "disabled" });
         const fails = await measureContrast(page, "#members");
-        if (glass === "off") fails.forEach((f) => baseline.add(f.split("|")[0]));
-        else assert.deepEqual(fails.filter((f) => !baseline.has(f.split("|")[0])), [], "AA over default forest " + mode + " " + glass + " " + route);
+        if (glass === "off") assert.deepEqual(fails, [], "base AA over default forest (" + mode + " " + route + ")");
+        else assert.deepEqual(fails, [], "AA over default forest " + mode + " " + glass + " " + route);
         assert.deepEqual(errors, []);
         await context.close();
       }

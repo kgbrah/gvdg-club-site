@@ -147,7 +147,7 @@ test("wallpaper scrim uses the theme paper so body text is not bleached", () => 
   const dark = buildTheme({ preset: "Nord", mode: "dark", wallpaper });
   applyDashboardTheme(dark, root);
   const darkBg = hexToRgb(dark.tokens["bg-primary"]);
-  assert.match(props.get("--player-theme-image"), new RegExp(`rgba\\(${darkBg.r}, ${darkBg.g}, ${darkBg.b}, 0\\.5\\)`));
+  assert.match(props.get("--player-theme-image"), new RegExp(`rgba\\(${darkBg.r}, ${darkBg.g}, ${darkBg.b}, 0\\.68\\)`));
   assert.match(props.get("--player-theme-image"), /url\("data:image\/png/);
 });
 
