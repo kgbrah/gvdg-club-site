@@ -15,7 +15,11 @@ test("Crotts can take a photo or video for a rules question", () => {
 });
 
 test("a cardmate can film a throw and star a highlight", () => {
-  const film = readFileSync("src/score-app/throw-film.js", "utf8");
+  const film = [
+    "src/score-app/throw-film.js",
+    "src/score-app/throw-film-media.js",
+    "src/score-app/throw-film-gallery.js",
+  ].map((path) => readFileSync(path, "utf8")).join("\n");
   const card = readFileSync("src/score-app/scorecard-view.js", "utf8") + "\n" + readFileSync("src/score-app/scorecard-tools-sheet.js", "utf8");
   const watch = readFileSync("src/score-app/watch-view.js", "utf8");
   assert.match(film, /Round highlight/);

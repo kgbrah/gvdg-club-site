@@ -17,7 +17,6 @@ import { ConfirmScoresSheet, FinishCard, FinishDockBar, RecoveryStatus, useShowR
 
 export { lostFoundHref } from "./scorecard-tools-sheet.js";
 export { scoreNameParts } from "./scorecard-pad.js";
-export { SoloScorecardPreview } from "./scorecard-preview.js";
 
 const WristScore = React.lazy(() => import("./wrist-score.js").then((m) => ({ default: m.WristScore })));
 const RoundDonatePrompt = React.lazy(() => import("../shared/donate-prompt.js").then((m) => ({ default: m.RoundDonatePrompt })));

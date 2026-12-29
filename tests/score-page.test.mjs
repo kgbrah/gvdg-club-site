@@ -41,7 +41,12 @@ function scoreControllerSource() {
 }
 
 function scoreViewModelSource() {
-  return readFileSync('src/score-app/score-view-model.js', 'utf8');
+  return [
+    'src/score-app/score-view-model.js',
+    'src/score-app/score-core-model.js',
+    'src/score-app/score-watch-model.js',
+    'src/score-app/score-card-state.js',
+  ].map((path) => readFileSync(path, 'utf8')).join('\n');
 }
 
 function scoreControllerSetupSource() {

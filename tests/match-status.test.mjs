@@ -37,7 +37,7 @@ test('every matchplay score surface uses displayMatchStatus', () => {
     'src/members-app/club-ratings.js': /from "\.\.\/shared\/match-status\.js"/,
     'src/members-app/active-standings-panel.js': /from "\.\.\/shared\/match-status\.js"/,
     'src/score-app/leaderboard-sheet.js': /from "\.\.\/shared\/match-status\.js"/,
-    'src/score-app/score-view-model.js': /from "\.\.\/shared\/match-status\.js"/,
+    'src/score-app/score-core-model.js': /from "\.\.\/shared\/match-status\.js"/,
     'src/admin-app/scoring-scorecard.js': /from "\.\.\/shared\/match-status\.js"/,
   };
   for (const [path, pattern] of Object.entries(surfaces)) {

@@ -140,6 +140,49 @@ async function drive(role, file, items, variant) {
       }
       if (layout.overflow > 1) issues.push("h-overflow " + layout.overflow + "px " + layout.wide.join(" "));
       if (layout.clipped.length) issues.push("clipped: " + layout.clipped.join(" | "));
+      if (role === "member" && item.key === "account") {
+        const list = page.locator('[data-react-passkey-list="ready"]');
+        try {
+          await list.waitFor({ state: "visible", timeout: 10_000 });
+          const text = (await list.textContent()) || "";
+          if (!/Saved passkeys \(\d+\)/.test(text)) issues.push("passkeys: missing Saved passkeys heading");
+          if (await list.locator('[role="alert"]').count()) issues.push("passkeys: alert visible");
+        } catch {
+          issues.push("passkeys: Saved passkeys list did not load");
+        }
+      }
+      if (role === "admin" && item.key === "data-archive") {
+        const audit = page.locator('[data-admin-audit-log="ready"]');
+        try {
+          await audit.waitFor({ state: "visible", timeout: 10_000 });
+          if (!(await audit.locator('select[aria-label="Filter audit category"]').isVisible())) issues.push("audit: category filter hidden");
+          if (!(await audit.locator('input[aria-label="Search audit log"]').isVisible())) issues.push("audit: search input hidden");
+        } catch {
+          const state = await page.locator("[data-admin-audit-log]").first().getAttribute("data-admin-audit-log").catch(() => null);
+          issues.push("audit: log not ready (" + (state || "missing") + ")");
+        }
+      }
+      if (role === "admin" && item.key === "scoring") {
+        const drawer = page.locator('[data-admin-live-td-controls="ready"]');
+        let present = (await drawer.count()) > 0;
+        if (!present && liveOrNext?.status === "live") {
+          present = await drawer.waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);
+          if (!present) issues.push("td-controls: missing on live event");
+        }
+        if (present) {
+          const summary = drawer.locator("summary").first();
+          const summaryText = (await summary.textContent()) || "";
+          if (!summaryText.includes("Field TD controls")) issues.push("td-controls: unexpected summary text");
+          await summary.click();
+          const nameInput = drawer.locator('input[aria-label="Late player name"]');
+          const holeInput = drawer.locator('input[aria-label="Starting hole"]');
+          if (!(await nameInput.isVisible()) || !(await holeInput.isVisible())) issues.push("td-controls: drawer inputs not visible when opened");
+          const openLayout = await inspect(page);
+          if (openLayout.overflow > 1) issues.push("td-controls open h-overflow " + openLayout.overflow + "px " + openLayout.wide.join(" "));
+          if (openLayout.clipped.length) issues.push("td-controls open clipped: " + openLayout.clipped.join(" | "));
+          await summary.click();
+        }
+      }
       await page.screenshot({ path: join(out, "shots", `${role}-${item.key}-${variant.name}.png`), animations: "disabled" });
     } catch (error) {
       issues.push("load: " + error.message.split("\n")[0].slice(0, 200));
