@@ -5,13 +5,12 @@ import { CircleHelp, Moon, Sun, Trophy, UsersRound } from "lucide-react";
 import { startScoreApp } from "./score-controller.js";
 import { ScoreAuthFlow, ApplyForClubLogin } from "./auth-flow.js";
 import { ScorecardView } from "./scorecard-view.js";
-import { offlineScoreRoute } from "./offline-route.js";
+import { OfflineRoundView, offlineScoreRoute } from "./offline-round-view.js";
 import { StatusView } from "./status-view.js";
 
-const OfflineRoundView = React.lazy(() => import("./offline-round-view.js").then((m) => ({ default: m.OfflineRoundView })));
 const ScoreSetupFlow = React.lazy(() => import("./setup-flow.js").then((m) => ({ default: m.ScoreSetupFlow })));
 const WatchView = React.lazy(() => import("./watch-view.js").then((m) => ({ default: m.WatchView })));
-const SoloScorecardPreview = React.lazy(() => import("./scorecard-view.js").then((m) => ({ default: m.SoloScorecardPreview })));
+const SoloScorecardPreview = React.lazy(() => import("./scorecard-preview.js").then((m) => ({ default: m.SoloScorecardPreview })));
 import { InstallCoachBanner } from "../shared/install-coach-ui.js";
 import { CrottsWidget, requestCrottsHelp } from "../shared/crotts-widget.js";
 import { usePlayerThemeSession } from "../shared/player-theme-chrome.js";

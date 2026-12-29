@@ -4,15 +4,17 @@ import test from 'node:test';
 
 test('admin registration manual player form is rendered by React from request events', () => {
   const html = `${readFileSync('admin.html', 'utf8')}\n${readFileSync('src/admin-app/admin-controller.js', 'utf8')}`;
+  const registrationController = readFileSync('src/admin-app/registration-controller.js', 'utf8');
   const main = readFileSync('src/admin-app/main.js', 'utf8');
   const form = readFileSync('src/admin-app/registration-manual-player-form.js', 'utf8');
   const panel = readFileSync('src/admin-app/registration-panel.js', 'utf8');
-  const rgAddManualPlayer = html.match(/async function rgAddManualPlayerFromReact\(detail\) \{[\s\S]*?\n        \}/)?.[0];
-  const initAdmin = html.match(/function initAdmin\(\) \{[\s\S]*?adminLoadEvents\(\);\n            adminLoadCourses\(\);\n            adminLoadLeagues\(\);\n        \}/)?.[0];
+  const rgAddManualPlayer = registrationController.match(/async function rgAddManualPlayerFromReact\(detail\) \{[\s\S]*?\n  \}/)?.[0];
 
   assert.match(html, /id="adminRegistrationReactApp"/);
   assert.doesNotMatch(html, /id="adminRegistrationManualPlayerFormReactApp"/);
   assert.doesNotMatch(html, /id="rgPlayerName"|id="rgPlayerMember"|id="rgPlayerPdga"|id="rgPlayerDivision"|id="rgPlayerTeam"|id="rgPlayerAdd"/);
+  assert.match(html, /import \{ installRegistrationController \} from "\.\/registration-controller\.js"/);
+  assert.match(html, /installRegistrationController\(/);
   assert.ok(rgAddManualPlayer);
   assert.match(rgAddManualPlayer, /if \(!rgEventId\) \{[\s\S]*?Select an event first[\s\S]*?gvdg:admin-registration-manual-player-add-result[\s\S]*?ok: false, requestId[\s\S]*?return;/);
   assert.match(rgAddManualPlayer, /const body = detail\.body \|\| \{\}/);
@@ -20,10 +22,9 @@ test('admin registration manual player form is rendered by React from request ev
   assert.match(rgAddManualPlayer, /gvdg:admin-registration-manual-player-add-result/);
   assert.match(rgAddManualPlayer, /rgLoadRoster\(\{ quiet: true \}\)/);
   assert.doesNotMatch(rgAddManualPlayer, /\$\('rgPlayerName'\)|\$\('rgPlayerMember'\)|\$\('rgPlayerPdga'\)|\$\('rgPlayerDivision'\)|\$\('rgPlayerTeam'\)|\.value = ''/);
-  assert.ok(initAdmin);
-  assert.match(initAdmin, /gvdg:admin-registration-manual-player-add-request/);
-  assert.match(initAdmin, /rgAddManualPlayerFromReact\(event\.detail \|\| \{\}\)/);
-  assert.doesNotMatch(initAdmin, /\$\('rgPlayerAdd'\)\.addEventListener/);
+  assert.match(registrationController, /gvdg:admin-registration-manual-player-add-request/);
+  assert.match(registrationController, /rgAddManualPlayerFromReact\(event\.detail \|\| \{\}\)/);
+  assert.doesNotMatch(`${html}\n${registrationController}`, /\$\('rgPlayerAdd'\)\.addEventListener/);
 
   assert.match(main, /import \{ AdminRegistrationPanel \} from "\.\/registration-panel\.js"/);
   assert.match(main, /const registrationMount = document\.getElementById\("adminRegistrationReactApp"\)/);

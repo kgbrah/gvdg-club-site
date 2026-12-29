@@ -5,10 +5,10 @@ import test from 'node:test';
 test('admin import candidates are rendered by React from direct import result events', () => {
   const html = `${readFileSync('admin.html', 'utf8')}\n${readFileSync('src/admin-app/admin-controller.js', 'utf8')}`;
   const importController = readFileSync('src/admin-app/import-controller.js', 'utf8');
+  const clubContentController = readFileSync('src/admin-app/club-content-controller.js', 'utf8');
   const main = readFileSync('src/admin-app/main.js', 'utf8');
   const candidates = readFileSync('src/admin-app/import-candidates-list.js', 'utf8');
   const showImportCandidates = importController.match(/function showImportCandidates\(candidates, extra\) \{[\s\S]*?\n\}/)?.[0];
-  const initAdmin = html.match(/function initAdmin\(\) \{[\s\S]*?adminLoadEvents\(\);\n            adminLoadCourses\(\);\n            adminLoadLeagues\(\);\n        \}/)?.[0];
 
   assert.match(html, /id="adminImportCandidatesReactApp"/);
   assert.doesNotMatch(html, /id="importCandidates"/);
@@ -21,10 +21,10 @@ test('admin import candidates are rendered by React from direct import result ev
   assert.match(showImportCandidates, /candidates: Array\.isArray\(candidates\) \? candidates : \[\]/);
   assert.doesNotMatch(showImportCandidates, /importCandidates|textContent|appendChild|replaceChildren|createElement|elx\(|addEventListener|classList/);
   assert.match(importController, /gvdg:admin-import-candidates', \{ status: 'loading', candidates: \[\] \}/);
-  assert.ok(initAdmin);
-  assert.match(initAdmin, /gvdg:admin-import-candidate-create-request/);
-  assert.match(initAdmin, /adminApi\('\/admin\/events', \{ method: 'POST', body: \{ type: candidate\.type \|\| 'tournament'/);
-  assert.match(initAdmin, /gvdg:admin-import-candidate-create-result/);
+  assert.match(html, /import \{ installClubContentController \} from "\.\/club-content-controller\.js"/);
+  assert.match(clubContentController, /gvdg:admin-import-candidate-create-request/);
+  assert.match(clubContentController, /adminApi\('\/admin\/events', \{ method: 'POST', body: \{ type: candidate\.type \|\| 'tournament'/);
+  assert.match(clubContentController, /gvdg:admin-import-candidate-create-result/);
   assert.match(main, /import \{ AdminImportCandidatesList \} from "\.\/import-candidates-list\.js"/);
   assert.match(main, /const importCandidatesMount = document\.getElementById\("adminImportCandidatesReactApp"\)/);
   assert.match(main, /createRoot\(importCandidatesMount\)\.render\(h\(AdminImportCandidatesList\)\)/);

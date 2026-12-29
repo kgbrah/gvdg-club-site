@@ -4,20 +4,23 @@ import test from 'node:test';
 
 test('admin course add form is rendered by React from request events', () => {
   const html = `${readFileSync('admin.html', 'utf8')}\n${readFileSync('src/admin-app/admin-controller.js', 'utf8')}`;
+  const clubContentController = readFileSync('src/admin-app/club-content-controller.js', 'utf8');
   const main = readFileSync('src/admin-app/main.js', 'utf8');
   const form = readFileSync('src/admin-app/course-form.js', 'utf8');
-  const adminAddCourse = html.match(/async function adminAddCourseFromReact\(detail\) \{[\s\S]*?let scEventId/)?.[0];
+  const adminAddCourse = clubContentController.match(/async function adminAddCourseFromReact\(detail\) \{[\s\S]*?\/\/ ---- Leagues management/)?.[0];
 
   assert.match(html, /id="adminCourseFormReactApp"/);
   assert.doesNotMatch(html, /id="adminCourseForm"|id="acName"|id="acLoc"|id="acUdisc"|id="acUdiscCourseId"/);
+  assert.match(html, /import \{ installClubContentController \} from "\.\/club-content-controller\.js"/);
+  assert.match(html, /installClubContentController\(/);
   assert.ok(adminAddCourse);
   assert.match(adminAddCourse, /adminApi\('\/admin\/courses', \{ method: 'POST', body \}\)/);
   assert.match(adminAddCourse, /gvdg:admin-course-create-result/);
   assert.match(adminAddCourse, /adminLoadCourses\(\)/);
   assert.doesNotMatch(adminAddCourse, /acName|acLoc|acUdisc|acUdiscCourseId|\$\('adminCourseForm'\)\.reset/);
-  assert.doesNotMatch(html, /\$\('adminCourseForm'\)\.addEventListener\('submit', adminAddCourse\)/);
-  assert.match(html, /gvdg:admin-course-create-request/);
-  assert.match(html, /adminAddCourseFromReact\(event\.detail \|\| \{\}\)/);
+  assert.doesNotMatch(`${html}\n${clubContentController}`, /\$\('adminCourseForm'\)\.addEventListener\('submit', adminAddCourse\)/);
+  assert.match(clubContentController, /gvdg:admin-course-create-request/);
+  assert.match(clubContentController, /adminAddCourseFromReact\(event\.detail \|\| \{\}\)/);
   assert.match(main, /import \{ AdminCourseForm \} from "\.\/course-form\.js"/);
   assert.match(main, /const courseFormMount = document\.getElementById\("adminCourseFormReactApp"\)/);
   assert.match(main, /createRoot\(courseFormMount\)\.render\(h\(AdminCourseForm\)\)/);
@@ -33,7 +36,7 @@ test('admin course add form is rendered by React from request events', () => {
   assert.match(form, /udisc_course_id: udiscCourseId \|\| null/);
   assert.match(form, /gvdg:admin-nearby-courses-import-request/);
   assert.match(form, /id: "nearbyCoursesImportBtn"/);
-  assert.match(html, /adminImportNearbyCoursesFromReact\(event\.detail \|\| \{\}\)/);
-  assert.match(html, /adminApi\('\/admin\/import\/nearby-courses', \{ method: 'POST', body: \{\} \}\)/);
+  assert.match(clubContentController, /adminImportNearbyCoursesFromReact\(event\.detail \|\| \{\}\)/);
+  assert.match(clubContentController, /adminApi\('\/admin\/import\/nearby-courses', \{ method: 'POST', body: \{\} \}\)/);
   assert.doesNotMatch(form, /innerHTML|insertAdjacentHTML|replaceChildren|document\.createElement|querySelector|classList|textContent\s*=|☰|✕|🔒|🌙|☀️|🏆|⚠|⏱|—/);
 });

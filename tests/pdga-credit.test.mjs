@@ -32,7 +32,7 @@ test("every screen that shows PDGA data carries the PDGA credit", () => {
     "src/members-app/pdga-events-panel.js": "Nearby PDGA events",
     "src/members-app/pdga-registrations.js": "Clubmates at PDGA events & My PDGA events",
     "src/home-app/feed-panels.js": "Public home: Area Tournaments (PDGA's API)",
-    "src/score-app/scorecard-view.js": "Scorer: playing rating against the PDGA rating",
+    "src/score-app/scorecard-stats.js": "Scorer: playing rating against the PDGA rating",
     "src/public-app/tournament-registration.js": "Public PDGA tournament registration",
     "src/shared/pdga-live-panel.js": "Public & member PDGA Live results & detailed stats",
     "src/members-app/club-directory-panel.js": "Member Directory on-demand PDGA ratings",

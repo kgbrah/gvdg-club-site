@@ -46,7 +46,7 @@ test("course, player, leaderboard, manage-player, confirm-scores, score-dialog, 
   const manage = source("src/score-app/manage-players-sheet.js");
   const notifications = source("src/score-app/notifications.js");
   const adminDialogs = source("src/admin-app/admin-dialogs.js");
-  const scorecard = source("src/score-app/scorecard-view.js");
+  const scorecard = source("src/score-app/scorecard-finish.js");
   const scoreDialogs = source("src/score-app/dialogs.js");
 
   for (const [name, src] of [
@@ -85,7 +85,7 @@ test("nested score confirms are not isolated by the players sheet behind them", 
   const a11y = source("src/shared/a11y.js");
   const manage = source("src/score-app/manage-players-sheet.js");
   const dialogs = source("src/score-app/dialogs.js");
-  const controller = source("src/score-app/score-controller.js");
+  const controller = source("src/score-app/score-round-setup-controller.js");
   assert.match(manage, /createPortal\(/);
   assert.match(manage, /document\.body/);
   assert.match(dialogs, /createPortal\(/);

@@ -1,0 +1,263 @@
+import React from "react";
+import { createPortal } from "react-dom";
+import { ClipboardList, Eye, HandHeart, Link2, ListChecks, Lock, Ruler, Search, Settings2, Share2, UserPlus, Watch } from "lucide-react";
+
+import { useAccessibleDialog } from "../shared/a11y.js";
+import { ThrowFilm } from "./throw-film.js";
+import { RoundTalk } from "./round-talk.js";
+import { FieldTestToolSwitch } from "./field-test-chip.js";
+import { ScorecardOwner } from "./scorecard-pad.js";
+import { ShotLedgerPanel } from "./shot-ledger-view.js";
+
+const RoundSharing = React.lazy(() => import("./round-sharing.js").then((m) => ({ default: m.RoundSharing })));
+const WatchSharingDetails = React.lazy(() => import("./round-sharing.js").then((m) => ({ default: m.WatchSharingDetails })));
+const WatchPairing = React.lazy(() => import("./watch-pairing.js").then((m) => ({ default: m.WatchPairing })));
+const PhoneActivityPairing = React.lazy(() => import("../shared/phone-activity-view.js").then((m) => ({ default: m.PhoneActivityPairing })));
+
+const h = React.createElement;
+
+function icon(Icon) {
+  return h(Icon, {
+    key: "icon",
+    size: 16,
+    strokeWidth: 2.4,
+    "aria-hidden": "true",
+    focusable: "false",
+  });
+}
+
+/** Lost & Found's post form with this course and hole filled in, and a way back to this round. */
+export function lostFoundHref(kind, { courseId, hole, here }) {
+  const params = new URLSearchParams();
+  const course = Number(courseId);
+  if (Number.isInteger(course) && course > 0) {
+    params.set("course", String(course));
+    const number = Number(hole);
+    if (Number.isInteger(number) && number >= 1 && number <= 40) params.set("hole", String(number));
+  }
+  params.set("from", "score");
+  const back = String(here || "");
+  params.set("return", /^score\.html(?:[?#]|$)/.test(back) ? back : "score.html");
+  return "lost-found.html#new/" + (kind === "lost" ? "lost" : "found") + "?" + params.toString();
+}
+
+function LostFoundTools(props) {
+  const here = typeof location === "undefined" ? "score.html" : (location.pathname.split("/").pop() || "score.html") + location.search + location.hash;
+  const where = { courseId: props.lostFoundCourseId, hole: props.hole && props.hole.hole, here };
+  return h("div", { className: "round-tools-direct round-tools-lost-found", role: "group", "aria-label": "Lost & Found" },
+    h("a", { className: "btn secondary", href: lostFoundHref("found", where), "data-round-lost-found": "found" }, icon(HandHeart), "Found a disc"),
+    h("a", { className: "btn secondary", href: lostFoundHref("lost", where), "data-round-lost-found": "lost" }, icon(Search), "Lost a disc"));
+}
+
+export function RoundToolActions(props) {
+  const showManage = Boolean(props.show);
+  const [copied, setCopied] = React.useState(false);
+  function copyWatch() {
+    if (typeof props.onWatchShare === "function") props.onWatchShare();
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1600);
+  }
+  return h("div", { className: "score-glove-tools", key: "round-tools" }, [
+    props.onShare && h(
+      "button",
+      {
+        "aria-label": "Share scorecard",
+        className: "score-glove-tool",
+        key: "share",
+        title: "Share scorecard",
+        type: "button",
+        onClick: props.onShare,
+      },
+      [icon(Share2), h("span", { key: "label" }, "Share")],
+    ),
+    props.onShareCode
+      ? h("button", {
+        "aria-label": "Invite to score",
+        className: "score-glove-tool" + (copied ? " active" : ""),
+        key: "invite",
+        title: "Invite to score",
+        type: "button",
+        onClick: () => {
+          props.onShareCode();
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 1600);
+        },
+      }, [
+        icon(Link2),
+        h("span", { key: "label" }, copied ? "Shared" : "Invite"),
+      ])
+      : props.onWatchShare
+      ? h("button", {
+        "aria-label": "Copy watch link",
+        className: "score-glove-tool" + (copied ? " active" : ""),
+        key: "watch",
+        title: "Copy watch link",
+        type: "button",
+        onClick: copyWatch,
+      }, [
+        icon(Link2),
+        h("span", { key: "label" }, copied ? "Copied" : "Copy link"),
+      ])
+      : null,
+    showManage
+      ? h(
+        "button",
+        {
+          "aria-label": "Add player",
+          className: "score-glove-tool",
+          key: "add",
+          title: "Add player",
+          type: "button",
+          onClick: props.onAddPlayer,
+        },
+        [icon(UserPlus), h("span", { key: "label" }, "Add")],
+      )
+      : null,
+    !props.putting && h(
+      "button",
+      {
+        "aria-label": props.measureLabel || "Measure",
+        "aria-pressed": props.measuring ? "true" : "false",
+        className: "score-glove-tool" + (props.measuring ? " active" : ""),
+        key: "measure",
+        title: props.measureLabel || "Measure",
+        type: "button",
+        onClick: props.onMeasure,
+      },
+      [icon(Ruler), h("span", { key: "label" }, props.measureLabel || "Measure")],
+    ),
+    h(
+      "button",
+      {
+        "aria-label": "Open wrist layout",
+        "aria-pressed": props.wrist ? "true" : "false",
+        className: "score-glove-tool" + (props.wrist ? " active" : ""),
+        key: "wrist",
+        title: "Wrist layout",
+        type: "button",
+        onClick: props.onWrist,
+      },
+      [icon(Watch), h("span", { key: "label" }, "Wrist layout")],
+    ),
+    h(
+      "button",
+      {
+        "aria-label": props.rangeLockOn ? "Distance alerts on" : "Turn on distance alerts",
+        "aria-pressed": props.rangeLockOn ? "true" : "false",
+        className: "score-glove-tool" + (props.rangeLockOn ? " active" : ""),
+        key: "lock",
+        title: "Distance alerts",
+        type: "button",
+        onClick: props.onToggleLock,
+      },
+      [icon(Lock), h("span", { key: "label" }, props.rangeLockOn ? "Distance alerts on" : "Distance alerts")],
+    ),
+    showManage
+      ? h("button", { className: "score-glove-tool", key: "manage", type: "button", onClick: props.onManagePlayers }, [
+        icon(Settings2),
+        h("span", { key: "label" }, "Manage"),
+      ])
+      : null,
+  ]);
+}
+
+export function RoundTools(props) {
+  const [open, setOpen] = React.useState(false);
+  const [shots, setShots] = React.useState(false);
+  const [sharing, setSharing] = React.useState(false);
+  const [details, setDetails] = React.useState(false);
+  const titleId = React.useId();
+  const titleRef = React.useRef(null);
+  const ledgerButton = React.useRef(null);
+  const detailsButton = React.useRef(null);
+  function close() { setShots(false); setSharing(false); setDetails(false); setOpen(false); }
+  function openSharing() {
+    if (props.roundSharingApi) { setSharing(true); setOpen(true); }
+    else props.onWatchShare?.();
+  }
+  const dialog = useAccessibleDialog({ open, onClose: close, labelledBy: titleId, label: "Round tools" });
+  const closeThen = (action) => (...args) => { close(); action?.(...args); };
+  function openLedger() {
+    setShots(true);
+    void props.onRefreshShots?.();
+    requestAnimationFrame(() => titleRef.current?.focus());
+  }
+  function backFromLedger() {
+    setShots(false);
+    requestAnimationFrame(() => ledgerButton.current?.focus());
+  }
+  function openDetails() {
+    setDetails(true);
+    requestAnimationFrame(() => titleRef.current?.focus());
+  }
+  function backFromDetails() {
+    setDetails(false);
+    requestAnimationFrame(() => detailsButton.current?.focus());
+  }
+  return h(React.Fragment, null,
+    h("div", { className: "score-glove-tools round-quick-tools" },
+      h(ThrowFilm, { hole: props.hole, offline: props.offline, putting: props.putting, recovery: props.clipDrafts, rows: props.rows, offlineRows: props.clipRows }),
+      (props.roundSharingApi || props.onWatchShare) && h("button", {
+        type: "button", className: "score-glove-tool", "aria-label": "Share watch link",
+        "aria-haspopup": props.roundSharingApi ? "dialog" : undefined, onClick: openSharing,
+      }, icon(Eye), h("span", null, "Watch link")),
+      !props.offline && h(RoundTalk, {
+        inline: true,
+        key: "talk",
+        live: props.status !== "final" && !(props.finish && props.finish.status === "final"),
+        players: (Array.isArray(props.rows) ? props.rows : []).map((row) => row && row.label).filter(Boolean),
+        karmaKeys: Object.fromEntries((Array.isArray(props.rows) ? props.rows : []).filter((row) => row && row.label).map((row) => [row.label, row.karmaKey || ""])),
+        viewer: "card",
+        viewerName: ((Array.isArray(props.rows) ? props.rows : []).find((row) => row && row.isMe) || {}).label || "",
+      }),
+      h("button", { type: "button", className: "score-glove-tool", "aria-label": "Round tools", "aria-haspopup": "dialog", onClick: () => setOpen(true) },
+        icon(Settings2), h("span", null, "Tools")),
+    ),
+    open && createPortal(h("div", { className: "overlay", "data-a11y-overlay": "true", role: "presentation", ref: dialog.overlayRef },
+      h("section", {
+        className: "sheet round-tools-sheet", role: "dialog", "aria-modal": dialog.isolated ? "true" : undefined,
+        "aria-labelledby": titleId, tabIndex: -1, ref: dialog.panelRef,
+      },
+        h("div", { className: "grab" }),
+        h("h2", { id: titleId, className: "section", ref: titleRef, tabIndex: -1 }, shots ? `Shot details · Hole ${props.hole.hole}` : sharing ? "Share watch link" : details ? "Round details" : "Round tools"),
+        h(React.Suspense, { fallback: null },
+          sharing ? h(RoundSharing, { api: props.roundSharingApi, onCopyWatch: props.onCopyWatch })
+            : shots ? h(React.Fragment, null,
+            h(ShotLedgerPanel, { key: `${props.scorerIndex}:${props.hole.hole}`, model: props.shotLedger, score: props.ledgerScore,
+              onSave: props.onSaveShots, onDiscard: props.onDiscardRecovery, getFix: props.getShotFix, enableGps: props.enableGps,
+              measured: props.shotMeasurement }),
+            h("button", { type: "button", className: "btn secondary", onClick: backFromLedger }, "Back to round tools"))
+            : details ? h("div", { className: "round-details" },
+              props.roundDetails,
+              h("button", { type: "button", className: "btn secondary", onClick: backFromDetails }, "Back to round tools"))
+            : h(React.Fragment, null,
+              props.roundSharingApi && h(WatchSharingDetails, { api: props.roundSharingApi, onCopyWatch: props.onCopyWatch }),
+              h("div", { className: "round-tools-direct" },
+                h("button", { type: "button", ref: detailsButton, className: "btn secondary", onClick: openDetails },
+                  icon(ListChecks), "Round details"),
+                props.onFullScorecard && h("button", { type: "button", className: "btn secondary", onClick: closeThen(props.onFullScorecard) },
+                  icon(ClipboardList), "Full scorecard"),
+                props.shotLedger && h("button", { type: "button", ref: ledgerButton, className: "btn secondary", onClick: openLedger },
+                  icon(ListChecks), "Shot details")),
+              h(ScorecardOwner, props),
+              h(LostFoundTools, props),
+              (props.onMarkTee || props.onMarkPin) && h("div", { className: "round-tools-direct", role: "group", "aria-label": "Survey this hole" },
+                props.onMarkTee && h("button", { type: "button", className: "btn secondary", onClick: closeThen(props.onMarkTee) }, "Mark tee"),
+                props.onMarkPin && h("button", { type: "button", className: "btn secondary", onClick: closeThen(props.onMarkPin) }, "Mark pin")),
+              props.teeOrderHint && h("details", { className: "round-tools-tee-order" },
+                h("summary", null, "Tee order"), h("p", null, props.teeOrderHint)),
+              h(RoundToolActions, {
+                ...props,
+                onMeasure: closeThen(props.onMeasure), onWrist: closeThen(props.onWrist),
+                onAddPlayer: closeThen(props.onAddPlayer), onManagePlayers: closeThen(props.onManagePlayers),
+              }),
+              props.watchApi && h(WatchPairing, { api: props.watchApi, roundCode: props.roundCode, eventId: props.eventId }),
+              props.phoneActivityApi && h(PhoneActivityPairing, { api: props.phoneActivityApi, ownerId: props.phoneOwnerId, roundCode: props.roundCode, eventId: props.eventId }),
+              h(FieldTestToolSwitch),
+              h("p", { className: "muted round-tools-note" }, props.offline
+                ? "Scores, lies, shots, and clips are saved on this device. Finished rounds can upload to your personal archive."
+                : "Saved scores, lies, and shots sync when connected. Watch pairing and sharing need internet. Distance alerts update while this screen stays active."))),
+        h("button", { type: "button", className: "btn secondary sheet-close", onClick: close }, "Back to round"),
+      )), document.body),
+  );
+}

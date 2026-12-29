@@ -133,11 +133,15 @@ test('shared service worker caches app install assets and member fallback', () =
 test('admin order badge clears stale counts when refresh fails closed', () => {
   const html = readFileSync('admin.html', 'utf8');
   const controller = readFileSync('src/admin-app/admin-controller.js', 'utf8');
+  const shopController = readFileSync('src/admin-app/shop-controller.js', 'utf8');
   const shellState = readFileSync('src/admin-app/admin-shell-state.js', 'utf8');
-  assert.match(controller, /function setOrdersBadge\(n\) \{[\s\S]*publishAdminOrdersBadgeCount\(n\)/);
+  assert.match(controller, /import \{ installShopController \} from "\.\/shop-controller\.js"/);
+  assert.match(controller, /installShopController\(/);
+  assert.match(controller, /refreshOrdersBadge\(\)/);
+  assert.match(shopController, /function setOrdersBadge\(n\) \{[\s\S]*publishAdminOrdersBadgeCount\(n\)/);
   assert.match(shellState, /export function publishAdminOrdersBadgeCount\(count\)[\s\S]*gvdg:admin-orders-badge/);
-  assert.doesNotMatch(controller, /__gvdgAdminOrdersBadgeCount/);
-  assert.match(controller, /async function refreshOrdersBadge\(\) \{[\s\S]*if \(!r\.ok\) \{ setOrdersBadge\(0\); return; \}[\s\S]*catch \(e\) \{[\s\S]*setOrdersBadge\(0\);/);
+  assert.doesNotMatch(`${controller}\n${shopController}`, /__gvdgAdminOrdersBadgeCount/);
+  assert.match(shopController, /async function refreshOrdersBadge\(\) \{[\s\S]*if \(!r\.ok\) \{ setOrdersBadge\(0\); return; \}[\s\S]*catch \(e\) \{[\s\S]*setOrdersBadge\(0\);/);
   assert.doesNotMatch(html, /id="ordersBadge" class="orders-badge" hidden/);
 });
 

@@ -4,24 +4,26 @@ import test from 'node:test';
 
 test('admin registration panel owns selector, settings, assignments, CTP add, and ace pot controls in React', () => {
   const html = `${readFileSync('admin.html', 'utf8')}\n${readFileSync('src/admin-app/admin-controller.js', 'utf8')}`;
+  const registrationController = readFileSync('src/admin-app/registration-controller.js', 'utf8');
   const main = readFileSync('src/admin-app/main.js', 'utf8');
   const panel = readFileSync('src/admin-app/registration-panel.js', 'utf8');
   const controls = readFileSync('src/admin-app/registration-controls.js', 'utf8');
   const actions = readFileSync('src/admin-app/registration-actions.js', 'utf8');
-  const rgLoadEvents = html.match(/async function rgLoadEvents\(\) \{[\s\S]*?\n        \}/)?.[0];
-  const rgSelectEvent = html.match(/async function rgSelectEventFromReact\(detail\) \{[\s\S]*?\n        \}/)?.[0];
-  const rgLoadRoster = html.match(/async function rgLoadRoster\(options\) \{[\s\S]*?\n        \}/)?.[0];
-  const rgLoadAcePot = html.match(/async function rgLoadAcePot\(\) \{[\s\S]*?\n        \}/)?.[0];
-  const initAdmin = html.match(/function initAdmin\(\) \{[\s\S]*?adminLoadEvents\(\);\n            adminLoadCourses\(\);\n            adminLoadLeagues\(\);\n        \}/)?.[0];
+  const rgLoadEvents = registrationController.match(/async function rgLoadEvents\(\) \{[\s\S]*?\n  \}/)?.[0];
+  const rgSelectEvent = registrationController.match(/async function rgSelectEventFromReact\(detail\) \{[\s\S]*?\n  \}/)?.[0];
+  const rgLoadRoster = registrationController.match(/async function rgLoadRoster\(options\) \{[\s\S]*?\n  \}/)?.[0];
+  const rgLoadAcePot = registrationController.match(/async function rgLoadAcePot\(\) \{[\s\S]*?\n  \}/)?.[0];
 
   assert.match(html, /id="adminRegistrationReactApp"/);
   assert.doesNotMatch(html, /id="rgBody"|id="rgSaveBtn"|id="rgAssignCards"|id="rgCtpAdd"|id="rgAceSave"|id="rgAcePayout"|id="rgAceCarryNext"/);
   assert.doesNotMatch(html, /id="adminRegistrationRosterReactApp"|id="adminRegistrationManualPlayerFormReactApp"|id="adminRegistrationCtpsReactApp"|id="adminRegistrationCreditsReactApp"|id="adminRegistrationAcePotReactApp"/);
-  assert.match(html, /let adminRegistrationControlsSnapshot = \{ status: 'loading', events: \[\], selectedEventId: null, configStatus: 'idle', config: null \}/);
-  assert.match(html, /function setAdminRegistrationControlsState\(state\) \{[\s\S]*adminRegistrationControlsSnapshot = next;[\s\S]*gvdg:admin-registration-controls/);
-  assert.doesNotMatch(html, /window\.__gvdgAdminRegistrationControlsState/);
-  assert.match(html, /function setAdminRegistrationMemberOptionsState\(state\) \{[\s\S]*new CustomEvent\('gvdg:admin-registration-member-options', \{ detail: state \}\)/);
-  assert.doesNotMatch(html, /publishAdminState\('registrationMemberOptions'/);
+  assert.match(html, /import \{ installRegistrationController \} from "\.\/registration-controller\.js"/);
+  assert.match(html, /installRegistrationController\(/);
+  assert.match(registrationController, /let adminRegistrationControlsSnapshot = \{ status: 'loading', events: \[\], selectedEventId: null, configStatus: 'idle', config: null \}/);
+  assert.match(registrationController, /function setAdminRegistrationControlsState\(state\) \{[\s\S]*adminRegistrationControlsSnapshot = next;[\s\S]*gvdg:admin-registration-controls/);
+  assert.doesNotMatch(`${html}\n${registrationController}`, /window\.__gvdgAdminRegistrationControlsState/);
+  assert.match(registrationController, /function setAdminRegistrationMemberOptionsState\(state\) \{[\s\S]*new CustomEvent\('gvdg:admin-registration-member-options', \{ detail: state \}\)/);
+  assert.doesNotMatch(`${html}\n${registrationController}`, /publishAdminState\('registrationMemberOptions'/);
   assert.ok(rgLoadEvents);
   assert.match(rgLoadEvents, /setAdminRegistrationControlsState\(\{ status: 'loading'/);
   assert.match(rgLoadEvents, /setAdminRegistrationControlsState\(\{ status: 'ready', events/);
@@ -35,13 +37,12 @@ test('admin registration panel owns selector, settings, assignments, CTP add, an
   assert.doesNotMatch(rgLoadRoster, /\$\('rgMemberOptions'\)|replaceChildren|document\.createElement\('option'\)|appendChild/);
   assert.ok(rgLoadAcePot);
   assert.doesNotMatch(rgLoadAcePot, /\$\('rgAceCarry'\)|\.value =/);
-  assert.ok(initAdmin);
-  assert.match(initAdmin, /gvdg:admin-registration-event-select-request/);
-  assert.match(initAdmin, /gvdg:admin-registration-config-save-request/);
-  assert.match(initAdmin, /gvdg:admin-registration-assign-request/);
-  assert.match(initAdmin, /gvdg:admin-registration-ctp-add-request/);
-  assert.match(initAdmin, /gvdg:admin-registration-ace-pot-action-request/);
-  assert.doesNotMatch(initAdmin, /\$\('rgEvent'\)\.addEventListener|\$\('rgSaveBtn'\)\.addEventListener|\$\('rgAssignCards'\)\.addEventListener|\$\('rgCtpAdd'\)\.addEventListener|\$\('rgAce/);
+  assert.match(registrationController, /gvdg:admin-registration-event-select-request/);
+  assert.match(registrationController, /gvdg:admin-registration-config-save-request/);
+  assert.match(registrationController, /gvdg:admin-registration-assign-request/);
+  assert.match(registrationController, /gvdg:admin-registration-ctp-add-request/);
+  assert.match(registrationController, /gvdg:admin-registration-ace-pot-action-request/);
+  assert.doesNotMatch(`${html}\n${registrationController}`, /\$\('rgEvent'\)\.addEventListener|\$\('rgSaveBtn'\)\.addEventListener|\$\('rgAssignCards'\)\.addEventListener|\$\('rgCtpAdd'\)\.addEventListener|\$\('rgAce/);
 
   assert.match(main, /import \{ AdminRegistrationPanel \} from "\.\/registration-panel\.js"/);
   assert.match(main, /const registrationMount = document\.getElementById\("adminRegistrationReactApp"\)/);

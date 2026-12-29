@@ -63,7 +63,11 @@ test("the current layout's pin beats the position pool when the snapshot is blan
 });
 
 test("the score app reapplies remembered pins after a socket snapshot", () => {
-  const controller = readFileSync("src/score-app/score-controller.js", "utf8");
+  const controller = [
+    "src/score-app/score-controller.js",
+    "src/score-app/score-live-sync.js",
+    "src/score-app/score-share-watch-controller.js",
+  ].map((p) => readFileSync(p, "utf8")).join("\n");
   assert.match(controller, /function assignHoles/);
   assert.match(controller, /function ensureCatalogPins/);
   assert.equal([...controller.matchAll(/assignHoles\(snap\.holes, snap\)/g)].length, 1);

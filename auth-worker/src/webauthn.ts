@@ -81,18 +81,12 @@ export async function renameCredential(kv: KVLike, memberId: string, id: string,
   return { ok: true, name };
 }
 
-const LAST_USED_TOUCH_MS = 60 * 60 * 1000;
-
 export async function updateCredentialCounter(kv: KVLike, memberId: string, id: string, counter: number): Promise<void> {
   const list = await getCredentials(kv, memberId);
   const c = list.find((x) => x.id === id);
-  if (!c) return;
-  const now = Date.now();
-  const counterChanged = c.counter !== counter;
-  const staleUsage = !c.lastUsedAt || now - c.lastUsedAt >= LAST_USED_TOUCH_MS;
-  if (!counterChanged && !staleUsage) return;
+  if (!c || c.counter === counter) return;
   c.counter = counter;
-  c.lastUsedAt = now;
+  c.lastUsedAt = Date.now();
   await kv.put(CREDS(memberId), JSON.stringify(list));
 }
 

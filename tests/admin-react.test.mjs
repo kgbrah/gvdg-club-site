@@ -62,22 +62,25 @@ test('admin page chrome is rendered by the admin React bundle', () => {
 
 test('admin order badge updates through React instead of DOM text mutation', () => {
   const html = adminPageAndControllerSource();
+  const shopController = readFileSync('src/admin-app/shop-controller.js', 'utf8');
   const main = readFileSync('src/admin-app/main.js', 'utf8');
   const nav = readFileSync('src/admin-app/navigation.js', 'utf8');
   const badge = readFileSync('src/admin-app/orders-badge.js', 'utf8');
   const shellState = readFileSync('src/admin-app/admin-shell-state.js', 'utf8');
-  const setBadge = html.match(/function setOrdersBadge\(n\) \{[\s\S]*?\n        \}/)?.[0];
+  const setBadge = shopController.match(/function setOrdersBadge\(n\) \{[\s\S]*?\n  \}/)?.[0];
 
   assert.match(html, /id="adminNavigationReactApp"/);
+  assert.match(html, /import \{ installShopController \} from "\.\/shop-controller\.js"/);
+  assert.match(html, /installShopController\(/);
   assert.doesNotMatch(html, /id="ordersBadgeReactApp"/);
   assert.doesNotMatch(html, /id="ordersBadge" class="orders-badge" hidden/);
   assert.ok(setBadge);
   assert.match(setBadge, /publishAdminOrdersBadgeCount\(n\)/);
   assert.match(shellState, /export function publishAdminOrdersBadgeCount\(count\)/);
   assert.match(shellState, /gvdg:admin-orders-badge/);
-  assert.doesNotMatch(`${html}\n${badge}`, /__gvdgAdminOrdersBadgeCount/);
+  assert.doesNotMatch(`${html}\n${shopController}\n${badge}`, /__gvdgAdminOrdersBadgeCount/);
   assert.doesNotMatch(setBadge, /textContent|hidden|getElementById/);
-  assert.match(html, /async function refreshOrdersBadge\(\) \{[\s\S]*if \(!r\.ok\) \{ setOrdersBadge\(0\); return; \}[\s\S]*catch \(e\) \{ setOrdersBadge\(0\); \}/);
+  assert.match(shopController, /async function refreshOrdersBadge\(\) \{[\s\S]*if \(!r\.ok\) \{ setOrdersBadge\(0\); return; \}[\s\S]*catch \(e\) \{ setOrdersBadge\(0\); \}/);
   assert.doesNotMatch(main, /ordersBadgeMount|ordersBadgeReactApp/);
   assert.match(nav, /import \{ AdminOrdersBadge \} from "\.\/orders-badge\.js"/);
   assert.match(readFileSync("src/admin-app/today-dashboard.js", "utf8"), /requestTab\("orders", \{ filter: "new" \}\)/);
@@ -92,7 +95,14 @@ test('admin order badge updates through React instead of DOM text mutation', () 
 });
 
 test('admin controller does not keep a legacy DOM element factory', () => {
-  const html = adminPageAndControllerSource();
+  const html = [
+    adminPageAndControllerSource(),
+    readFileSync('src/admin-app/club-content-controller.js', 'utf8'),
+    readFileSync('src/admin-app/members-controller.js', 'utf8'),
+    readFileSync('src/admin-app/registration-controller.js', 'utf8'),
+    readFileSync('src/admin-app/scoring-controller.js', 'utf8'),
+    readFileSync('src/admin-app/shop-controller.js', 'utf8'),
+  ].join('\n');
 
   assert.doesNotMatch(html, /const elx =|function elx|createElement\/textContent|copied verbatim/);
   assert.doesNotMatch(html, /teeSignNode|DOMParser|import \{ teeSignSvg \} from '\.\/src\/shared\/tee-sign-model\.js'/);
@@ -101,6 +111,7 @@ test('admin controller does not keep a legacy DOM element factory', () => {
 
 test('admin auth gate is rendered by React from auth state events', () => {
   const html = adminPageAndControllerSource();
+  const shopController = readFileSync('src/admin-app/shop-controller.js', 'utf8');
   const main = readFileSync('src/admin-app/main.js', 'utf8');
   const gate = readFileSync('src/admin-app/auth-gate.js', 'utf8');
   const shellState = readFileSync('src/admin-app/admin-shell-state.js', 'utf8');
@@ -109,7 +120,8 @@ test('admin auth gate is rendered by React from auth state events', () => {
 
   assert.match(html, /id="adminAuthGateReactApp"/);
   assert.doesNotMatch(html, /id="adminStatus"|id="adminGate"/);
-  assert.match(html, /publishAdminActiveTab, publishAdminAuthGateState, publishAdminMessageState, publishAdminOrdersBadgeCount \} from "\.\/admin-shell-state\.js"/);
+  assert.match(html, /publishAdminActiveTab, publishAdminAuthGateState, publishAdminMessageState \} from "\.\/admin-shell-state\.js"/);
+  assert.match(shopController, /publishAdminOrdersBadgeCount \} from "\.\/admin-shell-state\.js"/);
   assert.match(html, /function setAdminAuthGateState\(state\) \{[\s\S]*publishAdminAuthGateState\(state\)/);
   assert.doesNotMatch(`${html}\n${gate}`, /__gvdgAdminAuthGateState/);
   assert.ok(showPanel);
@@ -253,16 +265,21 @@ test('admin confirmations render through a shared React dialog service', () => {
   const dialogs = readFileSync('src/admin-app/admin-dialogs.js', 'utf8');
   const sources = [
     'src/admin-app/admin-controller.js',
+    'src/admin-app/club-content-controller.js',
     'src/admin-app/club-content-lists.js',
     'src/admin-app/data-archive-destinations-list.js',
     'src/admin-app/events-list.js',
     'src/admin-app/layouts-sections.js',
+    'src/admin-app/members-controller.js',
     'src/admin-app/members-list.js',
     'src/admin-app/orders-list.js',
     'src/admin-app/products-list.js',
     'src/admin-app/registration-actions.js',
+    'src/admin-app/registration-controller.js',
     'src/admin-app/registration-roster-rows.js',
     'src/admin-app/registration-widgets.js',
+    'src/admin-app/scoring-controller.js',
+    'src/admin-app/shop-controller.js',
     'src/admin-app/tee-sign-review.js',
   ].map((path) => readFileSync(path, 'utf8')).join('\n');
 
@@ -288,27 +305,28 @@ test('admin confirmations render through a shared React dialog service', () => {
 
 test('admin events list is rendered by React from direct loader events', () => {
   const html = adminPageAndControllerSource();
+  const clubContentController = readFileSync('src/admin-app/club-content-controller.js', 'utf8');
   const main = readFileSync('src/admin-app/main.js', 'utf8');
   const eventsList = readFileSync('src/admin-app/events-list.js', 'utf8');
   const importCandidates = readFileSync('src/admin-app/import-candidates-list.js', 'utf8');
-  const adminLoadEvents = html.match(/async function adminLoadEvents\(\) \{[\s\S]*?\n        \}/)?.[0];
-  const initAdmin = html.match(/function initAdmin\(\) \{[\s\S]*?navigationFromUrl\(true\);[\s\S]*?adminLoadCourses\(\);\n            adminLoadLeagues\(\);\n        \}/)?.[0];
+  const adminLoadEvents = clubContentController.match(/async function adminLoadEvents\(\) \{[\s\S]*?\n  \}/)?.[0];
 
   assert.match(html, /id="adminEventsListReactApp"/);
+  assert.match(html, /import \{ installClubContentController \} from "\.\/club-content-controller\.js"/);
+  assert.match(html, /installClubContentController\(/);
   assert.doesNotMatch(html, /id="adminEventsList"/);
-  assert.doesNotMatch(html, /function setAdminEventsListState|publishAdminState\('eventsList'/);
+  assert.doesNotMatch(`${html}\n${clubContentController}`, /function setAdminEventsListState|publishAdminState\('eventsList'/);
   assert.ok(adminLoadEvents);
   assert.match(adminLoadEvents, /gvdg:admin-events-list', \{ detail: \{ status: 'loading', events: \[\] \} \}/);
   assert.match(adminLoadEvents, /gvdg:admin-events-list', \{ detail: \{ status, events \} \}/);
   assert.doesNotMatch(adminLoadEvents, /adminEventsList|textContent|appendChild|document\.createElement|elx\('div', 'admin-evrow'\)|addEventListener/);
-  assert.ok(initAdmin);
-  assert.match(initAdmin, /gvdg:admin-event-edit-request/);
-  assert.match(initAdmin, /aeEditEvent\(ev\)/);
-  assert.match(initAdmin, /gvdg:admin-event-status-request/);
-  assert.match(initAdmin, /adminApi\('\/admin\/events\/' \+ ev\.id, \{ method: 'PATCH', body: \{ status \} \}\)/);
-  assert.match(initAdmin, /gvdg:admin-event-delete-request/);
-  assert.match(initAdmin, /adminApi\('\/admin\/events\/' \+ ev\.id, \{ method: 'DELETE' \}\)/);
-  assert.match(initAdmin, /adminLoadEvents\(\)/);
+  assert.match(clubContentController, /gvdg:admin-event-edit-request/);
+  assert.match(clubContentController, /aeEditEvent\(ev\)/);
+  assert.match(clubContentController, /gvdg:admin-event-status-request/);
+  assert.match(clubContentController, /adminApi\('\/admin\/events\/' \+ ev\.id, \{ method: 'PATCH', body: \{ status \} \}\)/);
+  assert.match(clubContentController, /gvdg:admin-event-delete-request/);
+  assert.match(clubContentController, /adminApi\('\/admin\/events\/' \+ ev\.id, \{ method: 'DELETE' \}\)/);
+  assert.match(clubContentController, /adminLoadEvents\(\)/);
   assert.match(main, /import \{ AdminEventsList \} from "\.\/events-list\.js"/);
   assert.match(main, /import \{ AdminImportCandidatesList \} from "\.\/import-candidates-list\.js"/);
   assert.match(main, /const eventsListMount = document\.getElementById\("adminEventsListReactApp"\)/);
@@ -337,14 +355,15 @@ test('admin events list is rendered by React from direct loader events', () => {
 
 test('admin courses list and event form course options share React state', () => {
   const html = adminPageAndControllerSource();
+  const clubContentController = readFileSync('src/admin-app/club-content-controller.js', 'utf8');
   const main = readFileSync('src/admin-app/main.js', 'utf8');
   const coursesList = readFileSync('src/admin-app/courses-list.js', 'utf8');
-  const adminLoadCourses = html.match(/async function adminLoadCourses\(\) \{[\s\S]*?\n        \}/)?.[0];
+  const adminLoadCourses = clubContentController.match(/async function adminLoadCourses\(\) \{[\s\S]*?\n  \}/)?.[0];
 
   assert.match(html, /id="adminCoursesListReactApp"/);
   assert.doesNotMatch(html, /id="adminCoursesList"/);
-  assert.match(html, /function setAdminCoursesListState\(state\) \{[\s\S]*new CustomEvent\('gvdg:admin-courses-list', \{ detail: state \}\)/);
-  assert.doesNotMatch(html, /publishAdminState\('coursesList'/);
+  assert.match(clubContentController, /function setAdminCoursesListState\(state\) \{[\s\S]*new CustomEvent\('gvdg:admin-courses-list', \{ detail: state \}\)/);
+  assert.doesNotMatch(`${html}\n${clubContentController}`, /publishAdminState\('coursesList'/);
   assert.ok(adminLoadCourses);
   assert.match(adminLoadCourses, /adminCoursesCache = courses/);
   assert.match(adminLoadCourses, /setAdminCoursesListState\(\{ status: 'ready', courses \}\)/);
@@ -363,18 +382,18 @@ test('admin courses list and event form course options share React state', () =>
 
 test('admin club content lists are rendered by React from direct loader events', () => {
   const html = adminPageAndControllerSource();
+  const clubContentController = readFileSync('src/admin-app/club-content-controller.js', 'utf8');
   const main = readFileSync('src/admin-app/main.js', 'utf8');
   const lists = readFileSync('src/admin-app/club-content-lists.js', 'utf8');
-  const adminLoadLeagues = html.match(/async function adminLoadLeagues\(\) \{[\s\S]*?\n        \}/)?.[0];
-  const adminLoadFundraisers = html.match(/async function adminLoadFundraisers\(\) \{[\s\S]*?\n        \}/)?.[0];
-  const adminLoadMeetings = html.match(/async function adminLoadMeetings\(\) \{[\s\S]*?\n        \}/)?.[0];
-  const initAdmin = html.match(/function initAdmin\(\) \{[\s\S]*?navigationFromUrl\(true\);[\s\S]*?adminLoadCourses\(\);\n            adminLoadLeagues\(\);\n        \}/)?.[0];
+  const adminLoadLeagues = clubContentController.match(/async function adminLoadLeagues\(\) \{[\s\S]*?\n  \}/)?.[0];
+  const adminLoadFundraisers = clubContentController.match(/async function adminLoadFundraisers\(\) \{[\s\S]*?\n  \}/)?.[0];
+  const adminLoadMeetings = clubContentController.match(/async function adminLoadMeetings\(\) \{[\s\S]*?\n  \}/)?.[0];
 
   assert.match(html, /id="adminLeaguesListReactApp"/);
   assert.match(html, /id="adminFundraisersListReactApp"/);
   assert.match(html, /id="adminMeetingsListReactApp"/);
   assert.doesNotMatch(html, /id="adminLeaguesList"|id="adminFundraisersList"|id="adminMeetingsList"/);
-  assert.doesNotMatch(html, /function setAdmin(?:Leagues|Fundraisers|Meetings)ListState|publishAdminState\('(?:leaguesList|fundraisersList|meetingsList)'/);
+  assert.doesNotMatch(`${html}\n${clubContentController}`, /function setAdmin(?:Leagues|Fundraisers|Meetings)ListState|publishAdminState\('(?:leaguesList|fundraisersList|meetingsList)'/);
   assert.ok(adminLoadLeagues);
   assert.match(adminLoadLeagues, /gvdg:admin-leagues-list', \{ detail: \{ leagues \} \}/);
   assert.doesNotMatch(adminLoadLeagues, /aeLeague|document\.createElement|appendChild|textContent|adminLeaguesList|list\.textContent|list\.appendChild|elx\('div', 'admin-evrow'\)|addEventListener/);
@@ -384,15 +403,14 @@ test('admin club content lists are rendered by React from direct loader events',
   assert.ok(adminLoadMeetings);
   assert.match(adminLoadMeetings, /gvdg:admin-meetings-list', \{ detail: \{ meetings: items \} \}/);
   assert.doesNotMatch(adminLoadMeetings, /adminMeetingsList|textContent|appendChild|document\.createElement|elx\('div', 'admin-evrow'\)|addEventListener/);
-  assert.ok(initAdmin);
-  assert.match(initAdmin, /gvdg:admin-league-delete-request/);
-  assert.match(initAdmin, /adminApi\('\/admin\/leagues\/' \+ league\.id, \{ method: 'DELETE' \}\)/);
-  assert.match(initAdmin, /gvdg:admin-fundraiser-status-request/);
-  assert.match(initAdmin, /adminApi\('\/admin\/fundraisers\/' \+ fundraiser\.id, \{ method: 'PATCH', body: \{ status \} \}\)/);
-  assert.match(initAdmin, /gvdg:admin-fundraiser-delete-request/);
-  assert.match(initAdmin, /adminApi\('\/admin\/fundraisers\/' \+ fundraiser\.id, \{ method: 'DELETE' \}\)/);
-  assert.match(initAdmin, /gvdg:admin-meeting-delete-request/);
-  assert.match(initAdmin, /adminApi\('\/admin\/meetings\/' \+ meeting\.id, \{ method: 'DELETE' \}\)/);
+  assert.match(clubContentController, /gvdg:admin-league-delete-request/);
+  assert.match(clubContentController, /adminApi\('\/admin\/leagues\/' \+ league\.id, \{ method: 'DELETE' \}\)/);
+  assert.match(clubContentController, /gvdg:admin-fundraiser-status-request/);
+  assert.match(clubContentController, /adminApi\('\/admin\/fundraisers\/' \+ fundraiser\.id, \{ method: 'PATCH', body: \{ status \} \}\)/);
+  assert.match(clubContentController, /gvdg:admin-fundraiser-delete-request/);
+  assert.match(clubContentController, /adminApi\('\/admin\/fundraisers\/' \+ fundraiser\.id, \{ method: 'DELETE' \}\)/);
+  assert.match(clubContentController, /gvdg:admin-meeting-delete-request/);
+  assert.match(clubContentController, /adminApi\('\/admin\/meetings\/' \+ meeting\.id, \{ method: 'DELETE' \}\)/);
   assert.match(main, /import \{ AdminFundraisersList, AdminLeaguesList, AdminMeetingsList \} from "\.\/club-content-lists\.js"/);
   assert.match(main, /const leaguesListMount = document\.getElementById\("adminLeaguesListReactApp"\)/);
   assert.match(main, /createRoot\(leaguesListMount\)\.render\(h\(AdminLeaguesList\)\)/);
@@ -420,24 +438,27 @@ test('admin club content lists are rendered by React from direct loader events',
 
 test('admin members list is rendered by React from direct loader events', () => {
   const html = adminPageAndControllerSource();
+  const membersController = readFileSync('src/admin-app/members-controller.js', 'utf8');
   const main = readFileSync('src/admin-app/main.js', 'utf8');
   const memberForm = readFileSync('src/admin-app/member-form.js', 'utf8');
   const membersList = readFileSync('src/admin-app/members-list.js', 'utf8');
-  const adminLoadMembers = html.match(/async function adminLoadMembers\(\) \{[\s\S]*?\n        \}/)?.[0];
-  const adminCreateMember = html.match(/async function adminCreateMemberFromReact\(detail\) \{[\s\S]*?\n        \}/)?.[0];
-  const initAdmin = html.match(/function initAdmin\(\) \{[\s\S]*?navigationFromUrl\(true\);[\s\S]*?adminLoadCourses\(\);\n            adminLoadLeagues\(\);\n        \}/)?.[0];
+  const adminLoadMembers = membersController.match(/async function adminLoadMembers\(\) \{[\s\S]*?\n  \}/)?.[0];
+  const adminCreateMember = membersController.match(/async function adminCreateMemberFromReact\(detail\) \{[\s\S]*?\n  \}/)?.[0];
 
   assert.match(html, /id="adminMemberFormReactApp"/);
   assert.match(html, /id="adminMemberApplicationsReactApp"/);
   assert.match(html, /id="adminMembersListReactApp"/);
+  assert.match(html, /import \{ installMembersController \} from "\.\/members-controller\.js"/);
+  assert.match(html, /installMembersController\([\s\S]*getCurrentMemberId: \(\) => ME_ID/);
   assert.doesNotMatch(html, /id="adminMemberForm"|id="amName"|id="amPdga"|id="amUdisc"|id="amAdmin"/);
   assert.doesNotMatch(html, /id="adminMembersList"/);
-  assert.doesNotMatch(html, /async function adminAddMember\(e\)/);
+  assert.doesNotMatch(`${html}\n${membersController}`, /async function adminAddMember\(e\)/);
   assert.match(html, /\.admin-member-form-admin-toggle \{/);
-  assert.doesNotMatch(html, /function setAdminMembersListState|publishAdminState\('membersList'/);
+  assert.doesNotMatch(`${html}\n${membersController}`, /function setAdminMembersListState|publishAdminState\('membersList'/);
   assert.ok(adminLoadMembers);
-  assert.match(adminLoadMembers, /gvdg:admin-members-list', \{ detail: \{ status: 'loading', members: \[\], currentMemberId: ME_ID \} \}/);
-  assert.match(adminLoadMembers, /gvdg:admin-members-list', \{ detail: \{ status: 'ready', members, currentMemberId: ME_ID \} \}/);
+  assert.match(adminLoadMembers, /const currentMemberId = getCurrentMemberId \? getCurrentMemberId\(\) : null;/);
+  assert.match(adminLoadMembers, /gvdg:admin-members-list', \{ detail: \{ status: 'loading', members: \[\], currentMemberId \} \}/);
+  assert.match(adminLoadMembers, /gvdg:admin-members-list', \{ detail: \{ status: 'ready', members, currentMemberId \} \}/);
   assert.doesNotMatch(adminLoadMembers, /adminMembersList|list\.textContent|list\.appendChild|elx\('div', 'admin-evrow'\)|addEventListener|document\.createElement/);
   assert.ok(adminCreateMember);
   assert.match(adminCreateMember, /adminApi\('\/admin\/members', \{ method: 'POST', body \}\)/);
@@ -445,15 +466,14 @@ test('admin members list is rendered by React from direct loader events', () => 
   assert.match(adminCreateMember, /showTempPin\(j\.member, j\.tempPin\)/);
   assert.match(adminCreateMember, /adminLoadMembers\(\)/);
   assert.doesNotMatch(adminCreateMember, /amName|amPdga|amUdisc|amAdmin|\$\('adminMemberForm'\)\.reset/);
-  assert.ok(initAdmin);
-  assert.match(initAdmin, /gvdg:admin-member-create-request/);
-  assert.doesNotMatch(initAdmin, /\$\('adminMemberForm'\)\.addEventListener/);
-  assert.match(initAdmin, /gvdg:admin-member-reset-pin-request/);
-  assert.match(initAdmin, /adminApi\('\/admin\/members\/reset-pin', \{ method: 'POST', body: \{ identifier, memberId \} \}\)/);
-  assert.match(initAdmin, /gvdg:admin-member-edit-request/);
-  assert.match(initAdmin, /showTempPin\(j\.member, j\.tempPin\)/);
-  assert.match(initAdmin, /gvdg:admin-member-role-request/);
-  assert.match(initAdmin, /adminApi\('\/admin\/members\/set-role', \{ method: 'POST', body: \{ memberId: member\.memberId, isAdmin: promoting \} \}\)/);
+  assert.match(membersController, /gvdg:admin-member-create-request/);
+  assert.doesNotMatch(`${html}\n${membersController}`, /\$\('adminMemberForm'\)\.addEventListener/);
+  assert.match(membersController, /gvdg:admin-member-reset-pin-request/);
+  assert.match(membersController, /adminApi\('\/admin\/members\/reset-pin', \{ method: 'POST', body: \{ identifier, memberId \} \}\)/);
+  assert.match(membersController, /gvdg:admin-member-edit-request/);
+  assert.match(membersController, /showTempPin\(j\.member, j\.tempPin\)/);
+  assert.match(membersController, /gvdg:admin-member-role-request/);
+  assert.match(membersController, /adminApi\('\/admin\/members\/set-role', \{ method: 'POST', body: \{ memberId: member\.memberId, isAdmin: promoting \} \}\)/);
   assert.match(main, /import \{ AdminMemberForm \} from "\.\/member-form\.js"/);
   assert.match(main, /import \{ AdminMembersList, AdminMemberTempPin, AdminMembershipApplications \} from "\.\/members-list\.js"/);
   assert.match(main, /const memberFormMount = document\.getElementById\("adminMemberFormReactApp"\)/);
@@ -465,8 +485,8 @@ test('admin members list is rendered by React from direct loader events', () => 
   assert.match(main, /createRoot\(membershipApplicationsMount\)\.render\(h\(AdminMembershipApplications\)\)/);
   assert.match(membersList, /export function AdminMembershipApplications/);
   assert.match(membersList, /gvdg:admin-membership-applications/);
-  assert.match(html, /gvdg:admin-membership-approve-request/);
-  assert.match(html, /adminApi\('\/admin\/members\/applications\/' \+ encodeURIComponent\(id\) \+ '\/approve'/);
+  assert.match(membersController, /gvdg:admin-membership-approve-request/);
+  assert.match(membersController, /adminApi\('\/admin\/members\/applications\/' \+ encodeURIComponent\(id\) \+ '\/approve'/);
   assert.match(memberForm, /export function AdminMemberForm/);
   assert.match(memberForm, /data-react-admin-member-form/);
   assert.match(memberForm, /gvdg:admin-member-create-request/);
@@ -492,28 +512,27 @@ test('admin members list is rendered by React from direct loader events', () => 
 
 test('admin wallet recent list is fetched by React after admin auth and wallet tab activation', () => {
   const html = adminPageAndControllerSource();
+  const shopController = readFileSync('src/admin-app/shop-controller.js', 'utf8');
   const main = readFileSync('src/admin-app/main.js', 'utf8');
   const adminApi = readFileSync('src/admin-app/admin-api.js', 'utf8');
   const walletForm = readFileSync('src/admin-app/wallet-form.js', 'utf8');
   const walletRecent = readFileSync('src/admin-app/wallet-recent-list.js', 'utf8');
-  const adminPostWalletAdjustment = html.match(/async function adminPostWalletAdjustmentFromReact\(detail\) \{[\s\S]*?\n        \}/)?.[0];
-  const initAdmin = html.match(/function initAdmin\(\) \{[\s\S]*?navigationFromUrl\(true\);[\s\S]*?adminLoadCourses\(\);\n            adminLoadLeagues\(\);\n        \}/)?.[0];
+  const adminPostWalletAdjustment = shopController.match(/async function adminPostWalletAdjustmentFromReact\(detail\) \{[\s\S]*?\n  \}/)?.[0];
 
   assert.match(html, /id="adminWalletFormReactApp"/);
   assert.match(html, /id="adminWalletRecentReactApp"/);
   assert.doesNotMatch(html, /id="adminWalletForm"|id="waMemberId"|id="waAmount"|id="waNote"/);
   assert.doesNotMatch(html, /id="adminWalletRecent"/);
-  assert.doesNotMatch(html, /function walletRow\(tx\)|async function adminPostWalletAdjustment\(e\)/);
+  assert.doesNotMatch(`${html}\n${shopController}`, /function walletRow\(tx\)|async function adminPostWalletAdjustment\(e\)/);
   assert.match(html, /\.admin-wallet-form-wide \{/);
-  assert.doesNotMatch(html, /function setAdminWalletRecentState|async function adminLoadWalletRecent|gvdg:admin-wallet-recent/);
+  assert.doesNotMatch(`${html}\n${shopController}`, /function setAdminWalletRecentState|async function adminLoadWalletRecent|gvdg:admin-wallet-recent/);
   assert.ok(adminPostWalletAdjustment);
   assert.match(adminPostWalletAdjustment, /adminApi\('\/admin\/wallets\/credit', \{ method: 'POST', body \}\)/);
   assert.match(adminPostWalletAdjustment, /gvdg:admin-wallet-adjustment-result/);
   assert.doesNotMatch(adminPostWalletAdjustment, /adminLoadWalletRecent\(\)/);
-  assert.ok(initAdmin);
-  assert.match(initAdmin, /gvdg:admin-wallet-adjustment-request/);
-  assert.doesNotMatch(initAdmin, /if \(tab === 'wallets'\) adminLoadWalletRecent\(\)/);
-  assert.doesNotMatch(initAdmin, /\$\('adminWalletForm'\)\.addEventListener/);
+  assert.match(shopController, /gvdg:admin-wallet-adjustment-request/);
+  assert.doesNotMatch(`${html}\n${shopController}`, /if \(tab === 'wallets'\) adminLoadWalletRecent\(\)/);
+  assert.doesNotMatch(`${html}\n${shopController}`, /\$\('adminWalletForm'\)\.addEventListener/);
   assert.match(adminApi, /export async function adminJson\(path, options\)/);
   assert.match(adminApi, /resolveApiBase\(\{ datasetKeys: \["authBase"\] \}\)/);
   assert.match(adminApi, /headers\.Authorization = `Bearer \$\{token\}`/);
@@ -557,24 +576,26 @@ test('admin wallet recent list is fetched by React after admin auth and wallet t
 
 test('admin registration CTP, credit, and ace pot widgets are rendered by React from direct loader events', () => {
   const html = adminPageAndControllerSource();
+  const registrationController = readFileSync('src/admin-app/registration-controller.js', 'utf8');
   const main = readFileSync('src/admin-app/main.js', 'utf8');
   const panel = readFileSync('src/admin-app/registration-panel.js', 'utf8');
   const widgets = readFileSync('src/admin-app/registration-widgets.js', 'utf8');
-  const rgLoadCtps = html.match(/async function rgLoadCtps\(\) \{[\s\S]*?\n        \}/)?.[0];
-  const rgLoadCredits = html.match(/async function rgLoadCredits\(\) \{[\s\S]*?\n        \}/)?.[0];
-  const rgLoadAcePot = html.match(/async function rgLoadAcePot\(\) \{[\s\S]*?\n        \}/)?.[0];
-  const rgAwardCtpCredit = html.match(/async function rgAwardCtpCredit\(ctp, memberIdValue, winnerNameValue, amountValue(?:, opts = \{\})?\) \{[\s\S]*?\n        \}/)?.[0];
-  const initAdmin = html.match(/function initAdmin\(\) \{[\s\S]*?navigationFromUrl\(true\);[\s\S]*?adminLoadCourses\(\);\n            adminLoadLeagues\(\);\n        \}/)?.[0];
+  const rgLoadCtps = registrationController.match(/async function rgLoadCtps\(\) \{[\s\S]*?\n  \}/)?.[0];
+  const rgLoadCredits = registrationController.match(/async function rgLoadCredits\(\) \{[\s\S]*?\n  \}/)?.[0];
+  const rgLoadAcePot = registrationController.match(/async function rgLoadAcePot\(\) \{[\s\S]*?\n  \}/)?.[0];
+  const rgAwardCtpCredit = registrationController.match(/async function rgAwardCtpCredit\(ctp, memberIdValue, winnerNameValue, amountValue(?:, opts = \{\})?\) \{[\s\S]*?\n  \}/)?.[0];
 
   assert.match(html, /id="adminRegistrationReactApp"/);
+  assert.match(html, /import \{ installRegistrationController \} from "\.\/registration-controller\.js"/);
+  assert.match(html, /installRegistrationController\(/);
   assert.doesNotMatch(html, /id="adminRegistrationCtpsReactApp"/);
   assert.doesNotMatch(html, /id="adminRegistrationCreditsReactApp"/);
   assert.doesNotMatch(html, /id="adminRegistrationAcePotReactApp"/);
   assert.doesNotMatch(html, /id="rgCtpList"|id="rgCreditList"|id="rgAceInfo"/);
-  assert.match(html, /function setAdminRegistrationCtpsState\(state\) \{[\s\S]*new CustomEvent\('gvdg:admin-registration-ctps-list', \{ detail: state \}\)/);
-  assert.match(html, /function setAdminRegistrationCreditsState\(state\) \{[\s\S]*new CustomEvent\('gvdg:admin-registration-credits-list', \{ detail: state \}\)/);
-  assert.match(html, /function setAdminRegistrationAcePotState\(state\) \{[\s\S]*new CustomEvent\('gvdg:admin-registration-ace-pot', \{ detail: state \}\)/);
-  assert.doesNotMatch(html, /publishAdminState\('registrationCtps'|publishAdminState\('registrationCredits'|publishAdminState\('registrationAcePot'/);
+  assert.match(registrationController, /function setAdminRegistrationCtpsState\(state\) \{[\s\S]*new CustomEvent\('gvdg:admin-registration-ctps-list', \{ detail: state \}\)/);
+  assert.match(registrationController, /function setAdminRegistrationCreditsState\(state\) \{[\s\S]*new CustomEvent\('gvdg:admin-registration-credits-list', \{ detail: state \}\)/);
+  assert.match(registrationController, /function setAdminRegistrationAcePotState\(state\) \{[\s\S]*new CustomEvent\('gvdg:admin-registration-ace-pot', \{ detail: state \}\)/);
+  assert.doesNotMatch(`${html}\n${registrationController}`, /publishAdminState\('registrationCtps'|publishAdminState\('registrationCredits'|publishAdminState\('registrationAcePot'/);
   assert.ok(rgLoadCtps);
   assert.match(rgLoadCtps, /setAdminRegistrationCtpsState\(\{ status: 'loading', ctps: \[\] \}\)/);
   assert.match(rgLoadCtps, /setAdminRegistrationCtpsState\(\{ status: 'error', ctps: \[\] \}\)/);
@@ -595,13 +616,12 @@ test('admin registration CTP, credit, and ace pot widgets are rendered by React 
   assert.match(rgAwardCtpCredit, /String\(winnerNameValue \|\| ''\)\.trim\(\)/);
   assert.match(rgAwardCtpCredit, /dollarsToCents\(amountValue\)/);
   assert.doesNotMatch(rgAwardCtpCredit, /memberInput|nameInput|amountInput|\.value/);
-  assert.ok(initAdmin);
-  assert.match(initAdmin, /gvdg:admin-registration-ctp-winner-request/);
-  assert.match(initAdmin, /adminApi\('\/admin\/events\/' \+ rgEventId \+ '\/ctps\/' \+ ctp\.id, \{ method: 'PATCH', body: \{ winner_name: winnerName \|\| null, winner_member_id: winnerMemberId \|\| null \} \}\)/);
-  assert.match(initAdmin, /gvdg:admin-registration-ctp-credit-request/);
-  assert.match(initAdmin, /rgAwardCtpCredit\(ctp, detail\.winnerMemberId, detail\.winnerName, detail\.amountValue(?:, \{ idempotencyKey: detail\.idempotencyKey, requestId: detail\.requestId \})?\)/);
-  assert.match(initAdmin, /gvdg:admin-registration-ctp-delete-request/);
-  assert.match(initAdmin, /adminApi\('\/admin\/events\/' \+ rgEventId \+ '\/ctps\/' \+ ctp\.id, \{ method: 'DELETE' \}\)/);
+  assert.match(registrationController, /gvdg:admin-registration-ctp-winner-request/);
+  assert.match(registrationController, /adminApi\('\/admin\/events\/' \+ rgEventId \+ '\/ctps\/' \+ ctp\.id, \{ method: 'PATCH', body: \{ winner_name: winnerName \|\| null, winner_member_id: winnerMemberId \|\| null \} \}\)/);
+  assert.match(registrationController, /gvdg:admin-registration-ctp-credit-request/);
+  assert.match(registrationController, /rgAwardCtpCredit\(ctp, detail\.winnerMemberId, detail\.winnerName, detail\.amountValue(?:, \{ idempotencyKey: detail\.idempotencyKey, requestId: detail\.requestId \})?\)/);
+  assert.match(registrationController, /gvdg:admin-registration-ctp-delete-request/);
+  assert.match(registrationController, /adminApi\('\/admin\/events\/' \+ rgEventId \+ '\/ctps\/' \+ ctp\.id, \{ method: 'DELETE' \}\)/);
   assert.match(main, /import \{ AdminRegistrationPanel \} from "\.\/registration-panel\.js"/);
   assert.match(main, /const registrationMount = document\.getElementById\("adminRegistrationReactApp"\)/);
   assert.match(main, /createRoot\(registrationMount\)\.render\(h\(AdminRegistrationPanel\)\)/);
@@ -631,45 +651,44 @@ test('admin registration CTP, credit, and ace pot widgets are rendered by React 
 
 test('admin product inventory list is rendered by React from direct loader events', () => {
   const html = adminPageAndControllerSource();
+  const shopController = readFileSync('src/admin-app/shop-controller.js', 'utf8');
   const main = readFileSync('src/admin-app/main.js', 'utf8');
   const productForm = readFileSync('src/admin-app/product-form.js', 'utf8');
   const productsList = readFileSync('src/admin-app/products-list.js', 'utf8');
   const shopControls = readFileSync('src/admin-app/shop-controls.js', 'utf8');
-  const adminLoadProducts = html.match(/async function adminLoadProducts\(detail\) \{[\s\S]*?\n        \}/)?.[0];
-  const adminCreateProduct = html.match(/async function adminCreateProductFromReact\(detail\) \{[\s\S]*?\n        \}/)?.[0];
-  const initAdmin = html.match(/function initAdmin\(\) \{[\s\S]*?navigationFromUrl\(true\);[\s\S]*?adminLoadCourses\(\);\n            adminLoadLeagues\(\);\n        \}/)?.[0];
+  const adminLoadProducts = shopController.match(/async function adminLoadProducts\(detail\) \{[\s\S]*?\n  \}/)?.[0];
+  const adminCreateProduct = shopController.match(/async function adminCreateProductFromReact\(detail\) \{[\s\S]*?\n  \}/)?.[0];
 
   assert.match(html, /id="adminProductFormReactApp"/);
   assert.match(html, /id="adminProductInventoryControlsReactApp"/);
   assert.match(html, /id="adminProductsListReactApp"/);
   assert.doesNotMatch(html, /id="adminProductForm"/);
   assert.doesNotMatch(html, /id="adminProductsList"/);
-  assert.doesNotMatch(html, /id="psImagePreview"|id="psInvSort"|id="psInvStatus"|function adminAddProduct|function onProductImageFile|function resizeImageToDataUrl|productImageDataUrl|adminProductImagePreviewReactApp|gvdg:admin-product-image-preview/);
+  assert.doesNotMatch(`${html}\n${shopController}`, /id="psImagePreview"|id="psInvSort"|id="psInvStatus"|function adminAddProduct|function onProductImageFile|function resizeImageToDataUrl|productImageDataUrl|adminProductImagePreviewReactApp|gvdg:admin-product-image-preview/);
   assert.match(html, /\.shop-admin-thumb\.fallback/);
-  assert.match(html, /function setAdminProductsListState\(state\) \{[\s\S]*new CustomEvent\('gvdg:admin-products-list', \{ detail: state \}\)/);
-  assert.doesNotMatch(html, /publishAdminState\('productsList'/);
+  assert.match(shopController, /function setAdminProductsListState\(state\) \{[\s\S]*new CustomEvent\('gvdg:admin-products-list', \{ detail: state \}\)/);
+  assert.doesNotMatch(`${html}\n${shopController}`, /publishAdminState\('productsList'/);
   assert.ok(adminLoadProducts);
   assert.match(adminLoadProducts, /adminProductInventoryControlsState\(detail\)/);
   assert.match(adminLoadProducts, /setAdminProductsListState\(\{ status: 'loading', products: \[\], inventoryStatus:/);
   assert.match(adminLoadProducts, /setAdminProductsListState\(\{ status: 'ready', products, inventoryStatus: status, lowStock, sort \}\)/);
   assert.match(adminLoadProducts, /adminApi\('\/admin\/shop\/products\?' \+ params\.toString\(\)\)/);
   assert.doesNotMatch(adminLoadProducts, /\$\('psInvSort'\)|\$\('psInvStatus'\)|adminProductsList|replaceChildren|appendChild|productThumb|shop-admin-row|document\.createElement|querySelector|classList|textContent\s*=/);
-  assert.doesNotMatch(html, /function productThumb|function productIsActive/);
+  assert.doesNotMatch(`${html}\n${shopController}`, /function productThumb|function productIsActive/);
   assert.ok(adminCreateProduct);
   assert.match(adminCreateProduct, /adminApi\('\/admin\/shop\/products', \{ method: 'POST', body \}\)/);
   assert.match(adminCreateProduct, /gvdg:admin-product-create-result/);
   assert.match(adminCreateProduct, /adminLoadProducts\(\)/);
-  assert.ok(initAdmin);
-  assert.match(initAdmin, /gvdg:admin-product-create-request/);
-  assert.match(initAdmin, /gvdg:admin-product-photo-ready/);
-  assert.match(initAdmin, /gvdg:admin-product-photo-error/);
-  assert.match(initAdmin, /gvdg:admin-product-inventory-controls-request/);
-  assert.match(initAdmin, /adminLoadProducts\(event\.detail \|\| \{\}\)/);
-  assert.doesNotMatch(initAdmin, /\$\('adminProductForm'\)\.addEventListener|\$\('psImageFile'\)\.addEventListener|\$\('psImage'\)\.addEventListener|\$\('psInvSort'\)\.addEventListener|\$\('psInvStatus'\)\.addEventListener/);
-  assert.match(initAdmin, /gvdg:admin-product-save-request/);
-  assert.match(initAdmin, /adminApi\('\/admin\/shop\/products\/' \+ product\.id, \{ method: 'PATCH', body: \{ price_cents: dollarsToCents\(detail\.priceValue\), stock_qty: Number\.isFinite\(parsedStock\) \? parsedStock : 0, active: detail\.active === true \} \}\)/);
-  assert.match(initAdmin, /gvdg:admin-product-delete-request/);
-  assert.match(initAdmin, /adminApi\('\/admin\/shop\/products\/' \+ product\.id, \{ method: 'DELETE' \}\)/);
+  assert.match(shopController, /gvdg:admin-product-create-request/);
+  assert.match(shopController, /gvdg:admin-product-photo-ready/);
+  assert.match(shopController, /gvdg:admin-product-photo-error/);
+  assert.match(shopController, /gvdg:admin-product-inventory-controls-request/);
+  assert.match(shopController, /adminLoadProducts\(event\.detail \|\| \{\}\)/);
+  assert.doesNotMatch(`${html}\n${shopController}`, /\$\('adminProductForm'\)\.addEventListener|\$\('psImageFile'\)\.addEventListener|\$\('psImage'\)\.addEventListener|\$\('psInvSort'\)\.addEventListener|\$\('psInvStatus'\)\.addEventListener/);
+  assert.match(shopController, /gvdg:admin-product-save-request/);
+  assert.match(shopController, /adminApi\('\/admin\/shop\/products\/' \+ product\.id, \{ method: 'PATCH', body: \{ price_cents: dollarsToCents\(detail\.priceValue\), stock_qty: Number\.isFinite\(parsedStock\) \? parsedStock : 0, active: detail\.active === true \} \}\)/);
+  assert.match(shopController, /gvdg:admin-product-delete-request/);
+  assert.match(shopController, /adminApi\('\/admin\/shop\/products\/' \+ product\.id, \{ method: 'DELETE' \}\)/);
   assert.match(main, /import \{ AdminProductForm \} from "\.\/product-form\.js"/);
   assert.match(main, /import \{ AdminProductsList \} from "\.\/products-list\.js"/);
   assert.match(main, /import \{ AdminOrderControls, AdminProductInventoryControls \} from "\.\/shop-controls\.js"/);
@@ -710,29 +729,29 @@ test('admin product inventory list is rendered by React from direct loader event
   assert.match(shopControls, /gvdg:admin-product-inventory-controls-request/);
   assert.match(shopControls, /let productControlsStateSnapshot = \{\}/);
   assert.doesNotMatch(shopControls, /window\.__gvdgAdminProductInventoryControlsState/);
-  assert.match(html, /let adminProductInventoryControlsSnapshot = \{\}/);
-  assert.doesNotMatch(html, /window\.__gvdgAdminProductInventoryControlsState/);
+  assert.match(shopController, /let adminProductInventoryControlsSnapshot = \{\}/);
+  assert.doesNotMatch(`${html}\n${shopController}`, /window\.__gvdgAdminProductInventoryControlsState/);
   assert.match(shopControls, /data-react-admin-product-inventory-controls/);
 });
 
 test('admin orders list is rendered by React from direct loader events', () => {
   const html = adminPageAndControllerSource();
+  const shopController = readFileSync('src/admin-app/shop-controller.js', 'utf8');
   const main = readFileSync('src/admin-app/main.js', 'utf8');
   const ordersList = readFileSync('src/admin-app/orders-list.js', 'utf8');
   const shopControls = readFileSync('src/admin-app/shop-controls.js', 'utf8');
-  const adminLoadOrders = html.match(/async function adminLoadOrders\(detail\) \{[\s\S]*?\n        \}/)?.[0];
-  const saveOrder = html.match(/async function saveOrder\(id, body\) \{[\s\S]*?\n        \}/)?.[0];
-  const cancelOrder = html.match(/async function cancelOrder\(id, status\) \{[\s\S]*?\n        \}/)?.[0];
-  const deleteOrder = html.match(/async function deleteOrder\(id\) \{[\s\S]*?\n        \}/)?.[0];
-  const initAdmin = html.match(/function initAdmin\(\) \{[\s\S]*?navigationFromUrl\(true\);[\s\S]*?adminLoadCourses\(\);\n            adminLoadLeagues\(\);\n        \}/)?.[0];
+  const adminLoadOrders = shopController.match(/async function adminLoadOrders\(detail\) \{[\s\S]*?\n  \}/)?.[0];
+  const saveOrder = shopController.match(/async function saveOrder\(id, body\) \{[\s\S]*?\n  \}/)?.[0];
+  const cancelOrder = shopController.match(/async function cancelOrder\(id, status\) \{[\s\S]*?\n  \}/)?.[0];
+  const deleteOrder = shopController.match(/async function deleteOrder\(id\) \{[\s\S]*?\n  \}/)?.[0];
 
   assert.match(html, /id="adminOrderControlsReactApp"/);
   assert.match(html, /id="adminOrdersListReactApp"/);
   assert.doesNotMatch(html, /id="adminOrdersList"/);
   assert.doesNotMatch(html, /id="ordStatusFilter"|id="ordRefresh"/);
-  assert.doesNotMatch(html, /function orderCard|const ORDER_STATUS_LABELS|const ORDER_UNFULFILLED/);
-  assert.match(html, /function setAdminOrdersListState\(state\) \{[\s\S]*new CustomEvent\('gvdg:admin-orders-list', \{ detail: state \}\)/);
-  assert.doesNotMatch(html, /publishAdminState\('ordersList'/);
+  assert.doesNotMatch(`${html}\n${shopController}`, /function orderCard|const ORDER_STATUS_LABELS|const ORDER_UNFULFILLED/);
+  assert.match(shopController, /function setAdminOrdersListState\(state\) \{[\s\S]*new CustomEvent\('gvdg:admin-orders-list', \{ detail: state \}\)/);
+  assert.doesNotMatch(`${html}\n${shopController}`, /publishAdminState\('ordersList'/);
   assert.ok(adminLoadOrders);
   assert.match(adminLoadOrders, /adminOrderControlsState\(detail\)/);
   assert.match(adminLoadOrders, /setAdminOrdersListState\(\{ status: 'loading', orders: \[\], filterStatus: status \}\)/);
@@ -754,18 +773,17 @@ test('admin orders list is rendered by React from direct loader events', () => {
   assert.match(deleteOrder, /adminLoadOrders\(\);[\s\S]*return true/);
   assert.match(deleteOrder, /return false/);
   assert.doesNotMatch(deleteOrder, /confirm/);
-  assert.ok(initAdmin);
-  assert.match(initAdmin, /gvdg:admin-order-controls-request/);
-  assert.match(initAdmin, /adminLoadOrders\(event\.detail \|\| \{\}\)/);
-  assert.match(initAdmin, /gvdg:admin-order-save-request/);
-  assert.match(initAdmin, /if \('trackingCarrier' in detail\) body\.tracking_carrier = String\(detail\.trackingCarrier \|\| ''\)\.trim\(\) \|\| null/);
-  assert.match(initAdmin, /if \('trackingNumber' in detail\) body\.tracking_number = String\(detail\.trackingNumber \|\| ''\)\.trim\(\) \|\| null/);
-  assert.match(initAdmin, /gvdg:admin-order-cancel-request/);
-  assert.match(initAdmin, /cancelOrder\(order\.id, order\.status\)/);
-  assert.match(initAdmin, /gvdg:admin-order-delete-request/);
-  assert.match(initAdmin, /deleteOrder\(order\.id\)/);
-  assert.match(initAdmin, /gvdg:admin-order-action-result/);
-  assert.doesNotMatch(initAdmin, /\$\('ordStatusFilter'\)\.addEventListener|\$\('ordRefresh'\)\.addEventListener/);
+  assert.match(shopController, /gvdg:admin-order-controls-request/);
+  assert.match(shopController, /adminLoadOrders\(event\.detail \|\| \{\}\)/);
+  assert.match(shopController, /gvdg:admin-order-save-request/);
+  assert.match(shopController, /if \('trackingCarrier' in detail\) body\.tracking_carrier = String\(detail\.trackingCarrier \|\| ''\)\.trim\(\) \|\| null/);
+  assert.match(shopController, /if \('trackingNumber' in detail\) body\.tracking_number = String\(detail\.trackingNumber \|\| ''\)\.trim\(\) \|\| null/);
+  assert.match(shopController, /gvdg:admin-order-cancel-request/);
+  assert.match(shopController, /cancelOrder\(order\.id, order\.status\)/);
+  assert.match(shopController, /gvdg:admin-order-delete-request/);
+  assert.match(shopController, /deleteOrder\(order\.id\)/);
+  assert.match(shopController, /gvdg:admin-order-action-result/);
+  assert.doesNotMatch(`${html}\n${shopController}`, /\$\('ordStatusFilter'\)\.addEventListener|\$\('ordRefresh'\)\.addEventListener/);
   assert.match(main, /import \{ AdminOrdersList \} from "\.\/orders-list\.js"/);
   assert.match(main, /import \{ AdminOrderControls, AdminProductInventoryControls \} from "\.\/shop-controls\.js"/);
   assert.match(main, /const orderControlsMount = document\.getElementById\("adminOrderControlsReactApp"\)/);
@@ -792,8 +810,8 @@ test('admin orders list is rendered by React from direct loader events', () => {
   assert.match(shopControls, /gvdg:admin-order-controls-request/);
   assert.match(shopControls, /let orderControlsStateSnapshot = \{\}/);
   assert.doesNotMatch(shopControls, /window\.__gvdgAdminOrderControlsState/);
-  assert.match(html, /let adminOrderControlsSnapshot = \{\}/);
-  assert.doesNotMatch(html, /window\.__gvdgAdminOrderControlsState/);
+  assert.match(shopController, /let adminOrderControlsSnapshot = \{\}/);
+  assert.doesNotMatch(`${html}\n${shopController}`, /window\.__gvdgAdminOrderControlsState/);
   assert.match(shopControls, /data-react-admin-order-controls/);
 });
 

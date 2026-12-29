@@ -4,9 +4,10 @@ import test from 'node:test';
 
 test('admin member temporary PIN display is rendered by React from direct create/reset events', () => {
   const html = `${readFileSync('admin.html', 'utf8')}\n${readFileSync('src/admin-app/admin-controller.js', 'utf8')}`;
+  const membersController = readFileSync('src/admin-app/members-controller.js', 'utf8');
   const main = readFileSync('src/admin-app/main.js', 'utf8');
   const membersList = readFileSync('src/admin-app/members-list.js', 'utf8');
-  const showTempPin = html.match(/function showTempPin\(member, tempPin\) \{[\s\S]*?\n        \}/)?.[0];
+  const showTempPin = membersController.match(/function showTempPin\(member, tempPin\) \{[\s\S]*?\n  \}/)?.[0];
 
   assert.match(html, /id="adminMemberTempPinReactApp"/);
   assert.doesNotMatch(html, /id="amTempPin"/);
@@ -14,7 +15,7 @@ test('admin member temporary PIN display is rendered by React from direct create
   assert.ok(showTempPin);
   assert.match(showTempPin, /new CustomEvent\('gvdg:admin-member-temp-pin', \{ detail: state \}\)/);
   assert.match(showTempPin, /adminShowPin\(/);
-  assert.match(html, /adminMembersQuietRefresh = true/);
+  assert.match(membersController, /adminMembersQuietRefresh = true/);
   assert.doesNotMatch(showTempPin, /publishAdminState\('memberTempPin'/);
   assert.doesNotMatch(showTempPin, /amTempPin|textContent|appendChild|style\.cssText|createElement|elx\(|addEventListener|classList/);
   assert.match(main, /import \{ AdminMembersList, AdminMemberTempPin, AdminMembershipApplications \} from "\.\/members-list\.js"/);

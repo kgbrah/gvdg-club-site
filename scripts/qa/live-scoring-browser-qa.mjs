@@ -315,7 +315,7 @@ function collectPageErrors(page, errors) {
   page.on("console", (message) => {
     const text = message.text();
     if (message.type() !== "error") return;
-    if (/WebSocket connection to .*127\.0\.0\.1:8788.*ERR_CONNECTION_REFUSED/.test(text)) return;
+    if (/WebSocket connection to .*127\.0\.0\.1:8788.*(?:ERR_CONNECTION_REFUSED|Unexpected response code: 404)/.test(text)) return;
     if (/Failed to load resource: the server responded with a status of 404/.test(text)) return;
     errors.push(text);
   });

@@ -69,7 +69,6 @@ describe("/me/passkeys management", () => {
       pdgaNo: "12345",
       email: "alex@example.com",
       pinHash: "h",
-      pinSalt: "s",
       mustChangePin: false,
       pinVer: 1,
       isAdmin: false,

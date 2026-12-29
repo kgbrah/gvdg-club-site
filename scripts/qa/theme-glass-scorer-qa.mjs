@@ -54,7 +54,7 @@ async function open(glass, mode, { reduced = false } = {}) {
   await page.locator(".score-glove-dock .stepper").first().waitFor();
   await page.evaluate(() => document.fonts.ready);
   // The satellite imagery is fetched live; wait for it so screenshots and pixel checks never catch a grey frame.
-  await page.locator(".hole-map-satellite").first().evaluate((image) => image.decode()).catch(() => {});
+  await page.locator(".hole-map-satellite-tile, .hole-map-satellite").first().evaluate((image) => image.decode()).catch(() => {});
   await page.waitForTimeout(600);
   return { page, context, errors };
 }
@@ -90,14 +90,14 @@ try {
       const { page, context } = await open(glass, mode);
       const chain = await page.evaluate(() => {
         const out = [];
-        for (let el = document.querySelector(".hole-map-satellite"); el && el !== document.body; el = el.parentElement) {
+        for (let el = document.querySelector(".hole-map-satellite-tile, .hole-map-satellite"); el && el !== document.body; el = el.parentElement) {
           const s = getComputedStyle(el);
           if ((s.backdropFilter && s.backdropFilter !== "none") || (s.filter && s.filter !== "none")) out.push(el.className);
         }
         return out;
       });
       assert.deepEqual(chain, [], "no filter on the map ancestors (" + glass + " " + mode + ")");
-      const naturalWidth = await page.locator(".hole-map-satellite").first().evaluate((image) => image.naturalWidth);
+      const naturalWidth = await page.locator(".hole-map-satellite-tile, .hole-map-satellite").first().evaluate((image) => image.naturalWidth);
       assert.ok(naturalWidth > 0, "satellite tiles loaded (" + glass + " " + mode + ")");
       shots[glass] = (await page.locator(".hole-map-frame").first().screenshot({ animations: "disabled" })).toString("base64");
       if (glass !== "off") {
