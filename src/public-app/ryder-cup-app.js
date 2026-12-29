@@ -173,7 +173,7 @@ export function RyderCupApp() {
 
   const ready = state.status === "ready" && state.data;
 
-  return h("main", { "data-react-ryder-cup": state.status }, [
+  return h("main", { id: "main", "data-react-ryder-cup": state.status }, [
     h("div", { className: "ryder-intro", key: "intro" }, [
       h("h1", { className: "page-title", key: "title" }, "Ryder Cup"),
       h("p", { className: "page-subtitle", key: "subtitle" }, "Red vs Blue \u2014 team matchplay"),

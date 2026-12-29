@@ -72,7 +72,7 @@ export function LostFoundApp() {
   else if (route.view === "wall") body = h(ReturnedWall, { key: "wall" });
   else if (route.view === "mine") body = h(MyLostFound, { key: "mine" });
   else body = h(PostList, { key: "list-" + route.tab, kind: route.tab, route });
-  return h("main", { className: roundReturn ? "lf-has-round-return" : undefined, "data-lf-tab": route.tab, "data-react-lost-found": "ready" }, [
+  return h("main", { id: "main", className: roundReturn ? "lf-has-round-return" : undefined, "data-lf-tab": route.tab, "data-react-lost-found": "ready" }, [
     // Pinned where a thumb reaches it, on every Lost & Found screen while you're on a live card.
     roundReturn ? h("a", { className: "lf-round-return", "data-lf-round-return": "true", href: roundReturn, key: "round", onClick: clearRoundReturn }, [
       h(ArrowLeft, { "aria-hidden": true, key: "icon", size: 20 }), "Return to round",
