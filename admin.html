@@ -128,8 +128,8 @@
         .admin-gate .gate-icon { font-size: 2.5rem; margin-bottom: 0.5rem; }
         .admin-gate .gate-title { font-family: 'Bebas Neue', sans-serif; font-size: 1.8rem; letter-spacing: 0.03em; color: var(--text-primary); margin-bottom: 0.5rem; }
         .admin-gate .gate-msg { color: var(--text-secondary); font-size: 1rem; line-height: 1.5; margin-bottom: 1.25rem; }
-        .gate-btn { display: inline-block; background: var(--primary-strong); color: #fff; text-decoration: none; padding: 0.75rem 1.75rem; min-height: 44px; border-radius: 50px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; transition: all 0.3s ease; }
-        .gate-btn:hover { background: #ff7f4d; transform: translateY(-2px); }
+        .gate-btn { display: inline-block; background: var(--primary-strong); color: white; text-decoration: none; padding: 0.75rem 1.75rem; min-height: 44px; border-radius: 50px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; transition: all 0.3s ease; }
+        .gate-btn:hover { background: var(--primary-light-hover); transform: translateY(-2px); }
 
         /* ---- Header account row (log out / back to members) ---- */
         .nav-account { display: flex; align-items: center; gap: 0.75rem; }
@@ -225,8 +225,8 @@
         .hole-map-compact { padding: 0; }
         .hole-map-compact .hole-map-caption { margin-top: 0.25rem; font-size: 0.62rem; }
         .hole-map-compact .hole-map-credit { font-size: 0.52rem; }
-        .ts-unverified { display: inline-block; font-size: 0.7rem; font-weight: 700; color: #b7791f; background: rgba(214,158,46,0.18); border-radius: 999px; padding: 0.05rem 0.45rem; align-self: flex-start; }
-        .ts-temp { display: inline-block; font-size: 0.7rem; font-weight: 700; color: #2563eb; background: rgba(37,99,235,0.16); border-radius: 999px; padding: 0.05rem 0.45rem; align-self: flex-start; }
+        .ts-unverified { display: inline-block; font-size: 0.7rem; font-weight: 700; color: var(--warning); background: rgba(214,158,46,0.18); border-radius: 999px; padding: 0.05rem 0.45rem; align-self: flex-start; }
+        .ts-temp { display: inline-block; font-size: 0.7rem; font-weight: 700; color: var(--info); background: rgba(37,99,235,0.16); border-radius: 999px; padding: 0.05rem 0.45rem; align-self: flex-start; }
         .ts-review-toolbar { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
         .ts-review-toolbar select { padding: 0.45rem 0.55rem; border: 1px solid var(--border-color); border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); }
         .ts-review-list { display: grid; gap: 0.85rem; }
@@ -248,7 +248,7 @@
             .ts-review-media { max-width: 360px; }
             .ts-review-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
-        .al-holes th.th-temp { color: #2563eb; }
+        .al-holes th.th-temp { color: var(--info); }
         .tee-sign { color: var(--text-primary); }
         .tee-sign-bg { fill: var(--bg-tertiary); stroke: var(--border-color); stroke-opacity: 0.8; }
         .tee-sign-hole { font: 700 40px 'Bebas Neue', system-ui, sans-serif; fill: currentColor; }
@@ -257,7 +257,7 @@
         .tee-sign-label, .tee-sign-par { font: 600 13px system-ui, sans-serif; fill: currentColor; }
         .tee-sign-dist { font: 600 13px system-ui, sans-serif; fill: currentColor; opacity: 0.8; }
         .admin-tab { background: var(--bg-secondary); border: 1px solid var(--border-color); color: var(--text-secondary); padding: 0.5rem 1rem; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer; }
-        .admin-tab.active { background: var(--secondary); border-color: var(--secondary); color: #fff; }
+        .admin-tab.active { background: var(--secondary); border-color: var(--secondary); color: white; }
         .al-section { border: 1px solid var(--border-color); border-radius: 10px; padding: 0.85rem 1rem; margin-bottom: 1rem; }
         .al-h { margin: 0 0 0.5rem; font-size: 0.95rem; }
         .al-note { font-size: 0.8rem; color: var(--text-muted); }
@@ -286,7 +286,7 @@
         .sc-conflict-flag { color: var(--over); font-weight: 800; margin-left: 0.3rem; }
         .al-est { white-space: nowrap; font-variant-numeric: tabular-nums; }
         .al-est .src { font-size: 0.7rem; color: var(--text-muted); }
-        .al-verified { font-size: 0.7rem; font-weight: 700; color: #2e9e44; background: rgba(46,158,68,0.16); border-radius: 999px; padding: 0.05rem 0.45rem; white-space: nowrap; }
+        .al-verified { font-size: 0.7rem; font-weight: 700; color: var(--success); background: rgba(46,158,68,0.16); border-radius: 999px; padding: 0.05rem 0.45rem; white-space: nowrap; }
         tr.al-row-verified .al-par, tr.al-row-verified .al-manual { opacity: 0.6; }
         .al-poolitem { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--text-primary); background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 999px; padding: 0.2rem 0.6rem; margin: 0.15rem; font-size: 0.78rem; }
         .al-poolitem button { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 0.9rem; line-height: 1; }
@@ -379,7 +379,7 @@
         .admin-navgroup:first-child { padding-top: 0; }
         .admin-sidebar .admin-tab { text-align: left; width: 100%; background: transparent; border-color: transparent; color: var(--text-secondary); }
         .admin-sidebar .admin-tab:hover { background: var(--bg-secondary); color: var(--text-primary); }
-        .admin-sidebar .admin-tab.active { background: var(--secondary); border-color: var(--secondary); color: #fff; }
+        .admin-sidebar .admin-tab.active { background: var(--secondary); border-color: var(--secondary); color: white; }
         .admin-content { min-width: 0; }
         .admin-mobile-nav { display: none; }
         .admin-mobile-chips { display: none; }
@@ -550,12 +550,12 @@
         .al-name-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
         .al-name-chip { border: 1px solid var(--border-color); background: var(--bg-tertiary); color: var(--text-primary); border-radius: 999px; min-height: 36px; padding: 0.15rem 0.7rem; font-weight: 700; }
         #alCourse, #scEvent, #scLayout, #rgEvent { display: block; width: 100%; max-width: 520px; margin-top: 0.3rem; padding: 0.6rem 0.75rem; border: 1px solid var(--border-color); border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); font-size: 16px; }
-        .admin-btn { background: var(--primary-strong); color: #fff; border: none; padding: 0.6rem 1.25rem; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 0.9rem; min-height: 44px; }
+        .admin-btn { background: var(--primary-strong); color: white; border: none; padding: 0.6rem 1.25rem; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 0.9rem; min-height: 44px; }
         .admin-voice { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin: 0 0 0.75rem; }
         .admin-voice-note { margin: 0; font-size: 0.78rem; color: var(--text-muted); flex: 1 1 12rem; }
         .admin-voice.is-listening .admin-btn { background: var(--over); }
         .admin-btn.secondary { background: transparent; border: 1px solid var(--secondary-text); color: var(--secondary-text); }
-        .admin-btn.danger { background: transparent; border: 1px solid #dc3545; color: #dc3545; padding: 0.55rem 0.85rem; font-size: 0.85rem; min-height: 44px; }
+        .admin-btn.danger { background: transparent; border: 1px solid var(--danger); color: var(--danger); padding: 0.55rem 0.85rem; font-size: 0.85rem; min-height: 44px; }
         .admin-btn:disabled { opacity: 0.48; cursor: not-allowed; filter: grayscale(0.35); }
         .admin-form-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }
         .admin-form-note { color: var(--text-muted); font-size: 0.9rem; margin: 0 0 0.75rem; }
@@ -597,7 +597,7 @@
         .admin-dialog-pin { font: 800 2rem/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: 0.28em; text-align: center; margin: 0.2rem 0 0.85rem; color: var(--text-primary); user-select: all; }
         .admin-dialog-actions { display: flex; justify-content: flex-end; gap: 0.6rem; flex-wrap: wrap; }
         .admin-dialog-btn { min-height: 44px; padding: 0.6rem 1rem; }
-        .admin-dialog-btn.danger-strong { background: var(--over); border: 1px solid var(--over); color: #fff; }
+        .admin-dialog-btn.danger-strong { background: var(--over); border: 1px solid var(--over); color: white; }
         @media (max-width: 520px) {
             .admin-dialog-actions { display: grid; grid-template-columns: 1fr; }
             .admin-dialog-btn { width: 100%; }
@@ -615,8 +615,8 @@
         .admin-temp-pin-row { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
         .admin-temp-pin-code { font: 800 2rem/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: 0.3em; color: var(--text-primary); }
         .admin-temp-pin-note { font-size: 0.85rem; color: var(--text-muted); }
-        .admin-badge { font-size: 0.7rem; text-transform: uppercase; padding: 0.15rem 0.5rem; border-radius: 4px; background: var(--secondary); color: #fff; letter-spacing: 0.04em; }
-        .admin-badge.live { background: #dc3545; } .admin-badge.final { background: var(--text-muted); } .admin-badge.scheduled { background: var(--green); }
+        .admin-badge { font-size: 0.7rem; text-transform: uppercase; padding: 0.15rem 0.5rem; border-radius: 4px; background: var(--secondary); color: white; letter-spacing: 0.04em; }
+        .admin-badge.live { background: var(--danger); } .admin-badge.final { background: var(--text-muted); } .admin-badge.scheduled { background: var(--green); }
         .admin-cand { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.7rem; border-bottom: 1px solid var(--border-color); }
         .admin-import-csv { display: grid; gap: 0.5rem; margin-top: 1rem; max-width: 520px; }
         .admin-import-csv label { font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); }
@@ -657,7 +657,7 @@
         .wallet-row .debit { color: var(--primary); font-weight: 700; }
         .credit-award { display: inline-flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
         .credit-award input { width: 5rem; min-height: 44px; padding: 0.3rem; border: 1px solid var(--border-color); border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); font-size: 16px; }
-        .orders-badge { display: inline-flex; min-width: 1.2rem; height: 1.2rem; padding: 0 0.35rem; border-radius: 999px; background: var(--primary-strong); color: #fff; font-size: 0.7rem; font-weight: 700; align-items: center; justify-content: center; }
+        .orders-badge { display: inline-flex; min-width: 1.2rem; height: 1.2rem; padding: 0 0.35rem; border-radius: 999px; background: var(--primary-strong); color: white; font-size: 0.7rem; font-weight: 700; align-items: center; justify-content: center; }
         .admin-order-controls { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.75rem; }
         .orders-list { display: grid; gap: 0.75rem; }
         .order-card { border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-secondary); padding: 0.75rem 0.9rem; }
@@ -676,8 +676,8 @@
         .dash-event-date { font-size: 0.8rem; color: var(--text-muted); }
 
         /* ---- Footer (mirrors index.html) ---- */
-        footer { background: linear-gradient(135deg, var(--dark) 0%, #0d1a0d 100%); color: white; text-align: center; padding: 2.5rem 2rem; font-size: 0.95rem; border-top: 3px solid var(--accent); }
-        [data-theme="dark"] footer { background: linear-gradient(135deg, var(--bg-secondary) 0%, #0a0a14 100%); }
+        footer { background: linear-gradient(135deg, var(--dark) 0%, var(--footer-end) 100%); color: white; text-align: center; padding: 2.5rem 2rem; font-size: 0.95rem; border-top: 3px solid var(--accent); }
+        [data-theme="dark"] footer { background: linear-gradient(135deg, var(--bg-secondary) 0%, var(--footer-end) 100%); }
         @media print { header, footer { display: none; } }
 
         .admin-app-header .admin-header-brand, .admin-header-actions { display: flex; align-items: center; gap: .7rem; min-width: 0; }
@@ -879,6 +879,11 @@
                     <p class="al-note">Choose the date window and optional destination. Download mode is always available.</p>
                     <div id="adminDataArchiveExportControlsReactApp"></div>
                     <div id="adminDataArchiveExportResultReactApp" style="margin-top:0.75rem;"></div>
+                </div>
+                <div class="al-section">
+                    <h4 class="al-h">Admin audit trail</h4>
+                    <p class="al-note">Recent admin changes across members, events, live scoring, wallets, workdays, and imports.</p>
+                    <div id="adminAuditLogReactApp"></div>
                 </div>
             </div>
                 </div><!-- /.admin-content -->

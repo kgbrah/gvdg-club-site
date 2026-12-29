@@ -51,6 +51,7 @@ test("today command center links each queue and keeps the scoring card", () => {
   const nav = readFileSync("src/admin-app/navigation.js", "utf8");
   const more = readFileSync("src/admin-app/more-page.js", "utf8");
   const controller = readFileSync("src/admin-app/admin-controller.js", "utf8");
+  const shopController = readFileSync("src/admin-app/shop-controller.js", "utf8");
 
   assert.match(today, /Needs you/);
   assert.match(today, /All clear/);
@@ -68,6 +69,6 @@ test("today command center links each queue and keeps the scoring card", () => {
   assert.match(controller, /\/admin\/members\/applications/);
   assert.match(controller, /\/admin\/tee-signs\?status=candidate/);
   assert.match(controller, /gvdg:admin-needs-refresh/);
-  assert.match(controller, /setOrdersBadge\(0\);/);
+  assert.match(shopController, /setOrdersBadge\(0\);/);
   assert.match(controller, /navigationFromUrl\(true\)/);
 });

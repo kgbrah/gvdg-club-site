@@ -60,7 +60,7 @@ export const ADMIN_DESTINATIONS = [
   entry("tee-signs", "Tee signs", "more", { terms: "review approve rejects candidates photo photos course", context: "course" }),
   entry("bag-tags", "Bag tags", "more", { terms: "challenge claim requests ladder" }),
   entry("meetings", "Meeting minutes", "more", { terms: "notes minutes minutes upload" }),
-  entry("data-archive", "Data archive", "more", { terms: "export archive backup destinations" }),
+  entry("data-archive", "Data archive", "more", { terms: "export archive backup destinations audit trail log history activity" }),
   entry("review-queue", "Review queue", "more", { terms: "moderate publish hide course reviews reports amenity amenities difficulty accessibility" }),
 ];
 

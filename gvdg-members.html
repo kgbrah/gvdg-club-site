@@ -120,9 +120,9 @@
 
         .login-btn { background: var(--primary-strong); color: white; border: none; padding: 1rem 2rem; border-radius: 8px; font-size: 1rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; cursor: pointer; transition: background 0.2s ease; margin-top: 1rem; }
         a.login-play { display: block; text-align: center; text-decoration: none; }
-        .login-btn:hover { background: #e55a2b; }
+        .login-btn:hover { background: var(--primary-hover); }
 
-        .login-error { background: rgba(220, 53, 69, 0.1); color: #dc3545; padding: 1rem; border-radius: 10px; margin-top: 1rem; display: none; font-weight: 600; }
+        .login-error { background: rgba(220, 53, 69, 0.1); color: var(--danger); padding: 1rem; border-radius: 10px; margin-top: 1rem; display: none; font-weight: 600; }
         .login-error.show { display: block; animation: shake 0.5s ease; }
         @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-10px); } 75% { transform: translateX(10px); } }
 
@@ -164,7 +164,7 @@
         .members-stat-card { background: var(--secondary); padding: 1.25rem 1rem; border-radius: 10px; text-align: center; color: white; transition: transform 0.15s ease; }
         .members-stat-card:nth-child(2) { background: var(--green); }
         .members-stat-card:nth-child(3) { background: var(--primary-strong); }
-        .members-stat-card:nth-child(4) { background: #5a4a78; }
+        .members-stat-card:nth-child(4) { background: var(--stat-purple); }
         .members-stat-card:hover { transform: none; }
         .members-stat-icon { font-size: 1.8rem; margin-bottom: 0.5rem; }
         .members-stat-number { font-family: 'Bebas Neue', sans-serif; font-size: clamp(2rem, 5vw, 2.8rem); line-height: 1; margin-bottom: 0.25rem; }
@@ -248,7 +248,7 @@
         .member-pdga a:hover { text-decoration: underline; }
         .members-load-more { text-align: center; margin-top: 2rem; }
         .members-load-btn { background: var(--secondary); color: white; padding: 0.75rem 2rem; border-radius: 6px; font-weight: 600; font-size: 0.95rem; border: none; cursor: pointer; transition: background 0.15s ease; }
-        .members-load-btn:hover { background: #003d6d; }
+        .members-load-btn:hover { background: var(--secondary-hover); }
         .members-count { text-align: center; margin-top: 1rem; color: var(--text-muted); font-size: 0.9rem; }
         .members-no-results { text-align: center; padding: 3rem; color: var(--text-muted); grid-column: 1 / -1; }
         .members-no-results-icon { font-size: 3rem; margin-bottom: 1rem; opacity: 0.5; }
@@ -337,9 +337,9 @@
         .doubles-table tbody tr:nth-child(even):hover { background: rgba(0, 78, 137, 0.08); }
         [data-theme="dark"] .doubles-table tbody tr:nth-child(even):hover { background: rgba(0, 78, 137, 0.18); }
         .doubles-table .rank-cell { font-family: 'Bebas Neue', sans-serif; font-size: 1.1rem; color: var(--text-muted); text-align: center; width: 40px; }
-        .doubles-table .rank-cell.gold { color: #D4A017; }
-        .doubles-table .rank-cell.silver { color: #8A8A8A; }
-        .doubles-table .rank-cell.bronze { color: #CD7F32; }
+        .doubles-table .rank-cell.gold { color: var(--medal-gold); }
+        .doubles-table .rank-cell.silver { color: var(--medal-silver); }
+        .doubles-table .rank-cell.bronze { color: var(--medal-bronze); }
         .doubles-table .player-name-cell { font-weight: 700; color: var(--text-primary); white-space: nowrap; overflow-wrap: normal; word-break: normal; width: auto; }
         .doubles-table :is(th, td):not(:nth-child(2)) { width: 1%; white-space: nowrap; font-variant-numeric: tabular-nums; }
         .doubles-table .player-name-cell .trophy-icon { margin-left: 0.35rem; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 0.1rem; vertical-align: middle; }
@@ -375,9 +375,9 @@
         .player-modal-seasons-title { font-family: 'Bebas Neue', sans-serif; font-size: 1.2rem; color: var(--primary); margin-bottom: 0.75rem; }
         .player-season-row { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 0.5rem; padding: 0.6rem 0; border-bottom: 1px solid var(--border-color); font-size: 0.85rem; color: var(--text-secondary); }
         .player-season-row:first-child { font-weight: 700; color: var(--text-primary); font-size: 0.75rem; letter-spacing: 0; text-transform: none; }
-        .player-season-row .placement-1 { color: #D4A017; font-weight: 700; }
-        .player-season-row .placement-2 { color: #8A8A8A; font-weight: 700; }
-        .player-season-row .placement-3 { color: #CD7F32; font-weight: 700; }
+        .player-season-row .placement-1 { color: var(--medal-gold); font-weight: 700; }
+        .player-season-row .placement-2 { color: var(--medal-silver); font-weight: 700; }
+        .player-season-row .placement-3 { color: var(--medal-bronze); font-weight: 700; }
 
         .season-selector { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1.25rem; justify-content: center; }
         .season-pill { padding: 0.45rem 0.9rem; border-radius: 20px; border: 1px solid var(--border-color); background: var(--bg-secondary); color: var(--text-secondary); font-size: 0.78rem; font-weight: 600; cursor: pointer; transition: all 0.15s ease; white-space: nowrap; }
@@ -461,7 +461,7 @@
                 .dash-tabs::-webkit-scrollbar { display: none; }
                 .dash-tab { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; background: var(--bg-secondary); border: 1px solid var(--border-color); color: var(--text-secondary); border-radius: 999px; padding: 0.5rem 1.05rem; font-weight: 700; font-size: 0.88rem; cursor: pointer; white-space: nowrap; transition: background .15s ease, color .15s ease; }
                 .dash-tab:hover { color: var(--text-primary); }
-                .dash-tab.active { background: var(--primary-strong); color: #fff; border-color: var(--primary); }
+                .dash-tab.active { background: var(--primary-strong); color: white; border-color: var(--primary); }
                 .members-react-tabs .dash-tab { background: none !important; background-color: var(--bg-secondary) !important; color: var(--text-secondary) !important; border-color: var(--border-color) !important; }
                 .members-react-tabs .dash-tab.active { background: none !important; background-color: var(--primary-strong) !important; color: white !important; border-color: var(--primary) !important; }
                 .player-app-nav {
@@ -920,10 +920,10 @@
                 .dash-note { color: var(--text-muted); font-size: 0.95rem; padding: 0.5rem 0; }
                 .dash-rating-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
                 @media (min-width: 680px) { .dash-rating-row { grid-template-columns: repeat(4, 1fr); } }
-                .dash-tile { background: var(--secondary); color: #fff; border-radius: 10px; padding: 1rem; text-align: center; }
+                .dash-tile { background: var(--secondary); color: white; border-radius: 10px; padding: 1rem; text-align: center; }
                 .dash-tile:nth-child(2) { background: var(--green); }
                 .dash-tile:nth-child(3) { background: var(--primary-strong); }
-                .dash-tile:nth-child(4) { background: #5a4a78; }
+                .dash-tile:nth-child(4) { background: var(--stat-purple); }
                 .dash-tile-num { font-family: 'Bebas Neue', sans-serif; font-size: 2.4rem; line-height: 1; }
                 .dash-tile-delta { font-size: 0.8rem; opacity: 0.9; margin-top: 0.2rem; }
                 .dash-tile-label { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.95; margin-top: 0.35rem; }
@@ -1122,7 +1122,7 @@
                 .dashboard-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; margin: 0; }
                 .dashboard-action { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; border: 1px solid var(--border-color); border-radius: 8px; padding: 0.55rem 0.85rem; background: var(--bg-secondary); color: var(--text-primary); text-decoration: none; font-size: 0.85rem; font-weight: 700; transition: border-color 0.15s ease, color 0.15s ease; }
                 .dashboard-action:hover { border-color: var(--secondary); color: var(--secondary-text); transform: none; }
-                .dashboard-action.primary { background: var(--green); border-color: var(--green); color: #fff; }
+                .dashboard-action.primary { background: var(--green); border-color: var(--green); color: white; }
                 .dashboard-utility-panel { display: grid; gap: 0.85rem; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border-color); }
                 .live-round-list { display: grid; gap: 0.7rem; margin-top: 0.35rem; }
                 .live-round-card { display: grid; grid-template-columns: 1fr auto; gap: 0.85rem; align-items: center; border: 1px solid var(--border-color); border-radius: 8px; padding: 0.8rem 0.9rem; background: var(--bg-secondary); }
@@ -1166,12 +1166,12 @@
                 .register-name { font-weight: 700; color: var(--text-primary); }
                 .register-date { font-size: 0.8rem; color: var(--text-muted); }
                 .register-fee { font-size: 0.85rem; color: var(--text-secondary); margin: 0.25rem 0 0.5rem; }
-                .register-status { color: #2e9e44; font-weight: 600; margin-bottom: 0.5rem; }
+                .register-status { color: var(--success); font-weight: 600; margin-bottom: 0.5rem; }
                 .register-form, .register-actions { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
                 .register-form select, .register-form input { padding: 0.4rem 0.5rem; border: 1px solid var(--border-color); border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); }
                 .register-addon { font-size: 0.85rem; color: var(--text-secondary); display: inline-flex; align-items: center; gap: 0.3rem; }
                 .register-card.live { border-color: var(--primary); }
-                .register-live-badge { display: inline-flex; align-items: center; min-height: 1.35rem; padding: 0.12rem 0.45rem; border-radius: 999px; background: var(--primary-strong); color: #fff; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.04em; }
+                .register-live-badge { display: inline-flex; align-items: center; min-height: 1.35rem; padding: 0.12rem 0.45rem; border-radius: 999px; background: var(--primary-strong); color: white; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.04em; }
                 .register-final-badge, .register-cancelled-badge { display: inline-flex; align-items: center; min-height: 1.35rem; padding: 0.12rem 0.45rem; border-radius: 999px; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.04em; }
                 .register-final-badge { background: var(--text-muted); color: var(--bg-primary); }
                 .register-cancelled-badge { background: transparent; color: var(--primary); border: 1px solid var(--primary); }
@@ -1215,7 +1215,7 @@
                 .board-post { border: 1px solid var(--border-color); border-radius: 10px; padding: 0.85rem 1.1rem; margin-bottom: 0.75rem; background: var(--bg-secondary); }
                 .board-head { display: flex; gap: 0.6rem; align-items: center; }
                 .board-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex: 0 0 auto; background: var(--primary-strong); }
-                .board-avatar.initials { display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 0.9rem; font-family: 'Bebas Neue', sans-serif; letter-spacing: 0.03em; }
+                .board-avatar.initials { display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; font-size: 0.9rem; font-family: 'Bebas Neue', sans-serif; letter-spacing: 0.03em; }
                 .board-reply .board-avatar { width: 32px; height: 32px; }
                 .board-reply .board-avatar.initials { font-size: 0.78rem; }
                 .board-meta { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
@@ -1253,7 +1253,7 @@
                 .login-divider::before, .login-divider::after { content: ''; flex: 1; border-bottom: 1px solid var(--border-color); }
                 .login-divider span { padding: 0 0.75rem; }
                 .login-btn-secondary { background: transparent; border: 1px solid var(--secondary-text); color: var(--secondary-text); margin-top: 0; }
-                .login-btn-secondary:hover { background: var(--secondary); color: #fff; }
+                .login-btn-secondary:hover { background: var(--secondary); color: white; }
                 .dash-head { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
                 .dash-head .my-dashboard-title { margin-bottom: 0; }
                 .dash-avatar { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 2px solid var(--primary); }
@@ -1279,7 +1279,7 @@
                 .ts-field label { font-size: 0.75rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
                 .ts-field select { padding: 0.5rem 0.6rem; border: 1px solid var(--border-color); border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); font: inherit; min-width: 8rem; }
                 .ts-filelabel { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; cursor: pointer; background: transparent; border: 1px solid var(--secondary-text); color: var(--secondary-text); padding: 0.55rem 1rem; border-radius: 8px; font-weight: 600; font-size: 0.85rem; transition: background 0.15s ease, color 0.15s ease; }
-                .ts-filelabel:hover { background: var(--secondary); color: #fff; }
+                .ts-filelabel:hover { background: var(--secondary); color: white; }
                 .ts-preview { display: none; max-width: 100%; width: 220px; border-radius: 8px; border: 1px solid var(--border-color); margin: 0.25rem 0 0.85rem; }
                 .ts-status { font-size: 0.9rem; color: var(--text-secondary); margin: 0.5rem 0; min-height: 1.2em; }
                 .ts-status.error { color: var(--primary); }
@@ -1291,9 +1291,9 @@
                 .ts-where { font-weight: 700; color: var(--text-primary); }
                 .ts-when { font-size: 0.75rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
                 .ts-badge { font-size: 0.72rem; font-weight: 700; padding: 0.1rem 0.5rem; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.03em; }
-                .ts-badge.candidate { background: rgba(214, 158, 46, 0.18); color: #b7791f; }
-                .ts-badge.official { background: rgba(46, 158, 68, 0.18); color: #2e9e44; }
-                .ts-badge.rejected { background: rgba(229, 62, 62, 0.16); color: #c53030; }
+                .ts-badge.candidate { background: rgba(214, 158, 46, 0.18); color: var(--warning); }
+                .ts-badge.official { background: rgba(46, 158, 68, 0.18); color: var(--success); }
+                .ts-badge.rejected { background: rgba(229, 62, 62, 0.16); color: var(--danger-strong); }
                 .ts-guess { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; }
                 .ts-chip { font-size: 0.78rem; color: var(--text-secondary); background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 6px; padding: 0.2rem 0.5rem; }
                 .ts-guess-pending { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.4rem; }
@@ -1385,7 +1385,7 @@
                     padding: 0 .2rem;
                     border-radius: 999px;
                     background: var(--primary);
-                    color: #1a120c;
+                    color: var(--dark);
                     font: 750 .58rem/1 Archivo, system-ui, sans-serif;
                     font-variant-numeric: tabular-nums;
                 }

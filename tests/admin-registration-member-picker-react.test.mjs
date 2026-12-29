@@ -35,15 +35,17 @@ test('availableClubMembers hides a club member who already registered as a guest
 
 test('admin registration member picker adds club members as registrations from request events', () => {
   const html = `${readFileSync('admin.html', 'utf8')}\n${readFileSync('src/admin-app/admin-controller.js', 'utf8')}`;
+  const registrationController = readFileSync('src/admin-app/registration-controller.js', 'utf8');
   const panel = readFileSync('src/admin-app/registration-panel.js', 'utf8');
   const picker = readFileSync('src/admin-app/registration-member-picker.js', 'utf8');
-  const rgSelectEvent = html.match(/async function rgSelectEventFromReact\(detail\) \{[\s\S]*?\n        \}/)?.[0];
-  const rgLoadMembers = html.match(/async function rgLoadMembers\(\) \{[\s\S]*?\n        \}/)?.[0];
-  const rgAddMembers = html.match(/async function rgAddMembersFromReact\(detail\) \{[\s\S]*?\n        \}/)?.[0];
-  const initAdmin = html.match(/function initAdmin\(\) \{[\s\S]*?adminLoadEvents\(\);\n            adminLoadCourses\(\);\n            adminLoadLeagues\(\);\n        \}/)?.[0];
+  const rgSelectEvent = registrationController.match(/async function rgSelectEventFromReact\(detail\) \{[\s\S]*?\n  \}/)?.[0];
+  const rgLoadMembers = registrationController.match(/async function rgLoadMembers\(\) \{[\s\S]*?\n  \}/)?.[0];
+  const rgAddMembers = registrationController.match(/async function rgAddMembersFromReact\(detail\) \{[\s\S]*?\n  \}/)?.[0];
 
-  assert.match(html, /function setAdminRegistrationClubMembersState\(state\) \{[\s\S]*new CustomEvent\('gvdg:admin-registration-members-list', \{ detail: state \}\)/);
-  assert.match(html, /setAdminRegistrationClubMembersState\(\{ status: 'ready', members: \[\] \}\)/);
+  assert.match(html, /import \{ installRegistrationController \} from "\.\/registration-controller\.js"/);
+  assert.match(html, /installRegistrationController\(/);
+  assert.match(registrationController, /function setAdminRegistrationClubMembersState\(state\) \{[\s\S]*new CustomEvent\('gvdg:admin-registration-members-list', \{ detail: state \}\)/);
+  assert.match(registrationController, /setAdminRegistrationClubMembersState\(\{ status: 'ready', members: \[\] \}\)/);
   assert.ok(rgSelectEvent);
   assert.match(rgSelectEvent, /rgLoadRoster\(\);[\s\S]*rgLoadMembers\(\);[\s\S]*rgLoadCtps\(\);/);
   assert.doesNotMatch(rgSelectEvent, /adminLoadMembers\(\)/);
@@ -58,9 +60,8 @@ test('admin registration member picker adds club members as registrations from r
   assert.match(rgAddMembers, /gvdg:admin-registration-members-add-result/);
   assert.match(rgAddMembers, /rgLoadRoster\(\{ quiet: true \}\)/);
   assert.doesNotMatch(rgAddMembers, /\/admin\/events\/' \+ rgEventId \+ '\/players'/);
-  assert.ok(initAdmin);
-  assert.match(initAdmin, /gvdg:admin-registration-members-add-request/);
-  assert.match(initAdmin, /rgAddMembersFromReact\(event\.detail \|\| \{\}\)/);
+  assert.match(registrationController, /gvdg:admin-registration-members-add-request/);
+  assert.match(registrationController, /rgAddMembersFromReact\(event\.detail \|\| \{\}\)/);
 
   assert.match(panel, /import \{ AdminRegistrationMemberPicker \} from "\.\/registration-member-picker\.js"/);
   assert.match(panel, /h\(AdminRegistrationMemberPicker/);

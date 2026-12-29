@@ -1,44 +1,145 @@
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { defineConfig } from "vite";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
+const outDir = "score-app";
+const entryImport = /(["'])\.\.\/score-app\.js\1/g;
+const VLQ = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 // The field test recorder keeps a fixed name so sw.js can precache it: a volunteer who turns field
 // test mode on and then reloads the scorer in airplane mode must still get the recorder.
 const FIXED_CHUNKS = new Map([["field-test-recorder", "field-test-recorder.js"]]);
 
-// score.html loads the entry as score-app/score-app.js?v=NNN. A lazy chunk that imported "./score-app.js"
-// would fetch and run a second copy of the scorer, so the build fails instead.
-function scoreChunkGuard() {
+function scoreEntryQuery() {
+  const html = readFileSync(resolve(root, "score.html"), "utf8");
+  const match = html.match(/<script type="module" src="score-app\/score-app\.js(\?v=\d+)?"><\/script>/);
+  if (!match) throw new Error("score.html must load score-app/score-app.js as a module script");
+  return match[1] || "";
+}
+
+function encodeVlq(value) {
+  let rest = value < 0 ? (-value << 1) | 1 : value << 1;
+  let out = "";
+  do {
+    let digit = rest & 31;
+    rest >>>= 5;
+    if (rest) digit |= 32;
+    out += VLQ[digit];
+  } while (rest);
+  return out;
+}
+
+function splitFirstVlq(segment) {
+  let value = 0;
+  let shift = 0;
+  let index = 0;
+  for (; index < segment.length; index++) {
+    const digit = VLQ.indexOf(segment[index]);
+    value += (digit & 31) << shift;
+    shift += 5;
+    if (!(digit & 32)) break;
+  }
+  return [value & 1 ? -(value >>> 1) : value >>> 1, segment.slice(index + 1)];
+}
+
+function shiftMappingLine(line, column, delta) {
+  if (!line) return line;
+  let absolute = 0;
+  let previous = 0;
+  return line.split(",").map((segment) => {
+    const [first, rest] = splitFirstVlq(segment);
+    absolute += first;
+    const shifted = absolute >= column ? absolute + delta : absolute;
+    const encoded = encodeVlq(shifted - previous) + rest;
+    previous = shifted;
+    return encoded;
+  }).join(",");
+}
+
+function versionEntryImports(code, map, query) {
+  const inserts = [...code.matchAll(entryImport)].map((match) => match.index + match[0].length - 1);
+  if (!inserts.length) return { code, map };
+  const mappingLines = map ? map.mappings.split(";") : [];
+  let next = code;
+  for (const offset of inserts.reverse()) {
+    next = next.slice(0, offset) + query + next.slice(offset);
+    if (map) {
+      const line = code.slice(0, offset).split("\n").length - 1;
+      const column = offset - (code.lastIndexOf("\n", offset - 1) + 1);
+      mappingLines[line] = shiftMappingLine(mappingLines[line], column, query.length);
+    }
+  }
+  return { code: next, map: map ? { ...map, mappings: mappingLines.join(";") } : map };
+}
+
+function scoreChunkManifest() {
+  const entryQuery = scoreEntryQuery();
+  const fixedNames = new Set(FIXED_CHUNKS.values());
   return {
-    name: "gvdg-score-chunk-guard",
+    name: "gvdg-score-chunk-manifest",
+    augmentChunkHash(chunk) {
+      if (chunk.isEntry || fixedNames.has(chunk.fileName)) return undefined;
+      return entryQuery;
+    },
     generateBundle(_options, bundle) {
-      for (const chunk of Object.values(bundle)) {
-        if (chunk.type !== "chunk" || chunk.isEntry) continue;
-        if (chunk.imports.includes("score-app.js")) {
-          this.error(`${chunk.fileName} imports score-app.js; keep lazy scorer modules free of entry imports`);
+      const chunks = Object.values(bundle).filter((item) => item.type === "chunk");
+      for (const entry of chunks.filter((chunk) => chunk.isEntry)) {
+        if (entry.imports.length) {
+          this.error(`${entry.fileName} must not statically import other chunks: ${entry.imports.join(", ")}`);
         }
       }
+      for (const chunk of chunks.filter((item) => !item.isEntry)) {
+        if (fixedNames.has(chunk.fileName)) {
+          if (chunk.imports.includes("score-app.js")) {
+            this.error(`${chunk.fileName} imports score-app.js; keep fixed scorer modules free of entry imports`);
+          }
+          continue;
+        }
+        if (!entryQuery || !chunk.imports.includes("score-app.js")) continue;
+        const mapAsset = bundle[`${chunk.fileName}.map`];
+        const map = mapAsset ? JSON.parse(String(mapAsset.source)) : null;
+        const versioned = versionEntryImports(chunk.code, map, entryQuery);
+        if (!versioned.code.includes(`score-app.js${entryQuery}"`)) {
+          this.error(`${chunk.fileName} does not import score-app.js${entryQuery}`);
+        }
+        chunk.code = versioned.code;
+        if (mapAsset) mapAsset.source = JSON.stringify(versioned.map);
+      }
+      const files = chunks
+        .filter((chunk) => !chunk.isEntry && !fixedNames.has(chunk.fileName))
+        .map((chunk) => `${outDir}/${chunk.fileName}`)
+        .sort();
+      this.emitFile({
+        type: "asset",
+        fileName: "sw-chunks.js",
+        source: "// Generated by vite.score.config.mjs. Scorer views and sheets loaded on demand; sw.js precaches them.\n"
+          + `self.GVDG_SCORE_CHUNKS = ${JSON.stringify(files, null, 2)};\n`,
+      });
     },
   };
 }
 
 export default defineConfig({
   base: "./",
-  plugins: [scoreChunkGuard()],
+  plugins: [scoreChunkManifest()],
   build: {
-    outDir: "score-app",
+    outDir,
     emptyOutDir: true,
     sourcemap: true,
-    modulePreload: false,
+    modulePreload: {
+      polyfill: false,
+      resolveDependencies: (_filename, deps) => deps.filter((dep) => dep !== "score-app.js"),
+    },
     rolldownOptions: {
       input: resolve(root, "src/score-app/main.js"),
       output: {
         entryFileNames: "score-app.js",
         chunkFileNames: (chunk) => FIXED_CHUNKS.get(chunk.name) || "chunks/[name]-[hash].js",
         assetFileNames: "assets/[name]-[hash][extname]",
+        codeSplitting: { groups: [{ name: "score-app", tags: ["$initial"] }] },
       },
     },
   },

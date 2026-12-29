@@ -1,6 +1,10 @@
 import type { JoinRequest } from "./live-join.js";
 import type * as db from "./db.js";
+import type { LiveCtpStore } from "./live-ctp.js";
 import type { LiveScoringConfig, ScoreTarget } from "./live-format.js";
+import type { LivePlayerLocation } from "./live-locations.js";
+import type { publicSnapshot } from "./live-snapshot.js";
+import type { PlayerState } from "./scoring.js";
 import type { WeatherLocation, WeatherState } from "./weather.js";
 
 export interface LiveEnv {
@@ -163,6 +167,27 @@ export type PublicScoreTarget = {
   readonly playerIndexes: readonly number[];
   readonly members: readonly string[];
 };
+
+export type LiveSnapshot = ReturnType<typeof publicSnapshot>;
+
+export interface LiveDoHost {
+  readonly state: LiveState;
+  readonly env: LiveEnv;
+  meta: LiveMeta | null;
+  players: PlayerState[];
+  liveCtps: LiveCtpStore;
+  locations: Map<number, LivePlayerLocation>;
+  ratingBaseline: { ssa: number; ppt: number } | null;
+  warmedLayoutId: number | null | undefined;
+  load(): Promise<void>;
+  persist(extra?: Record<string, unknown>): Promise<void>;
+  persistLocations(): Promise<void>;
+  exclusive<T>(callback: () => Promise<T>): Promise<T>;
+  warmRatingBaseline(): void;
+  snapshot(): LiveSnapshot;
+  broadcast(): void;
+  sendAll(obj: unknown, cardId: string | null): void;
+}
 
 export const j = (o: unknown, status = 200): Response => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
 

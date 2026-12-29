@@ -42,7 +42,7 @@ test("No thanks is remembered per event; the PayPal links go to the club's PayPa
 
 test("the prompts sit on finished casual rounds and finished club events", () => {
   const scorecard = readFileSync("src/score-app/scorecard-view.js", "utf8");
-  assert.match(scorecard, /props\.finish && props\.finish\.locked && props\.finish\.status === "final" && !props\.eventId && props\.roundCode\s+\? h\(RoundDonatePrompt/);
+  assert.match(scorecard, /props\.finish && props\.finish\.locked && props\.finish\.status === "final" && !props\.eventId && props\.roundCode\s+\? h\((?:React\.Suspense, \{[^}]*\}, h\()?RoundDonatePrompt/);
   assert.match(readFileSync("src/public-app/events-detail-app.js", "utf8"), /event\.status === "final" \? h\(DonateDollar, \{ key: "donate", promptKey: "event:" \+ event\.id/);
   assert.match(readFileSync("src/members-app/more-page.js", "utf8"), /h\(PdgaMembershipCard[^\n]*\n\s*h\(ClubMembershipCard/);
 });

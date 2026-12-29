@@ -3,10 +3,13 @@ import type { Env } from "./env.js";
 import {
   authenticationOptions,
   authenticationVerify,
+  encodePasskeyUserId,
   getCredentials,
+  getWebAuthnRpId,
   registrationOptions,
   registrationVerify,
   removeCredential,
+  renameCredential,
 } from "./webauthn.js";
 import { signSession } from "./jwt.js";
 import { requireAuth, ttl } from "./authz.js";
@@ -26,14 +29,35 @@ export async function handleWebAuthnRoute(
     const claims = await requireAuth(request, env);
     if (!claims) return json({ error: "unauthorized" }, 401, origin);
     const creds = await getCredentials(env.ROSTER, claims.sub);
-    return json({ passkeys: creds.map((c) => ({ id: c.id, transports: c.transports ?? [] })) }, 200, origin);
+    return json({
+      rpId: getWebAuthnRpId(env),
+      userId: encodePasskeyUserId(claims.sub),
+      passkeys: creds.map((c) => ({
+        id: c.id,
+        transports: c.transports ?? [],
+        name: c.name ?? null,
+        createdAt: c.createdAt ?? null,
+        lastUsedAt: c.lastUsedAt ?? null,
+      })),
+    }, 200, origin);
   }
-  const delPasskey = /^\/me\/passkeys\/([^/]+)$/.exec(pathname);
-  if (delPasskey && method === "DELETE") {
+  const passkeyRoute = /^\/me\/passkeys\/([^/]+)$/.exec(pathname);
+  if (passkeyRoute && method === "PATCH") {
     const claims = await requireAuth(request, env);
     if (!claims) return json({ error: "unauthorized" }, 401, origin);
     let id = "";
-    try { id = decodeURIComponent(delPasskey[1]!); } catch { return json({ error: "invalid_id" }, 400, origin); }
+    try { id = decodeURIComponent(passkeyRoute[1]!); } catch { return json({ error: "invalid_id" }, 400, origin); }
+    const body = await readJson(request);
+    if (!body || typeof body.name !== "string") return json({ error: "invalid_name" }, 400, origin);
+    const res = await renameCredential(env.ROSTER, claims.sub, id, body.name);
+    if (!res.ok) return json({ error: res.error || "invalid_name" }, res.error === "not_found" ? 404 : 400, origin);
+    return json({ ok: true, id, name: res.name }, 200, origin);
+  }
+  if (passkeyRoute && method === "DELETE") {
+    const claims = await requireAuth(request, env);
+    if (!claims) return json({ error: "unauthorized" }, 401, origin);
+    let id = "";
+    try { id = decodeURIComponent(passkeyRoute[1]!); } catch { return json({ error: "invalid_id" }, 400, origin); }
     const removed = await removeCredential(env.ROSTER, claims.sub, id);
     if (!removed) return json({ error: "not_found" }, 404, origin);
     return json({ ok: true, id }, 200, origin);

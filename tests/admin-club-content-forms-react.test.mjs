@@ -4,17 +4,19 @@ import test from 'node:test';
 
 test('admin club content add forms are rendered by React from request events', () => {
   const html = `${readFileSync('admin.html', 'utf8')}\n${readFileSync('src/admin-app/admin-controller.js', 'utf8')}`;
+  const clubContentController = readFileSync('src/admin-app/club-content-controller.js', 'utf8');
   const main = readFileSync('src/admin-app/main.js', 'utf8');
   const forms = readFileSync('src/admin-app/club-content-forms.js', 'utf8');
-  const adminAddLeague = html.match(/async function adminAddLeagueFromReact\(detail\) \{[\s\S]*?\/\/ ---- Fundraisers management/)?.[0];
-  const adminAddFundraiser = html.match(/async function adminAddFundraiserFromReact\(detail\) \{[\s\S]*?\/\/ ---- Meetings management/)?.[0];
-  const adminAddMeeting = html.match(/async function adminAddMeetingFromReact\(detail\) \{[\s\S]*?\/\/ --- Members/)?.[0];
-  const initAdmin = html.match(/function initAdmin\(\) \{[\s\S]*?adminLoadEvents\(\);\n            adminLoadCourses\(\);\n            adminLoadLeagues\(\);\n        \}/)?.[0];
+  const adminAddLeague = clubContentController.match(/async function adminAddLeagueFromReact\(detail\) \{[\s\S]*?\/\/ ---- Fundraisers management/)?.[0];
+  const adminAddFundraiser = clubContentController.match(/async function adminAddFundraiserFromReact\(detail\) \{[\s\S]*?\/\/ ---- Meetings management/)?.[0];
+  const adminAddMeeting = clubContentController.match(/async function adminAddMeetingFromReact\(detail\) \{[\s\S]*?window\.addEventListener/)?.[0];
 
   assert.match(html, /id="adminLeagueFormReactApp"/);
   assert.match(html, /id="adminFundraiserFormReactApp"/);
   assert.match(html, /id="adminMeetingFormReactApp"/);
   assert.doesNotMatch(html, /id="adminLeagueForm"|id="lgName"|id="lgSeason"|id="lgFormat"|id="adminFundraiserForm"|id="frTitle"|id="frGoal"|id="frPaypal"|id="frBody"|id="adminMeetingForm"|id="mtDate"|id="mtTitle"|id="mtMinutes"|id="mtActions"/);
+  assert.match(html, /import \{ installClubContentController \} from "\.\/club-content-controller\.js"/);
+  assert.match(html, /installClubContentController\(/);
   assert.ok(adminAddLeague);
   assert.match(adminAddLeague, /adminApi\('\/admin\/leagues', \{ method: 'POST', body \}\)/);
   assert.match(adminAddLeague, /gvdg:admin-league-create-result/);
@@ -30,14 +32,13 @@ test('admin club content add forms are rendered by React from request events', (
   assert.match(adminAddMeeting, /gvdg:admin-meeting-create-result/);
   assert.match(adminAddMeeting, /adminLoadMeetings\(\)/);
   assert.doesNotMatch(adminAddMeeting, /mtDate|mtTitle|mtMinutes|mtActions|\$\('adminMeetingForm'\)\.reset/);
-  assert.ok(initAdmin);
-  assert.doesNotMatch(initAdmin, /\$\('adminLeagueForm'\)\.addEventListener|\$\('adminFundraiserForm'\)\.addEventListener|\$\('adminMeetingForm'\)\.addEventListener/);
-  assert.match(initAdmin, /gvdg:admin-league-create-request/);
-  assert.match(initAdmin, /adminAddLeagueFromReact\(event\.detail \|\| \{\}\)/);
-  assert.match(initAdmin, /gvdg:admin-fundraiser-create-request/);
-  assert.match(initAdmin, /adminAddFundraiserFromReact\(event\.detail \|\| \{\}\)/);
-  assert.match(initAdmin, /gvdg:admin-meeting-create-request/);
-  assert.match(initAdmin, /adminAddMeetingFromReact\(event\.detail \|\| \{\}\)/);
+  assert.doesNotMatch(`${html}\n${clubContentController}`, /\$\('adminLeagueForm'\)\.addEventListener|\$\('adminFundraiserForm'\)\.addEventListener|\$\('adminMeetingForm'\)\.addEventListener/);
+  assert.match(clubContentController, /gvdg:admin-league-create-request/);
+  assert.match(clubContentController, /adminAddLeagueFromReact\(event\.detail \|\| \{\}\)/);
+  assert.match(clubContentController, /gvdg:admin-fundraiser-create-request/);
+  assert.match(clubContentController, /adminAddFundraiserFromReact\(event\.detail \|\| \{\}\)/);
+  assert.match(clubContentController, /gvdg:admin-meeting-create-request/);
+  assert.match(clubContentController, /adminAddMeetingFromReact\(event\.detail \|\| \{\}\)/);
   assert.match(main, /import \{ AdminFundraiserForm, AdminLeagueForm, AdminMeetingForm \} from "\.\/club-content-forms\.js"/);
   assert.match(main, /const leagueFormMount = document\.getElementById\("adminLeagueFormReactApp"\)/);
   assert.match(main, /createRoot\(leagueFormMount\)\.render\(h\(AdminLeagueForm\)\)/);

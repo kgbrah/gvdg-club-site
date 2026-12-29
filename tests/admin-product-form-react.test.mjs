@@ -4,11 +4,11 @@ import test from 'node:test';
 
 test('admin product creation form and upload preview are rendered by React from request events', () => {
   const html = `${readFileSync('admin.html', 'utf8')}\n${readFileSync('src/admin-app/admin-controller.js', 'utf8')}`;
+  const shopController = readFileSync('src/admin-app/shop-controller.js', 'utf8');
   const main = readFileSync('src/admin-app/main.js', 'utf8');
   const productForm = readFileSync('src/admin-app/product-form.js', 'utf8');
   const productsList = readFileSync('src/admin-app/products-list.js', 'utf8');
   const cameraCss = readFileSync('camera.css', 'utf8');
-  const initAdmin = html.match(/function initAdmin\(\) \{[\s\S]*?adminLoadEvents\(\);\n            adminLoadCourses\(\);\n            adminLoadLeagues\(\);\n        \}/)?.[0];
 
   assert.match(html, /id="adminProductFormReactApp"/);
   assert.match(html, /href="camera\.css"/);
@@ -16,16 +16,17 @@ test('admin product creation form and upload preview are rendered by React from 
   assert.doesNotMatch(html, /id="psImagePreview"/);
   assert.match(html, /\.admin-product-form-wide \{/);
   assert.match(html, /\.admin-product-image-input \{/);
-  assert.doesNotMatch(html, /function adminAddProduct|function onProductImageFile|function resizeImageToDataUrl|productImageDataUrl|adminProductImagePreviewReactApp|gvdg:admin-product-image-preview/);
+  assert.doesNotMatch(`${html}\n${shopController}`, /function adminAddProduct|function onProductImageFile|function resizeImageToDataUrl|productImageDataUrl|adminProductImagePreviewReactApp|gvdg:admin-product-image-preview/);
   assert.match(cameraCss, /\.gv-camera \{[\s\S]*?z-index: 12000;/);
-  assert.ok(initAdmin);
-  assert.match(initAdmin, /gvdg:admin-product-create-request/);
-  assert.match(initAdmin, /adminCreateProductFromReact\(event\.detail \|\| \{\}\)/);
-  assert.match(initAdmin, /gvdg:admin-product-photo-ready/);
-  assert.match(initAdmin, /gvdg:admin-product-photo-error/);
-  assert.doesNotMatch(initAdmin, /\$\('adminProductForm'\)\.addEventListener|\$\('psImageFile'\)\.addEventListener|\$\('psImage'\)\.addEventListener/);
-  assert.match(html, /adminApi\('\/admin\/shop\/products', \{ method: 'POST', body \}\)/);
-  assert.match(html, /gvdg:admin-product-create-result/);
+  assert.match(html, /import \{ installShopController \} from "\.\/shop-controller\.js"/);
+  assert.match(html, /installShopController\(/);
+  assert.match(shopController, /gvdg:admin-product-create-request/);
+  assert.match(shopController, /adminCreateProductFromReact\(event\.detail \|\| \{\}\)/);
+  assert.match(shopController, /gvdg:admin-product-photo-ready/);
+  assert.match(shopController, /gvdg:admin-product-photo-error/);
+  assert.doesNotMatch(`${html}\n${shopController}`, /\$\('adminProductForm'\)\.addEventListener|\$\('psImageFile'\)\.addEventListener|\$\('psImage'\)\.addEventListener/);
+  assert.match(shopController, /adminApi\('\/admin\/shop\/products', \{ method: 'POST', body \}\)/);
+  assert.match(shopController, /gvdg:admin-product-create-result/);
   assert.match(main, /import \{ AdminProductForm \} from "\.\/product-form\.js"/);
   assert.match(main, /import \{ AdminProductsList \} from "\.\/products-list\.js"/);
   assert.match(main, /const productFormMount = document\.getElementById\("adminProductFormReactApp"\)/);

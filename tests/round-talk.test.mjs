@@ -14,11 +14,11 @@ test("a watcher message lands on the card thread", () => {
   assert.equal(messagePathFromLocation({ search: "?event=12" }), "/events/12/live/messages");
   assert.equal(messagePathFromLocation({ search: "?round=abcd" }), "/rounds/ABCD/live/messages");
   const watch = readFileSync("src/score-app/watch-view.js", "utf8");
-  const card = readFileSync("src/score-app/scorecard-view.js", "utf8");
+  const card = readFileSync("src/score-app/scorecard-tools-sheet.js", "utf8");
   assert.match(watch, /viewer: "watch"/);
   assert.match(card, /viewer: "card"/);
   const actions = card.slice(card.indexOf("function RoundToolActions"), card.indexOf("function RoundTools"));
-  const tools = card.slice(card.indexOf("function RoundTools"), card.indexOf("function HoleHeader"));
+  const tools = card.slice(card.indexOf("function RoundTools"));
   assert.doesNotMatch(actions, /RoundTalk/);
   assert.match(tools, /round-quick-tools[\s\S]*RoundTalk/);
   const quick = tools.slice(0, tools.indexOf('aria-label": "Round tools"'));

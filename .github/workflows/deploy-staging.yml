@@ -19,8 +19,8 @@ jobs:
       HAS_GROQ: ${{ secrets.GROQ_API_KEY != '' }}
       HAS_PDGA_API: ${{ secrets.PDGA_API_USERNAME != '' && secrets.PDGA_API_PASSWORD != '' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -31,8 +31,8 @@ jobs:
         run: npm ci
       - name: Static site tests + build + React QA + hex-lint
         run: |
-          npm test
           npm run build
+          npm test
           npm run qa:react
           node scripts/lint-hex.mjs
       - name: Install dependencies
@@ -60,7 +60,7 @@ jobs:
       # (gvdg-member-auth-staging = the one auth.gvdgclub.com is attached to), so one deploy suffices.
       - name: Apply D1 migrations
         if: ${{ env.HAS_CF_TOKEN == 'true' && env.HAS_CF_ACCOUNT == 'true' }}
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           wranglerVersion: 4.163.0
@@ -70,7 +70,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: Deploy Worker (production — auth.gvdgclub.com)
         if: ${{ env.HAS_CF_TOKEN == 'true' && env.HAS_CF_ACCOUNT == 'true' }}
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           workingDirectory: auth-worker
@@ -83,7 +83,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       - name: Upload admin push keys
         if: ${{ env.HAS_CF_TOKEN == 'true' && env.HAS_CF_ACCOUNT == 'true' && env.HAS_VAPID == 'true' }}
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           workingDirectory: auth-worker
@@ -108,7 +108,7 @@ jobs:
           if [ "$code" != "200" ]; then echo "::warning::GROQ_API_KEY was refused (HTTP $code); voice entry uses OpenRouter until it is fixed."; fi
       - name: Upload voice entry key
         if: ${{ env.HAS_CF_TOKEN == 'true' && env.HAS_CF_ACCOUNT == 'true' && env.HAS_GROQ == 'true' }}
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           workingDirectory: auth-worker
@@ -123,7 +123,7 @@ jobs:
       # official API once these are set; without them the Worker keeps its earlier sources.
       - name: Upload PDGA API login
         if: ${{ env.HAS_CF_TOKEN == 'true' && env.HAS_CF_ACCOUNT == 'true' && env.HAS_PDGA_API == 'true' }}
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           workingDirectory: auth-worker
@@ -139,7 +139,7 @@ jobs:
       # Publish the frontend after its additive schema and API changes are live.
       - name: Deploy static site to Cloudflare Pages
         if: ${{ env.HAS_CF_TOKEN == 'true' && env.HAS_CF_ACCOUNT == 'true' }}
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           wranglerVersion: 4.163.0

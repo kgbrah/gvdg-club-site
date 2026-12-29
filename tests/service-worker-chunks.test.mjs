@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import vm from "node:vm";
@@ -45,7 +45,7 @@ function fakeCaches() {
 }
 
 // Load sw.js as one deployed version whose build listed `chunks`.
-function worker(caches, chunks, { network, now, publicChunks = [] }) {
+function worker(caches, chunks, { network, now, publicChunks = [], scoreChunks = [], adminChunks = [] }) {
   const handlers = new Map();
   const fetched = [];
   const self = {
@@ -62,6 +62,10 @@ function worker(caches, chunks, { network, now, publicChunks = [] }) {
         self.GVDG_MEMBER_CHUNKS = chunks;
       } else if (path === "public-app/sw-chunks.js") {
         self.GVDG_PUBLIC_CHUNKS = publicChunks;
+      } else if (path === "score-app/sw-chunks.js") {
+        self.GVDG_SCORE_CHUNKS = scoreChunks;
+      } else if (path === "admin-app/sw-chunks.js") {
+        self.GVDG_ADMIN_CHUNKS = adminChunks;
       } else {
         throw new Error(`unexpected chunk script: ${path}`);
       }
@@ -204,4 +208,31 @@ test("the members build lists every chunk for the worker and chunks import the p
   const sw = readFileSync("sw.js", "utf8");
   assert.match(sw, /importScripts\("members-app\/sw-chunks\.js"\)/);
   assert.match(sw, /"members-app\/members-app\.js"/);
+  assert.match(sw, /importScripts\("score-app\/sw-chunks\.js"\)/);
+  assert.match(sw, /importScripts\("admin-app\/sw-chunks\.js"\)/);
+});
+
+test("the score and admin builds emit valid sw-chunks manifests and versioned entry imports", () => {
+  const scoreHtml = readFileSync("score.html", "utf8");
+  const scoreQuery = scoreHtml.match(/<script type="module" src="score-app\/score-app\.js(\?v=\d+)"><\/script>/)?.[1];
+  assert.ok(scoreQuery, "score.html loads score-app.js with a ?v= query");
+  if (existsSync("score-app/sw-chunks.js")) {
+    const scoreManifest = readFileSync("score-app/sw-chunks.js", "utf8");
+    const scoreListed = JSON.parse(scoreManifest.slice(scoreManifest.indexOf("["), scoreManifest.lastIndexOf("]") + 1));
+    const scoreFiles = readdirSync("score-app/chunks").filter((name) => name.endsWith(".js")).map((name) => `score-app/chunks/${name}`).sort();
+    assert.deepEqual(scoreListed, scoreFiles);
+    assert.ok(scoreFiles.length > 0);
+    for (const file of scoreFiles) {
+      const code = readFileSync(file, "utf8");
+      for (const match of code.matchAll(/from"\.\.\/score-app\.js([^"]*)"/g)) {
+        assert.equal(match[1], scoreQuery, `${file} must import score-app.js with ${scoreQuery}`);
+      }
+    }
+  }
+
+  const adminManifest = readFileSync("admin-app/sw-chunks.js", "utf8");
+  const adminListed = JSON.parse(adminManifest.slice(adminManifest.indexOf("["), adminManifest.lastIndexOf("]") + 1));
+  const adminFiles = readdirSync("admin-app/chunks").filter((name) => name.endsWith(".js")).map((name) => `admin-app/chunks/${name}`).sort();
+  assert.deepEqual(adminListed, adminFiles);
+  assert.ok(adminFiles.length > 0);
 });

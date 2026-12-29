@@ -29,7 +29,15 @@ function scoreMainSource() {
 }
 
 function scoreControllerSource() {
-  return readFileSync('src/score-app/score-controller.js', 'utf8');
+  return [
+    'src/score-app/score-controller.js',
+    'src/score-app/score-recovery-controller.js',
+    'src/score-app/score-live-sync.js',
+    'src/score-app/score-auth-controller.js',
+    'src/score-app/score-finish-controller.js',
+    'src/score-app/score-round-setup-controller.js',
+    'src/score-app/score-share-watch-controller.js',
+  ].map((p) => readFileSync(p, 'utf8')).join('\n');
 }
 
 function scoreViewModelSource() {
@@ -37,7 +45,7 @@ function scoreViewModelSource() {
 }
 
 function scoreControllerSetupSource() {
-  const source = scoreControllerSource();
+  const source = readFileSync('src/score-app/score-round-setup-controller.js', 'utf8');
   const start = source.indexOf('async function renderLayoutPick(course)');
   const end = source.indexOf('async function addGuestPrompt()');
   assert.notEqual(start, -1, 'renderLayoutPick function should exist');
@@ -46,25 +54,23 @@ function scoreControllerSetupSource() {
 }
 
 function scoreControllerAuthSource() {
-  const source = scoreControllerSource();
+  const source = readFileSync('src/score-app/score-auth-controller.js', 'utf8');
   const start = source.indexOf('// ---------- passkey login + forced PIN change');
-  const end = source.indexOf('function holeMeta(idx)');
   assert.notEqual(start, -1, 'auth section should exist');
-  assert.notEqual(end, -1, 'hole meta should follow auth section');
-  return source.slice(start, end);
+  return source.slice(start);
 }
 
 function scoreControllerStatusSource() {
-  const source = scoreControllerSource();
+  const source = readFileSync('src/score-app/score-controller.js', 'utf8');
   const start = source.indexOf('function renderStatusView(props)');
-  const end = source.indexOf('// ---------- passkey login + forced PIN change');
+  const end = source.indexOf('function holeMeta(idx)');
   assert.notEqual(start, -1, 'status section should exist');
-  assert.notEqual(end, -1, 'auth section should follow status section');
+  assert.notEqual(end, -1, 'hole meta should follow status section');
   return source.slice(start, end);
 }
 
 function scoreControllerNotificationSource() {
-  const source = scoreControllerSource();
+  const source = readFileSync('src/score-app/score-controller.js', 'utf8');
   const start = source.indexOf('function toast(msg)');
   const end = source.indexOf('function setShellHeader(nextHeader)');
   assert.notEqual(start, -1, 'notification section should exist');
@@ -81,7 +87,15 @@ function scoreManagePlayersSource() {
 }
 
 function scorecardViewSource() {
-  return readFileSync('src/score-app/scorecard-view.js', 'utf8');
+  return [
+    'src/score-app/scorecard-view.js',
+    'src/score-app/scorecard-stats.js',
+    'src/score-app/scorecard-tools-sheet.js',
+    'src/score-app/scorecard-media.js',
+    'src/score-app/scorecard-pad.js',
+    'src/score-app/scorecard-finish.js',
+    'src/score-app/scorecard-preview.js',
+  ].map((p) => readFileSync(p, 'utf8')).join('\n');
 }
 
 function scoreWeatherSource() {
@@ -93,7 +107,7 @@ function scoreUdiscExportSource() {
 }
 
 function scoreControllerLeaderboardSource() {
-  const source = scoreControllerSource();
+  const source = readFileSync('src/score-app/score-finish-controller.js', 'utf8');
   const start = source.indexOf('// ---------- leaderboard sheet ----------');
   const end = source.indexOf('async function agreeFinish(');
   assert.notEqual(start, -1, 'leaderboard section should exist');
@@ -102,20 +116,18 @@ function scoreControllerLeaderboardSource() {
 }
 
 function scoreControllerManagePlayersSource() {
-  const source = scoreControllerSource();
+  const source = readFileSync('src/score-app/score-round-setup-controller.js', 'utf8');
   const start = source.indexOf('// Manage players: remove someone');
-  const end = source.indexOf('function shareRound()');
   assert.notEqual(start, -1, 'manage players section should exist');
-  assert.notEqual(end, -1, 'share round should follow manage players section');
-  return source.slice(start, end);
+  return source.slice(start);
 }
 
 function scoreControllerHoleSource() {
-  const source = scoreControllerSource();
+  const source = readFileSync('src/score-app/score-controller.js', 'utf8');
   const start = source.indexOf('function liveTeeSignView(h, players)');
-  const end = source.indexOf('// ---------- leaderboard sheet ----------');
+  const end = source.indexOf('// ---------- boot & card loading ----------');
   assert.notEqual(start, -1, 'scorecard section should exist');
-  assert.notEqual(end, -1, 'leaderboard section should follow scorecard section');
+  assert.notEqual(end, -1, 'boot section should follow scorecard section');
   return source.slice(start, end);
 }
 
@@ -224,19 +236,19 @@ test('createRound sends explicit live scoring config defaults and selections', (
   assert.match(setup, /data-handicap/);
   assert.match(setup, /Handicap scoring/);
   assert.match(legacy, /handicap: liveScoringConfig\.handicap === true/);
-  assert.match(readFileSync('src/score-app/score-controller.js', 'utf8'), /handicapScoringEnabled/);
+  assert.match(scoreControllerSource(), /handicapScoringEnabled/);
   assert.match(setup, /onCreate\(\{ \.\.\.selected, code \}\)/);
   assert.match(setup, /htmlFor: "roundCode"/);
   assert.match(legacy, /const liveScoringConfig = config \|\| defaultLiveScoringConfig\(\);/);
   assert.match(legacy, /if \(requested\) body\.code = requested;/);
-  assert.match(readFileSync('src/score-app/score-controller.js', 'utf8'), /import \{ resolveApiBase \} from "\.\.\/shared\/api-base\.js"/);
+  assert.match(scoreControllerSource(), /import \{ resolveApiBase \} from "\.\.\/shared\/api-base\.js"/);
 });
 
 test('score setup screens are React-owned without legacy DOM fallbacks', () => {
   const legacy = scoreControllerSetupSource();
   const setup = scoreSetupSource();
   const main = scoreMainSource();
-  const controller = readFileSync('src/score-app/score-controller.js', 'utf8');
+  const controller = scoreControllerSource();
   assert.match(controller, /renderScoreBody\('setup', props\)/);
   assert.match(main, /ScoreSetupFlow/);
   assert.match(setup, /Watch this round/);
@@ -254,7 +266,7 @@ test('score auth screens are React-owned without legacy DOM fallbacks', () => {
   const auth = scoreAuthSource();
   const main = scoreMainSource();
   const legacy = scoreControllerAuthSource();
-  const controller = readFileSync('src/score-app/score-controller.js', 'utf8');
+  const controller = scoreControllerSource();
   assert.match(controller, /renderScoreBody\('auth', props\)/);
   assert.match(main, /ScoreAuthFlow/);
   assert.match(auth, /function OpenPlayView\(props\)/);
@@ -293,7 +305,7 @@ test('score status screens are React-owned without legacy message DOM fallbacks'
   const status = scoreStatusSource();
   const main = scoreMainSource();
   const legacy = scoreControllerStatusSource();
-  const controller = readFileSync('src/score-app/score-controller.js', 'utf8');
+  const controller = scoreControllerSource();
   assert.match(controller, /renderScoreBody\('status', props\)/);
   assert.match(main, /StatusView/);
   assert.match(status, /function LoadingView\(\)/);
@@ -311,7 +323,7 @@ test('score notifications are React-owned without legacy body DOM fallbacks', ()
   const html = readFileSync('score.html', 'utf8');
   const notifications = scoreNotificationsSource();
   const legacy = scoreControllerNotificationSource();
-  const controller = readFileSync('src/score-app/score-controller.js', 'utf8');
+  const controller = scoreControllerSource();
   assert.match(html, /id="scoreReactNotificationsApp"/);
   assert.match(controller, /createScoreNotificationsRenderer\(\)/);
   assert.match(legacy, /notifications\.showToast\(msg\)/);
@@ -332,7 +344,7 @@ test('score notifications are React-owned without legacy body DOM fallbacks', ()
 test('score dialogs replace native score prompts and confirms', () => {
   const html = readFileSync('score.html', 'utf8');
   const dialogs = scoreDialogsSource();
-  const controller = readFileSync('src/score-app/score-controller.js', 'utf8');
+  const controller = scoreControllerSource();
   assert.match(html, /id="scoreReactDialogsApp"/);
   assert.match(controller, /createScoreDialogRenderer\(\)/);
   assert.match(controller, /dialogs\.prompt\(\{/);
@@ -349,7 +361,7 @@ test('score dialogs replace native score prompts and confirms', () => {
 
 test('score shell owns topbar state without legacy DOM mutations', () => {
   const main = scoreMainSource();
-  const controller = readFileSync('src/score-app/score-controller.js', 'utf8');
+  const controller = scoreControllerSource();
   assert.match(main, /const \[header, setHeader\] = React\.useState/);
   assert.match(main, /const \[bodyView, setBodyView\] = React\.useState/);
   assert.match(main, /function ScoreBody\(\{ view \}\)/);
@@ -371,7 +383,7 @@ test('score shell owns topbar state without legacy DOM mutations', () => {
 });
 
 test('player score page supports pair target rows and target-id offline replay', () => {
-  const source = readFileSync('src/score-app/score-controller.js', 'utf8');
+  const source = scoreControllerSource();
   const viewModel = scoreViewModelSource();
   assert.match(viewModel, /export function scoreRows\(state\)/);
   assert.match(viewModel, /target\.type === "pair"/);
@@ -680,8 +692,8 @@ test('player leaderboard renders matchplay and pair labels without primary to-pa
   assert.match(source, /puttingScorecardMakes\(standing\.scorecard\)/);
   assert.match(source, /colSpan: isPutting \? 5 : 4/);
   assert.match(source, /Club handicap\. Net is your start plus this round\./);
-  assert.match(readFileSync('src/score-app/score-controller.js', 'utf8'), /\/layouts\/' \+ id \+ '\/handicaps'/);
-  assert.match(readFileSync('src/score-app/score-controller.js', 'utf8'), /decorateStandings/);
+  assert.match(scoreControllerSource(), /\/layouts\/' \+ id \+ '\/handicaps'/);
+  assert.match(scoreControllerSource(), /decorateStandings/);
   assert.ok(source.includes('standing.members.join(" / ")'));
   assert.match(source, /from "\.\.\/shared\/match-status\.js"/);
   assert.match(source, /displayMatchStatus\(standing\.match\)/);
@@ -691,17 +703,17 @@ test('player leaderboard renders matchplay and pair labels without primary to-pa
   assert.match(source, /hole\.strokes \+ "\/" \+ attempts/);
   assert.match(source, /clipsForStanding\(clips, standing, clipGeneration\)/);
   assert.match(source, /HighlightClipList/);
-  assert.match(readFileSync('src/score-app/score-controller.js', 'utf8'), /onHole: function \(holeNumber\)/);
+  assert.match(scoreControllerSource(), /onHole: function \(holeNumber\)/);
   assert.match(readFileSync('src/score-app/watch-view.js', 'utf8'), /onHole: focusHole/);
   assert.match(readFileSync('src/score-app/watch-view.js', 'utf8'), /h\(LeaderboardTable/);
-  assert.match(readFileSync('src/score-app/score-controller.js', 'utf8'), /Pair changes are blocked after scoring starts/);
+  assert.match(scoreControllerSource(), /Pair changes are blocked after scoring starts/);
 });
 
 test('player leaderboard sheet is React-owned without legacy overlay DOM construction', () => {
   const legacy = scoreControllerLeaderboardSource();
   const leaderboard = scoreLeaderboardSource();
   const sharedUdisc = scoreUdiscExportSource();
-  const controller = readFileSync('src/score-app/score-controller.js', 'utf8');
+  const controller = scoreControllerSource();
   const html = readFileSync('score.html', 'utf8');
   assert.match(html, /id="scoreReactLeaderboardSheetApp"/);
   assert.match(legacy, /createLeaderboardSheetRenderer\(\)/);
@@ -751,7 +763,7 @@ test('scorecard view is React-owned without legacy hole DOM construction', () =>
   const legacy = scoreControllerHoleSource();
   const scorecard = scorecardViewSource();
   const main = scoreMainSource();
-  const controller = readFileSync('src/score-app/score-controller.js', 'utf8');
+  const controller = scoreControllerSource();
   assert.match(controller, /renderScoreBody\('scorecard', \{/);
   assert.match(controller, /buildScorecardViewState\(\{/);
   assert.match(main, /ScorecardView/);
@@ -1162,7 +1174,7 @@ test('stepper minus from blank sets birdie; minus from 1 clears the hole', async
 });
 
 test('live CTP and ace pot strip uses public event reads without scoring writes', () => {
-  const controller = readFileSync('src/score-app/score-controller.js', 'utf8');
+  const controller = scoreControllerSource();
   const scorecard = scorecardViewSource();
   const watch = readFileSync('src/score-app/watch-view.js', 'utf8');
   const pots = readFileSync('src/score-app/pots-strip.js', 'utf8');
@@ -1186,7 +1198,7 @@ test('live CTP and ace pot strip uses public event reads without scoring writes'
 });
 
 test('spectator watch mode loads the public snapshot and never joins the card', () => {
-  const controller = readFileSync('src/score-app/score-controller.js', 'utf8');
+  const controller = scoreControllerSource();
   const main = scoreMainSource();
   const watch = readFileSync('src/score-app/watch-view.js', 'utf8');
   const shared = readFileSync('src/shared/live-watch.js', 'utf8');
@@ -1274,7 +1286,7 @@ test("hole maps overlay a landing-zone heatmap of saved marked lies", () => {
   const holeMap = readFileSync("src/shared/hole-map.js", "utf8");
   const heatmap = readFileSync("src/shared/hole-heatmap.js", "utf8");
   const html = readFileSync("score.html", "utf8");
-  const scorecard = readFileSync("src/score-app/scorecard-view.js", "utf8");
+  const scorecard = scorecardViewSource();
   const watch = readFileSync("src/score-app/watch-view.js", "utf8");
   const controller = scoreControllerSource();
   assert.match(holeMap, /useHoleHeatmap/);
@@ -1338,7 +1350,7 @@ test('live scoring disc uses the member plastic from profile prefs', () => {
 });
 
 test('score weather strip is React-owned without legacy DOM replacement', () => {
-  const controller = readFileSync('src/score-app/score-controller.js', 'utf8');
+  const controller = scoreControllerSource();
   const scorecard = scorecardViewSource();
   const weather = scoreWeatherSource();
   const sharedWeather = readFileSync('src/shared/weather-model.js', 'utf8');

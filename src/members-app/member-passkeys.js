@@ -65,9 +65,19 @@ export function createPasskeyController({ api, showMembersContent, showPinChange
         clientExtensionResults: credential.getClientExtensionResults ? credential.getClientExtensionResults() : {},
       };
       const verifyResponse = await api("/webauthn/register/verify", { method: "POST", token, body });
-      setPasskeyState({
-        message: verifyResponse.ok ? "Passkey added - use it to log in next time." : "Could not add passkey. Please try again.",
-      });
+      if (verifyResponse.ok) {
+        setPasskeyState({
+          message: "Passkey added - use it to log in next time.",
+          refresh: Date.now(),
+        });
+      } else {
+        const err = await verifyResponse.json().catch(() => ({}));
+        setPasskeyState({
+          message: err.error === "too_many_passkeys"
+            ? "You have reached the 10-passkey limit. Remove an old passkey first."
+            : "Could not add passkey. Please try again.",
+        });
+      }
     } catch (error) {
       setPasskeyState({
         message: error?.name === "NotAllowedError" ? "Passkey setup cancelled." : "Could not add passkey.",

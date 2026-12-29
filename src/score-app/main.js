@@ -4,11 +4,13 @@ import { CircleHelp, Moon, Sun, Trophy, UsersRound } from "lucide-react";
 
 import { startScoreApp } from "./score-controller.js";
 import { ScoreAuthFlow, ApplyForClubLogin } from "./auth-flow.js";
-import { ScorecardView, SoloScorecardPreview } from "./scorecard-view.js";
+import { ScorecardView } from "./scorecard-view.js";
 import { OfflineRoundView, offlineScoreRoute } from "./offline-round-view.js";
-import { ScoreSetupFlow } from "./setup-flow.js";
 import { StatusView } from "./status-view.js";
-import { WatchView } from "./watch-view.js";
+
+const ScoreSetupFlow = React.lazy(() => import("./setup-flow.js").then((m) => ({ default: m.ScoreSetupFlow })));
+const WatchView = React.lazy(() => import("./watch-view.js").then((m) => ({ default: m.WatchView })));
+const SoloScorecardPreview = React.lazy(() => import("./scorecard-preview.js").then((m) => ({ default: m.SoloScorecardPreview })));
 import { InstallCoachBanner } from "../shared/install-coach-ui.js";
 import { CrottsWidget, requestCrottsHelp } from "../shared/crotts-widget.js";
 import { usePlayerThemeSession } from "../shared/player-theme-chrome.js";
@@ -212,8 +214,9 @@ function ScoreShell() {
         h(ApplyForClubLogin, { className: "btn secondary", key: "link" }),
       ])
       : null,
-    h("main", { key: "main", id: "app" }, previewSolo ? h(SoloScorecardPreview)
-      : offline ? h(OfflineRoundView, { route: offline, onScoring: setOfflineScoring }) : h(ScoreBody, { view: bodyView })),
+    h("main", { key: "main", id: "app" }, h(React.Suspense, { fallback: h(StatusView, { mode: "loading" }) },
+      previewSolo ? h(SoloScorecardPreview)
+        : offline ? h(OfflineRoundView, { route: offline, onScoring: setOfflineScoring }) : h(ScoreBody, { view: bodyView }))),
     h(CrottsWidget, { key: "help" }),
   ]);
 }

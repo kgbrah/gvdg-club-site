@@ -65,7 +65,7 @@ function geoMessage(error) {
   return "Couldn't read GPS from this device.";
 }
 
-function WorkdayCard({ workday, busyId, onPatch, onVerifyAll, onVerifyOne, onSetParticipantStatus }) {
+function WorkdayCard({ workday, busyId, onPatch, onVerifyAll, onVerifyOne, onUnverifyOne, onDelete, onSetParticipantStatus }) {
   const [note, setNote] = React.useState("");
   const busy = busyId === workday.id;
   const participants = Array.isArray(workday.participants) ? workday.participants : [];
@@ -95,22 +95,22 @@ function WorkdayCard({ workday, busyId, onPatch, onVerifyAll, onVerifyOne, onSet
       ? `GPS check-in radius: ${Number(workday.radiusFt || 2000).toLocaleString()} ft · ${workday.signupCount} signed up · ${workday.verifiedCount} verified`
       : `No GPS pin saved yet · ${workday.signupCount} signed up · ${workday.verifiedCount} verified`),
     workday.description ? h("p", { className: "al-note admin-workday-desc", key: "desc" }, workday.description) : null,
-    isOpen ? h("div", { className: "admin-action-grid admin-workday-actions", key: "actions" }, [
-      workday.status === "open" ? h("button", {
+    h("div", { className: "admin-action-grid admin-workday-actions", key: "actions" }, [
+      isOpen && workday.status === "open" ? h("button", {
         className: "admin-btn secondary",
         disabled: busy,
         key: "activate",
         onClick: () => void onPatch(workday.id, { status: "active" }),
         type: "button",
       }, "Open check-in now") : null,
-      gpsPending > 0 ? h("button", {
+      isOpen && gpsPending > 0 ? h("button", {
         className: "admin-btn",
         disabled: busy,
         key: "verify-all",
         onClick: () => void onVerifyAll(workday.id),
         type: "button",
       }, `Verify all GPS check-ins (${gpsPending})`) : null,
-      h("button", {
+      isOpen ? h("button", {
         className: "admin-btn secondary",
         disabled: busy,
         key: "complete",
@@ -126,8 +126,8 @@ function WorkdayCard({ workday, busyId, onPatch, onVerifyAll, onVerifyOne, onSet
           void onPatch(workday.id, { status: "completed" });
         },
         type: "button",
-      }, "Complete workday"),
-      h("button", {
+      }, "Complete workday") : null,
+      isOpen ? h("button", {
         className: "admin-btn danger",
         disabled: busy,
         key: "cancel",
@@ -141,8 +141,15 @@ function WorkdayCard({ workday, busyId, onPatch, onVerifyAll, onVerifyOne, onSet
           if (ok) void onPatch(workday.id, { status: "cancelled" });
         },
         type: "button",
-      }, "Cancel workday"),
-    ].filter(Boolean)) : null,
+      }, "Cancel workday") : null,
+      h("button", {
+        className: "admin-btn secondary",
+        disabled: busy,
+        key: "delete",
+        onClick: () => void onDelete(workday),
+        type: "button",
+      }, "Delete workday"),
+    ].filter(Boolean)),
     h("div", { className: "admin-workday-roster", key: "roster" }, [
       h("h4", { className: "al-h", key: "heading" }, `Participants (${participants.length})`),
       participants.length ? h("ul", { className: "admin-workday-list", key: "list" }, participants.map((p) => (
@@ -160,6 +167,23 @@ function WorkdayCard({ workday, busyId, onPatch, onVerifyAll, onVerifyOne, onSet
               : p.status === "checked_in" ? `GPS verified (${p.gpsDistanceFt != null ? `${p.gpsDistanceFt} ft` : "on site"})`
                 : p.status === "no_show" ? "Marked no-show"
                   : "Signed up · awaiting GPS check-in"),
+          p.status === "verified" ? h("div", { className: "admin-action-grid", key: "p-unverify" }, [
+            h("button", {
+              className: "admin-btn secondary",
+              disabled: busy,
+              key: "unverify",
+              onClick: async () => {
+                const ok = await adminConfirm({
+                  title: "Undo karma verification?",
+                  message: `Unverify ${p.memberName} on "${workday.title}" and revoke their +${p.karmaAwarded} workday karma?`,
+                  confirmText: "Unverify",
+                  danger: true,
+                });
+                if (ok) void onUnverifyOne(workday.id, p.memberId);
+              },
+              type: "button",
+            }, "Unverify"),
+          ]) : null,
           isOpen && p.status !== "verified" ? h("div", { className: "admin-action-grid", key: "p-actions" }, [
             p.status === "checked_in" && p.gpsVerified ? h("button", {
               className: "admin-btn",
@@ -382,6 +406,58 @@ export function AdminWorkdaysPanel() {
     else await load({ notifyNeeds: true, fresh: true });
   }
 
+  async function unverifyParticipant(id, memberId) {
+    setBusyId(id);
+    setError("");
+    setNotice("");
+    const res = await apiJson(`/admin/workdays/${id}/participants/${encodeURIComponent(memberId)}/unverify`, {
+      method: "POST",
+      body: {},
+    });
+    setBusyId(null);
+    if (!res.ok) {
+      setError(res.data?.error === "not_verified" ? "Participant is not verified." : "Couldn't undo verification.");
+    } else {
+      const p = res.data?.participant;
+      setNotice(`Unverified ${p?.memberName || "participant"} and revoked workday karma.`);
+      await load({ notifyNeeds: true, fresh: true });
+    }
+  }
+
+  async function deleteWorkday(workday) {
+    const ok = await adminConfirm({
+      title: "Delete workday?",
+      message: `Permanently delete "${workday.title}" and its sign-up list?`,
+      confirmText: "Delete workday",
+      danger: true,
+    });
+    if (!ok) return;
+    setBusyId(workday.id);
+    setError("");
+    setNotice("");
+    let res = await apiJson(`/admin/workdays/${workday.id}`, { method: "DELETE" });
+    if (!res.ok && res.status === 409 && res.data?.error === "workday_has_verified_karma") {
+      setBusyId(null);
+      const count = Number(res.data?.verifiedCount || 0);
+      const forceOk = await adminConfirm({
+        title: "Workday has verified karma",
+        message: `${count} participant${count === 1 ? " has" : "s have"} verified workday karma on "${workday.title}". Force-deleting will revoke that karma permanently.`,
+        confirmText: "Force delete workday",
+        danger: true,
+      });
+      if (!forceOk) return;
+      setBusyId(workday.id);
+      res = await apiJson(`/admin/workdays/${workday.id}?force=1`, { method: "DELETE" });
+    }
+    setBusyId(null);
+    if (!res.ok) {
+      setError("Couldn't delete workday.");
+    } else {
+      setNotice(`Deleted workday "${workday.title}".`);
+      await load({ notifyNeeds: true, fresh: true });
+    }
+  }
+
   const upcoming = workdays.filter((w) => w.status === "open" || w.status === "active");
   const past = workdays.filter((w) => w.status === "completed" || w.status === "cancelled");
 
@@ -488,8 +564,10 @@ export function AdminWorkdaysPanel() {
       ...upcoming.map((workday) => h(WorkdayCard, {
         busyId,
         key: workday.id,
+        onDelete: deleteWorkday,
         onPatch: patchWorkday,
         onSetParticipantStatus: setParticipantStatus,
+        onUnverifyOne: unverifyParticipant,
         onVerifyAll: verifyAllGps,
         onVerifyOne: verifyParticipant,
         workday,
@@ -500,8 +578,10 @@ export function AdminWorkdaysPanel() {
       ...past.map((workday) => h(WorkdayCard, {
         busyId,
         key: workday.id,
+        onDelete: deleteWorkday,
         onPatch: patchWorkday,
         onSetParticipantStatus: setParticipantStatus,
+        onUnverifyOne: unverifyParticipant,
         onVerifyAll: verifyAllGps,
         onVerifyOne: verifyParticipant,
         workday,

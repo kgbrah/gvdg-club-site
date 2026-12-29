@@ -741,13 +741,14 @@ async function verifyRoutes(variant) {
     await heldRow.getByText("Sam Lee - held: no sign-in yet - through 2026").waitFor();
     assert.equal(await heldRow.getByRole("menuitem", { name: "Reissue PIN", includeHidden: true }).count(), 0, "a held account has no sign-in to reset");
     assert.equal(await heldRow.getByRole("menuitem", { name: "Clear lockouts", includeHidden: true }).count(), 0, "a held account has no sign-in to unlock");
+    assert.equal(await heldRow.getByRole("menuitem", { name: "Clear passkeys", includeHidden: true }).count(), 0, "a held account has no passkeys to clear");
     // One tidy row: tier, Renew, Wallet and More; the now-and-then actions are in More.
     const jordanRow = members.locator("[data-admin-member-id='m_jordan']");
     await shot(jordanRow, "member-row-" + variant.name);
     await shot(members.locator("[data-admin-member-id='m_casey']"), "member-row-renew-" + variant.name);
     await jordanRow.locator(".admin-member-more > summary").click();
     const more = jordanRow.getByRole("menu");
-    assert.deepEqual(await more.getByRole("menuitem").allTextContents(), ["Edit details", "Reissue PIN", "Clear lockouts", "Remove member"]);
+    assert.deepEqual(await more.getByRole("menuitem").allTextContents(), ["Edit details", "Reissue PIN", "Clear lockouts", "Clear passkeys", "Remove member"]);
     await jordanRow.scrollIntoViewIfNeeded();
     await shot(page, "member-row-more-" + variant.name);
     // Clear lockouts: one tap lifts wrong-PIN lockouts and "too many tries" limits.

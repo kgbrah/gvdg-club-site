@@ -55,9 +55,11 @@ test('committed route bundles include the matchplay remap', () => {
     'members-app/members-app.js',
     'admin-app/admin-app.js',
   ]) {
-    // The member app's standings and ratings screens are lazily loaded chunks next to the entry.
-    const chunks = path.startsWith('members-app/')
-      ? readdirSync('members-app/chunks').filter((name) => name.endsWith('.js')).map((name) => readFileSync(`members-app/chunks/${name}`, 'utf8'))
+    // Route bundles may place lazy screens in sibling chunks/ directories.
+    const dir = path.split('/')[0];
+    const chunkDir = `${dir}/chunks`;
+    const chunks = existsSync(chunkDir)
+      ? readdirSync(chunkDir).filter((name) => name.endsWith('.js')).map((name) => readFileSync(`${chunkDir}/${name}`, 'utf8'))
       : [];
     const source = [readFileSync(path, 'utf8'), ...chunks].join('\n');
     assert.match(source, remap, path);

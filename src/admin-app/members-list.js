@@ -197,6 +197,17 @@ function AdminMemberRow({ adminCount, currentMemberId, member, members = [] }) {
     dispatchRequest("gvdg:admin-member-renew-request", { member: member.source });
   }
 
+  async function requestClearPasskeys() {
+    const confirmed = await adminConfirm({
+      title: "Clear passkeys",
+      message: `Remove all saved passkeys for ${member.name}? They will still be able to sign in with their PIN.`,
+      confirmText: "Clear passkeys",
+      danger: true,
+    });
+    if (!confirmed) return;
+    dispatchRequest("gvdg:admin-member-clear-passkeys-request", { member: member.source });
+  }
+
   async function requestRemove() {
     const confirmed = await adminConfirm({
       title: "Remove member",
@@ -234,6 +245,10 @@ function AdminMemberRow({ adminCount, currentMemberId, member, members = [] }) {
           member.held || !member.memberId ? null : {
             key: "locks", label: "Clear lockouts", attrs: { "data-admin-clear-locks": member.memberId },
             onSelect: () => dispatchRequest("gvdg:admin-member-clear-locks-request", { member: member.source }),
+          },
+          member.held || !member.memberId ? null : {
+            key: "passkeys", label: "Clear passkeys", attrs: { "data-admin-clear-passkeys": member.memberId },
+            onSelect: requestClearPasskeys,
           },
           { key: "remove", label: "Remove member", danger: true, disabled: removeBlocked || !member.memberId, title: removeTitle, onSelect: requestRemove },
         ].filter(Boolean),

@@ -19,7 +19,7 @@ self.GVDG_MEMBER_CHUNKS = [
   "members-app/chunks/marketplace-panel-BM1u7r0-.js",
   "members-app/chunks/messages-panel-OzkDDBK3.js",
   "members-app/chunks/more-link-CJ4Y6Axe.js",
-  "members-app/chunks/more-page-b1IbOF-I.js",
+  "members-app/chunks/more-page-Zg8m5NSS.js",
   "members-app/chunks/package-search-jZoqJNc3.js",
   "members-app/chunks/personal-play-history-BNHzJBp3.js",
   "members-app/chunks/play-page-C7NBNYEV.js",

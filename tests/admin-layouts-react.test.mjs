@@ -5,12 +5,13 @@ import test from 'node:test';
 test('admin course layouts tab is rendered by React from direct loader events', () => {
   const html = `${readFileSync('admin.html', 'utf8')}\n${readFileSync('src/admin-app/admin-controller.js', 'utf8')}`;
   const layoutsController = readFileSync('src/admin-app/course-layouts-controller.js', 'utf8');
+  const clubContentController = readFileSync('src/admin-app/club-content-controller.js', 'utf8');
   const main = readFileSync('src/admin-app/main.js', 'utf8');
   const manager = readFileSync('src/admin-app/layouts-manager.js', 'utf8');
   const sections = readFileSync('src/admin-app/layouts-sections.js', 'utf8');
   const builder = readFileSync('src/admin-app/layouts-builder.js', 'utf8');
   const model = readFileSync('src/admin-app/layouts-model.js', 'utf8');
-  const adminLoadCourses = html.match(/async function adminLoadCourses\(\) \{[\s\S]*?\n        \}/)?.[0];
+  const adminLoadCourses = clubContentController.match(/async function adminLoadCourses\(\) \{[\s\S]*?\n  \}/)?.[0];
   const adminSwitch = html.match(/function adminSwitch\(tab, detail = \{\}, options = \{\}\) \{[\s\S]*?\n        \}/)?.[0];
   const adminLoadCourseLayouts = layoutsController.match(/async function loadCourseLayouts\(detail\) \{[\s\S]*?async function adminAddLayoutPositionFromReact/)?.[0];
 

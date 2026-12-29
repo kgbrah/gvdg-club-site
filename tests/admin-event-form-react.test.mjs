@@ -4,18 +4,20 @@ import test from 'node:test';
 
 test('admin new event form is rendered by React and saved through bridge events', () => {
   const html = `${readFileSync('admin.html', 'utf8')}\n${readFileSync('src/admin-app/admin-controller.js', 'utf8')}`;
+  const clubContentController = readFileSync('src/admin-app/club-content-controller.js', 'utf8');
   const main = readFileSync('src/admin-app/main.js', 'utf8');
   const eventForm = readFileSync('src/admin-app/event-form.js', 'utf8');
-  const adminLoadCourses = html.match(/async function adminLoadCourses\(\) \{[\s\S]*?\n        \}/)?.[0];
-  const adminLoadLeagues = html.match(/async function adminLoadLeagues\(\) \{[\s\S]*?\n        \}/)?.[0];
-  const aeEditEvent = html.match(/function aeEditEvent\(ev\) \{[\s\S]*?\n        \}/)?.[0];
-  const adminSaveEvent = html.match(/async function adminSaveEventFromReact\(detail\) \{[\s\S]*?\n        \}/)?.[0];
-  const initAdmin = html.match(/function initAdmin\(\) \{[\s\S]*?adminLoadEvents\(\);\n            adminLoadCourses\(\);\n            adminLoadLeagues\(\);\n        \}/)?.[0];
+  const adminLoadCourses = clubContentController.match(/async function adminLoadCourses\(\) \{[\s\S]*?\n  \}/)?.[0];
+  const adminLoadLeagues = clubContentController.match(/async function adminLoadLeagues\(\) \{[\s\S]*?\n  \}/)?.[0];
+  const aeEditEvent = clubContentController.match(/function aeEditEvent\(ev\) \{[\s\S]*?\n  \}/)?.[0];
+  const adminSaveEvent = clubContentController.match(/async function adminSaveEventFromReact\(detail\) \{[\s\S]*?\n  \}/)?.[0];
 
   assert.match(html, /id="adminEventFormReactApp"/);
   assert.doesNotMatch(html, /id="adminCreateForm"[\s\S]*?<select id="aeCourse"/);
-  assert.match(html, /function setAdminEventFormLayoutsState\(state\) \{[\s\S]*new CustomEvent\('gvdg:admin-event-form-layouts', \{ detail: state \}\)/);
-  assert.doesNotMatch(html, /publishAdminState\('eventFormLayouts'/);
+  assert.match(html, /import \{ installClubContentController \} from "\.\/club-content-controller\.js"/);
+  assert.match(html, /installClubContentController\(/);
+  assert.match(clubContentController, /function setAdminEventFormLayoutsState\(state\) \{[\s\S]*new CustomEvent\('gvdg:admin-event-form-layouts', \{ detail: state \}\)/);
+  assert.doesNotMatch(`${html}\n${clubContentController}`, /publishAdminState\('eventFormLayouts'/);
   assert.ok(adminLoadCourses);
   assert.match(adminLoadCourses, /adminCoursesCache = courses/);
   assert.match(adminLoadCourses, /setAdminCoursesListState\(\{ status: 'ready', courses \}\)/);
@@ -31,11 +33,10 @@ test('admin new event form is rendered by React and saved through bridge events'
   assert.match(adminSaveEvent, /adminApi\('\/admin\/events\/' \+ detail\.eventId, \{ method: 'PATCH', body \}\)/);
   assert.match(adminSaveEvent, /adminApi\('\/admin\/events', \{ method: 'POST', body: \{ \.\.\.body, source: 'manual' \} \}\)/);
   assert.match(adminSaveEvent, /gvdg:admin-event-save-result/);
-  assert.ok(initAdmin);
-  assert.match(initAdmin, /gvdg:admin-event-form-layouts-load-request/);
-  assert.match(initAdmin, /gvdg:admin-event-save-request/);
-  assert.match(initAdmin, /gvdg:admin-event-edit-cancel-request/);
-  assert.doesNotMatch(initAdmin, /\$\('adminCreateForm'\)\.addEventListener|\$\('aeCourse'\)\.addEventListener|\$\('aeLayout'\)\.addEventListener|\$\('aeCancelEdit'\)\.addEventListener/);
+  assert.match(clubContentController, /gvdg:admin-event-form-layouts-load-request/);
+  assert.match(clubContentController, /gvdg:admin-event-save-request/);
+  assert.match(clubContentController, /gvdg:admin-event-edit-cancel-request/);
+  assert.doesNotMatch(`${html}\n${clubContentController}`, /\$\('adminCreateForm'\)\.addEventListener|\$\('aeCourse'\)\.addEventListener|\$\('aeLayout'\)\.addEventListener|\$\('aeCancelEdit'\)\.addEventListener/);
 
   assert.match(main, /import \{ AdminEventForm \} from "\.\/event-form\.js"/);
   assert.match(main, /const eventFormMount = document\.getElementById\("adminEventFormReactApp"\)/);

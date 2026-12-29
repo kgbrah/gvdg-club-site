@@ -3,8 +3,17 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 test("a live round can be shared by code and an unmapped hole can be pinned", () => {
-  const view = readFileSync("src/score-app/scorecard-view.js", "utf8");
-  const controller = readFileSync("src/score-app/score-controller.js", "utf8");
+  const view = [
+    "src/score-app/scorecard-view.js",
+    "src/score-app/scorecard-tools-sheet.js",
+    "src/score-app/scorecard-media.js",
+    "src/score-app/scorecard-pad.js",
+  ].map((p) => readFileSync(p, "utf8")).join("\n");
+  const controller = [
+    "src/score-app/score-controller.js",
+    "src/score-app/score-round-setup-controller.js",
+    "src/score-app/score-share-watch-controller.js",
+  ].map((p) => readFileSync(p, "utf8")).join("\n");
   const home = readFileSync("src/members-app/overview-dashboard.js", "utf8");
   assert.match(view, /Invite to score/);
   assert.match(view, /Use Round tools to mark the tee or pin/);

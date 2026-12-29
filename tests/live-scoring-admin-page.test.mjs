@@ -3,13 +3,17 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 function adminPageAndControllerSource() {
-  return `${readFileSync('admin.html', 'utf8')}\n${readFileSync('src/admin-app/admin-controller.js', 'utf8')}`;
+  return `${readFileSync('admin.html', 'utf8')}\n${readFileSync('src/admin-app/admin-controller.js', 'utf8')}\n${readFileSync('src/admin-app/scoring-controller.js', 'utf8')}`;
 }
 
 test('admin live start area sends normalized scoring config', () => {
   const html = adminPageAndControllerSource();
+  const adminController = readFileSync('src/admin-app/admin-controller.js', 'utf8');
   const main = readFileSync('src/admin-app/main.js', 'utf8');
   const panel = readFileSync('src/admin-app/scoring-panel.js', 'utf8');
+
+  assert.match(adminController, /import \{ installScoringController \} from "\.\/scoring-controller\.js"/);
+  assert.match(adminController, /installScoringController\(/);
 
   assert.match(html, /id="adminScoringReactApp"/);
   assert.match(main, /import \{ AdminScoringPanel \} from "\.\/scoring-panel\.js"/);
@@ -43,7 +47,7 @@ test('admin live start area sends normalized scoring config', () => {
 
 test('admin live start stays available when the event is marked live but scoring has not started', () => {
   const html = adminPageAndControllerSource();
-  const scRefresh = html.match(/async function scRefresh\(\) \{[\s\S]*?\n        async function scLoadTeeSignData/ )?.[0];
+  const scRefresh = html.match(/async function scRefresh\(\) \{[\s\S]*?\n\s*async function scLoadTeeSignData/)?.[0];
   assert.match(html, /async function scShowStartControls\(validation\)/);
   assert.match(html, /status: 'start'/);
   assert.ok(scRefresh);

@@ -4,25 +4,26 @@ import test from 'node:test';
 
 test('admin wallet adjustment form is rendered by React from request events', () => {
   const html = `${readFileSync('admin.html', 'utf8')}\n${readFileSync('src/admin-app/admin-controller.js', 'utf8')}`;
+  const shopController = readFileSync('src/admin-app/shop-controller.js', 'utf8');
   const main = readFileSync('src/admin-app/main.js', 'utf8');
   const walletForm = readFileSync('src/admin-app/wallet-form.js', 'utf8');
   const walletRecent = readFileSync('src/admin-app/wallet-recent-list.js', 'utf8');
-  const adminPostWalletAdjustment = html.match(/async function adminPostWalletAdjustmentFromReact\(detail\) \{[\s\S]*?\n        \}/)?.[0];
-  const initAdmin = html.match(/function initAdmin\(\) \{[\s\S]*?adminLoadEvents\(\);\n            adminLoadCourses\(\);\n            adminLoadLeagues\(\);\n        \}/)?.[0];
+  const adminPostWalletAdjustment = shopController.match(/async function adminPostWalletAdjustmentFromReact\(detail\) \{[\s\S]*?\n  \}/)?.[0];
 
   assert.match(html, /id="adminWalletFormReactApp"/);
   assert.doesNotMatch(html, /id="adminWalletForm"|id="waMemberId"|id="waAmount"|id="waNote"/);
-  assert.doesNotMatch(html, /function walletRow\(tx\)|async function adminPostWalletAdjustment\(e\)/);
+  assert.doesNotMatch(`${html}\n${shopController}`, /function walletRow\(tx\)|async function adminPostWalletAdjustment\(e\)/);
   assert.match(html, /\.admin-wallet-form-wide \{/);
+  assert.match(html, /import \{ installShopController \} from "\.\/shop-controller\.js"/);
+  assert.match(html, /installShopController\(/);
   assert.ok(adminPostWalletAdjustment);
   assert.match(adminPostWalletAdjustment, /adminApi\('\/admin\/wallets\/credit', \{ method: 'POST', body \}\)/);
   assert.match(adminPostWalletAdjustment, /gvdg:admin-wallet-adjustment-result/);
   assert.doesNotMatch(adminPostWalletAdjustment, /adminLoadWalletRecent\(\)/);
-  assert.ok(initAdmin);
-  assert.match(initAdmin, /gvdg:admin-wallet-adjustment-request/);
-  assert.match(initAdmin, /adminPostWalletAdjustmentFromReact\(event\.detail \|\| \{\}\)/);
-  assert.doesNotMatch(initAdmin, /if \(tab === 'wallets'\) adminLoadWalletRecent\(\)/);
-  assert.doesNotMatch(initAdmin, /\$\('adminWalletForm'\)\.addEventListener/);
+  assert.match(shopController, /gvdg:admin-wallet-adjustment-request/);
+  assert.match(shopController, /adminPostWalletAdjustmentFromReact\(event\.detail \|\| \{\}\)/);
+  assert.doesNotMatch(`${html}\n${shopController}`, /if \(tab === 'wallets'\) adminLoadWalletRecent\(\)/);
+  assert.doesNotMatch(`${html}\n${shopController}`, /\$\('adminWalletForm'\)\.addEventListener/);
   assert.match(main, /import \{ AdminWalletAdjustmentForm \} from "\.\/wallet-form\.js"/);
   assert.match(main, /const walletFormMount = document\.getElementById\("adminWalletFormReactApp"\)/);
   assert.match(main, /createRoot\(walletFormMount\)\.render\(h\(AdminWalletAdjustmentForm\)\)/);
