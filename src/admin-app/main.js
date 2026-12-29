@@ -7,14 +7,7 @@ import { AdminAuthGate } from "./auth-gate.js";
 import { AdminFundraiserForm, AdminLeagueForm, AdminMeetingForm } from "./club-content-forms.js";
 import { AdminLeagueNightForm } from "./league-night-form.js";
 import { AdminFundraisersList, AdminLeaguesList, AdminMeetingsList } from "./club-content-lists.js";
-import { AdminBagTagsPanel } from "./bag-tags-panel.js";
-import { AdminCommunityPanel } from "./community-panel.js";
-import { AdminMarketplacePanel } from "./marketplace-panel.js";
-import { AdminLostFoundPanel } from "./lost-found-panel.js";
-import { AdminSheetImport } from "./sheet-import-panel.js";
-import { AdminDonationsPanel } from "./donations-panel.js";
 import { AdminCourseForm } from "./course-form.js";
-import { AdminCourseHealth } from "./course-health.js";
 import { AdminCoursesList } from "./courses-list.js";
 import { AdminDataArchiveDestinationForm } from "./data-archive-destination-form.js";
 import { AdminDataArchiveExportControls } from "./data-archive-export-controls.js";
@@ -39,11 +32,10 @@ import { AdminScoringPanel } from "./scoring-panel.js";
 import { AdminOrderControls, AdminProductInventoryControls } from "./shop-controls.js";
 import { AdminTeeSignReviewControls, AdminTeeSignReviewList } from "./tee-sign-review.js";
 import { AdminTodayDashboard } from "./today-dashboard.js";
-import { AdminWorkdaysPanel } from "./workdays-panel.js";
-import { AdminAnnouncementsPanel } from "./announcements-panel.js";
 import { AdminWalletAdjustmentForm } from "./wallet-form.js";
 import { AdminWalletRecentList } from "./wallet-recent-list.js";
-import { AdminWalletBalances } from "./wallet-balances.js";
+import { currentAdminActiveTab } from "./admin-shell-state.js";
+import { destination } from "../shared/app-navigation.js";
 import { startAdminController } from "./admin-controller.js";
 import { CrottsWidget } from "../shared/crotts-widget.js";
 import { renewMemberSession } from "../shared/member-session.js";
@@ -58,6 +50,30 @@ if (import.meta.env.DEV && import.meta.env.VITE_DISABLE_REACT_DEVTOOLS !== "1") 
 }
 
 const h = React.createElement;
+
+function paneKey(tab) {
+  const row = destination("admin", tab);
+  return row ? (row.pane || row.key) : String(tab || "");
+}
+
+function mountLazyPane(elementId, targetPane, loader) {
+  const mount = document.getElementById(elementId);
+  if (!mount) return;
+  let started = false;
+  const activate = () => {
+    if (started) return;
+    started = true;
+    window.removeEventListener("gvdg:admin-active-tab", onTab);
+    void loader().then((Component) => {
+      createRoot(mount).render(h(Component));
+    }).catch(() => { started = false; });
+  };
+  const onTab = (event) => {
+    if (paneKey(event.detail?.tab) === targetPane) activate();
+  };
+  window.addEventListener("gvdg:admin-active-tab", onTab);
+  if (paneKey(currentAdminActiveTab()) === targetPane) activate();
+}
 
 const pageChromeMount = document.getElementById("adminReactPageChromeApp");
 if (pageChromeMount) {
@@ -109,15 +125,8 @@ if (eventFormMount) {
   flushSync(() => createRoot(eventFormMount).render(h(AdminEventForm)));
 }
 
-const donationsMount = document.getElementById("adminDonationsReactApp");
-if (donationsMount) {
-  flushSync(() => createRoot(donationsMount).render(h(AdminDonationsPanel)));
-}
-
-const sheetImportMount = document.getElementById("adminSheetImportReactApp");
-if (sheetImportMount) {
-  flushSync(() => createRoot(sheetImportMount).render(h(AdminSheetImport)));
-}
+mountLazyPane("adminDonationsReactApp", "donations", () => import("./donations-panel.js").then((m) => m.AdminDonationsPanel));
+mountLazyPane("adminSheetImportReactApp", "sheets", () => import("./sheet-import-panel.js").then((m) => m.AdminSheetImport));
 
 const importControlsMount = document.getElementById("adminImportControlsReactApp");
 if (importControlsMount) {
@@ -144,10 +153,7 @@ if (layoutsMount) {
   flushSync(() => createRoot(layoutsMount).render(h(AdminLayoutsManager)));
 }
 
-const courseHealthMount = document.getElementById("adminCourseHealthReactApp");
-if (courseHealthMount) {
-  flushSync(() => createRoot(courseHealthMount).render(h(AdminCourseHealth)));
-}
+mountLazyPane("adminCourseHealthReactApp", "course-health", () => import("./course-health.js").then((m) => m.AdminCourseHealth));
 
 const scoringMount = document.getElementById("adminScoringReactApp");
 if (scoringMount) {
@@ -179,20 +185,9 @@ if (leaguesListMount) {
   flushSync(() => createRoot(leaguesListMount).render(h(AdminLeaguesList)));
 }
 
-const workdaysMount = document.getElementById("adminWorkdaysReactApp");
-if (workdaysMount) {
-  flushSync(() => createRoot(workdaysMount).render(h(AdminWorkdaysPanel)));
-}
-
-const announcementsMount = document.getElementById("adminAnnouncementsReactApp");
-if (announcementsMount) {
-  flushSync(() => createRoot(announcementsMount).render(h(AdminAnnouncementsPanel)));
-}
-
-const bagTagsMount = document.getElementById("adminBagTagsReactApp");
-if (bagTagsMount) {
-  flushSync(() => createRoot(bagTagsMount).render(h(AdminBagTagsPanel)));
-}
+mountLazyPane("adminWorkdaysReactApp", "workdays", () => import("./workdays-panel.js").then((m) => m.AdminWorkdaysPanel));
+mountLazyPane("adminAnnouncementsReactApp", "announcements", () => import("./announcements-panel.js").then((m) => m.AdminAnnouncementsPanel));
+mountLazyPane("adminBagTagsReactApp", "bag-tags", () => import("./bag-tags-panel.js").then((m) => m.AdminBagTagsPanel));
 
 const fundraiserFormMount = document.getElementById("adminFundraiserFormReactApp");
 if (fundraiserFormMount) {
@@ -264,29 +259,15 @@ if (walletRecentMount) {
   flushSync(() => createRoot(walletRecentMount).render(h(AdminWalletRecentList)));
 }
 
-const walletBalancesMount = document.getElementById("adminWalletBalancesReactApp");
-if (walletBalancesMount) {
-  flushSync(() => createRoot(walletBalancesMount).render(h(AdminWalletBalances)));
-}
+mountLazyPane("adminWalletBalancesReactApp", "wallets", () => import("./wallet-balances.js").then((m) => m.AdminWalletBalances));
 const walletFormMount = document.getElementById("adminWalletFormReactApp");
 if (walletFormMount) {
   flushSync(() => createRoot(walletFormMount).render(h(AdminWalletAdjustmentForm)));
 }
 
-const communityMount = document.getElementById("adminCommunityReactApp");
-if (communityMount) {
-  flushSync(() => createRoot(communityMount).render(h(AdminCommunityPanel)));
-}
-
-const marketplaceMount = document.getElementById("adminMarketplaceReactApp");
-if (marketplaceMount) {
-  flushSync(() => createRoot(marketplaceMount).render(h(AdminMarketplacePanel)));
-}
-
-const lostFoundMount = document.getElementById("adminLostFoundReactApp");
-if (lostFoundMount) {
-  flushSync(() => createRoot(lostFoundMount).render(h(AdminLostFoundPanel)));
-}
+mountLazyPane("adminCommunityReactApp", "review-queue", () => import("./community-panel.js").then((m) => m.AdminCommunityPanel));
+mountLazyPane("adminMarketplaceReactApp", "marketplace", () => import("./marketplace-panel.js").then((m) => m.AdminMarketplacePanel));
+mountLazyPane("adminLostFoundReactApp", "lost-found", () => import("./lost-found-panel.js").then((m) => m.AdminLostFoundPanel));
 
 const dataArchiveDestinationFormMount = document.getElementById("adminDataArchiveDestinationFormReactApp");
 if (dataArchiveDestinationFormMount) {
@@ -307,6 +288,8 @@ const dataArchiveExportResultMount = document.getElementById("adminDataArchiveEx
 if (dataArchiveExportResultMount) {
   flushSync(() => createRoot(dataArchiveExportResultMount).render(h(AdminDataArchiveExportResult)));
 }
+
+mountLazyPane("adminAuditLogReactApp", "data-archive", () => import("./audit-log-panel.js").then((m) => m.AdminAuditLogPanel));
 
 const registrationMount = document.getElementById("adminRegistrationReactApp");
 if (registrationMount) {

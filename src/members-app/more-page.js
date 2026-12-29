@@ -23,6 +23,7 @@ import { shownProfilePhoto } from "../shared/profile-photo.js";
 import { PdgaMembershipCard } from "../shared/pdga-membership.js";
 import { ClubMembershipCard } from "./club-membership-card.js";
 import { checkPdgaMembershipAgain, usePdgaMembership } from "./pdga-membership.js";
+import { PasskeysManager, detectPasskeySupport } from "./passkeys-manager.js";
 
 const h = React.createElement;
 const PASSKEY_STATE_EVENT = "gvdg:member-passkey-state";
@@ -50,10 +51,14 @@ function MemberLinkSection({ title, children, ...attributes }) {
 
 function AccountTools() {
   const [supportsPasskeys, setSupportsPasskeys] = React.useState(false);
-  const [passkeyState, setPasskeyState] = React.useState({ busy: false, message: "" });
+  const [passkeyState, setPasskeyState] = React.useState({ busy: false, message: "", refresh: 0 });
 
   React.useEffect(() => {
-    setSupportsPasskeys(typeof window.PublicKeyCredential !== "undefined");
+    let active = true;
+    void detectPasskeySupport().then((ok) => {
+      if (active) setSupportsPasskeys(ok);
+    });
+    return () => { active = false; };
   }, []);
 
   React.useEffect(() => {
@@ -61,6 +66,7 @@ function AccountTools() {
       setPasskeyState((previous) => ({
         busy: typeof event.detail?.busy === "boolean" ? event.detail.busy : previous.busy,
         message: typeof event.detail?.message === "string" ? event.detail.message : previous.message,
+        refresh: typeof event.detail?.refresh === "number" ? event.detail.refresh : previous.refresh,
       }));
     }
 
@@ -82,6 +88,11 @@ function AccountTools() {
         onClick: () => request("gvdg:member-add-passkey-requested"),
       }) : null,
     ]),
+    h(PasskeysManager, {
+      key: "passkey-list",
+      refreshTick: passkeyState.refresh,
+      onStatus: (message) => setPasskeyState((prev) => ({ ...prev, message })),
+    }),
     h("span", { className: "passkey-status", "data-react-passkey-status": passkeyState.message ? "message" : "empty",
       role: "status", "aria-live": "polite", key: "status" }, passkeyState.message),
   ]);

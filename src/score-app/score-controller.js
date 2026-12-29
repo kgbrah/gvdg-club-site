@@ -1,5 +1,3 @@
-import { createLeaderboardSheetRenderer } from "./leaderboard-sheet.js";
-import { createManagePlayersSheetRenderer } from "./manage-players-sheet.js";
 import { createScoreDialogRenderer } from "./dialogs.js";
 import { createScoreNotificationsRenderer } from "./notifications.js";
 import {
@@ -39,8 +37,6 @@ import { readOpenPlayName, readOpenPlayToken, writeOpenPlaySession } from "./ope
 import { buildLivePots, withLiveCtpLeaders } from "../shared/live-pots-model.js";
 import { isLiveWatchRequest, liveRoundCodeFromSearch, liveWatchHref } from "../shared/live-watch.js";
 import { scorerSocketProtocols, spectatorHeaders, spectatorSocketProtocols, watchKeyFromLocation, watchUrl } from "../shared/spectator-link.js";
-import { createSpectatorTransport } from "./spectator-transport.js";
-import { casualReplaySnapshot, watchableLiveSnapshot } from "../shared/casual-replay.js";
 import { holeWinners, winnerColor } from "../shared/matchplay-colors.js";
 import { GPS_WATCH_OPTIONS, gpsErrorPolicy } from "../shared/hole-map-model.js";
 import { createRoundJournal, drainRoundJournal, recoveryResult, resetJournalRetries, roundRecoveryScope } from "./round-recovery.js";
@@ -50,14 +46,6 @@ import {
 import { parseShotRows, shotPoint } from "../shared/shot-ledger.js";
 import { shotLedgerState, statsFromShotLedgers } from "./shot-ledger-model.js";
 import { decodeJwtPayload, notifyScoreAuthChanged } from "../shared/player-theme-session.js";
-import {
-    buildShareCard,
-    canShareFiles,
-    downloadShareFile,
-    shareCardFile,
-    shareCardPng,
-    shareCardText,
-} from "./scorecard-share.js";
 
 export function startScoreApp(options) {
         "use strict";
@@ -527,6 +515,8 @@ export function startScoreApp(options) {
                 });
                 scheduleRecovery(context, at);
             };
+            S.recoverySyncing = true;
+            renderHole();
             recoveryRun = (async () => {
                 try {
                     if (navigator.locks && navigator.locks.request) {
@@ -546,6 +536,8 @@ export function startScoreApp(options) {
             try { await recoveryRun; }
             finally {
                 recoveryRun = null;
+                S.recoverySyncing = false;
+                if (isCurrentRecovery(context)) renderHole();
                 if ((recoveryWake && !recoveryTimer) || (recovery && recovery !== context)) void flushRecovery();
             }
         }
@@ -1200,6 +1192,7 @@ export function startScoreApp(options) {
                 onScore: postScore,
                 clipRecovery: recovery ? { scopeKey: recovery.scope.key, upload: recovery.uploadClip } : null,
                 recoveryItems: S.recoveryItems || [],
+                recoverySyncing: Boolean(S.recoverySyncing),
                 lastSavedLie: S.lastSavedLie,
                 recoveryStorageError: S.recoveryStorageError,
                 recoveryUnavailable: !recovery,
@@ -1233,10 +1226,21 @@ export function startScoreApp(options) {
 
         // ---------- leaderboard sheet ----------
         let lbOpen = false;
-        const leaderboardSheet = createLeaderboardSheetRenderer();
+        let leaderboardSheet = null;
+        let leaderboardSheetLoading = null;
+        function ensureLeaderboardSheet() {
+            if (leaderboardSheet) return Promise.resolve(leaderboardSheet);
+            if (!leaderboardSheetLoading) {
+                leaderboardSheetLoading = import("./leaderboard-sheet.js").then((m) => {
+                    leaderboardSheet = m.createLeaderboardSheetRenderer();
+                    return leaderboardSheet;
+                });
+            }
+            return leaderboardSheetLoading;
+        }
         function openLeaderboard() { lbOpen = true; renderLeaderboard(); }
         if (scoreShell && typeof scoreShell.setLeaderboardHandler === 'function') scoreShell.setLeaderboardHandler(openLeaderboard);
-        function closeLeaderboard() { lbOpen = false; leaderboardSheet.close(); }
+        function closeLeaderboard() { lbOpen = false; if (leaderboardSheet) leaderboardSheet.close(); }
         function boardStandings(rows) {
             if (!handicapScoringEnabled(S.roundConfig)) return Array.isArray(rows) ? rows : [];
             return decorateStandings(rows, S.handicaps);
@@ -1275,6 +1279,10 @@ export function startScoreApp(options) {
             });
         }
         function renderLeaderboard() {
+            if (!leaderboardSheet) {
+                void ensureLeaderboardSheet().then(() => { if (lbOpen) renderLeaderboard(); }).catch(() => {});
+                return;
+            }
             const blockers = finalizeBlockers(S);
             blockers.hint = finishRoundHint(blockers, MODE, S.cardLocked || S.status === 'final');
             leaderboardSheet.render({
@@ -1836,10 +1844,25 @@ export function startScoreApp(options) {
         }
         // Manage players: remove someone who joined by accident, had to leave, or no-showed (casual round).
         let managePlayersOpen = false;
-        const managePlayersSheet = createManagePlayersSheetRenderer();
+        let managePlayersSheet = null;
+        let managePlayersSheetLoading = null;
+        function ensureManagePlayersSheet() {
+            if (managePlayersSheet) return Promise.resolve(managePlayersSheet);
+            if (!managePlayersSheetLoading) {
+                managePlayersSheetLoading = import("./manage-players-sheet.js").then((m) => {
+                    managePlayersSheet = m.createManagePlayersSheetRenderer();
+                    return managePlayersSheet;
+                });
+            }
+            return managePlayersSheetLoading;
+        }
         function openManagePlayers() { managePlayersOpen = true; renderManagePlayers(); }
-        function closeManagePlayers() { managePlayersOpen = false; managePlayersSheet.close(); }
+        function closeManagePlayers() { managePlayersOpen = false; if (managePlayersSheet) managePlayersSheet.close(); }
         function renderManagePlayers() {
+            if (!managePlayersSheet) {
+                void ensureManagePlayersSheet().then(() => { if (managePlayersOpen) renderManagePlayers(); }).catch(() => {});
+                return;
+            }
             managePlayersSheet.render({
                 isDoubles: isDoublesScoring(S),
                 onClose: closeManagePlayers,
@@ -1896,9 +1919,10 @@ export function startScoreApp(options) {
             renderHole();
             toast(p.name + ' removed');
         }
-        function shareRound() {
+        async function shareRound() {
+            const shareMod = await import("./scorecard-share.js");
             const url = shareCardUrl();
-            const model = buildShareCard(S, {
+            const model = shareMod.buildShareCard(S, {
                 now: new Date(),
                 roundCode: "",
                 scorerIndex: currentScorerIndex(),
@@ -1906,24 +1930,24 @@ export function startScoreApp(options) {
             const title = model.course && model.course !== "Disc golf"
                 ? ("GVDG · " + model.course)
                 : "GVDG scorecard";
-            const text = shareCardText(model, url);
-            shareRoundPayload(model, { title: title, text: text, url: url });
+            const text = shareMod.shareCardText(model, url);
+            await shareRoundPayload(shareMod, model, { title: title, text: text, url: url });
         }
         function shareCardUrl() {
             if (ROUND_CODE) return "";
             if (EVENT_ID) return location.origin + location.pathname + "?event=" + EVENT_ID + "&watch=1";
             return location.origin + location.pathname;
         }
-        async function shareRoundPayload(model, payload) {
+        async function shareRoundPayload(shareMod, model, payload) {
             let file = null;
             if (model && model.scored) {
                 try {
-                    file = shareCardFile(await shareCardPng(model), model);
+                    file = shareMod.shareCardFile(await shareMod.shareCardPng(model), model);
                 } catch {
                     file = null;
                 }
             }
-            if (file && canShareFiles(file)) {
+            if (file && shareMod.canShareFiles(file)) {
                 navigator.share({
                     files: [file],
                     title: payload.title,
@@ -1932,7 +1956,7 @@ export function startScoreApp(options) {
                 }).catch(function () {});
                 return;
             }
-            if (file) downloadShareFile(file);
+            if (file) shareMod.downloadShareFile(file);
             if (navigator.share) {
                 navigator.share({ title: payload.title, text: payload.text, ...(payload.url ? { url: payload.url } : {}) }).catch(function () {});
                 if (file) toast("Scorecard saved");
@@ -2025,56 +2049,65 @@ export function startScoreApp(options) {
                 }),
             });
         }
+        let spectatorLoading = null;
         function startWatch() {
             if (spectator) { spectator.retry(); return; }
-            function get(path) {
-                return api(path, { auth: !WATCH_KEY && Boolean(ROUND_CODE), guest: false, headers: spectatorHeaders(WATCH_KEY), timeout: 8500 });
-            }
-            spectator = createSpectatorTransport({
-                fetchSnapshot: async () => {
-                    const response = await get(LIVE);
-                    const data = response.ok ? response.data : null;
-                    if (watchableLiveSnapshot(data)) return { snapshot: data, status: response.status };
-                    if ((ROUND_CODE || WATCH_KEY) && response.ok) {
-                        const results = await get(WATCH_KEY ? '/watch-round/results' : '/rounds/' + ROUND_CODE + '/results');
-                        const replay = casualReplaySnapshot(results.ok ? results.data : null);
-                        return { snapshot: replay, status: results.status };
-                    }
-                    return { status: response.status };
-                },
-                openSocket: () => fieldWatchSocket(new WebSocket(API_BASE.replace(/^http/, 'ws') + LIVE + '/ws',
-                    spectatorSocketProtocols(WATCH_KEY, ROUND_CODE ? scoringToken() : null)), 'spectator'),
-                onState: (next) => {
-                    const changed = next.snapshot !== watchState.snapshot;
-                    watchState = next;
-                    if (changed && next.snapshot) {
-                        const d = next.snapshot;
-                        if (fieldTestOn()) {
-                            fieldRedactNames(fieldRoundNames(d));
-                            fieldLiveUpdate('spectator', d);
+            if (spectatorLoading) return;
+            spectatorLoading = Promise.all([
+                import("./spectator-transport.js"),
+                import("../shared/casual-replay.js"),
+            ]).then(([{ createSpectatorTransport }, { casualReplaySnapshot, watchableLiveSnapshot }]) => {
+                spectatorLoading = null;
+                if (spectator) { spectator.retry(); return; }
+                function get(path) {
+                    return api(path, { auth: !WATCH_KEY && Boolean(ROUND_CODE), guest: false, headers: spectatorHeaders(WATCH_KEY), timeout: 8500 });
+                }
+                spectator = createSpectatorTransport({
+                    fetchSnapshot: async () => {
+                        const response = await get(LIVE);
+                        const data = response.ok ? response.data : null;
+                        if (watchableLiveSnapshot(data)) return { snapshot: data, status: response.status };
+                        if ((ROUND_CODE || WATCH_KEY) && response.ok) {
+                            const results = await get(WATCH_KEY ? '/watch-round/results' : '/rounds/' + ROUND_CODE + '/results');
+                            const replay = casualReplaySnapshot(results.ok ? results.data : null);
+                            return { snapshot: replay, status: results.status };
                         }
-                        S.snap = d;
-                        if (d.viewerAudience) S.watchAudience = d.viewerAudience;
-                        S.status = d.status;
-                        S.courseName = d.courseName || null;
-                        S.layoutName = d.layoutName || null;
-                        S.layoutId = d.layoutId || null;
-                        S.udiscCourseId = d.udiscCourseId || null;
-                        S.roundConfig = d.roundConfig || null;
-                        S.weather = d.weather || null;
-                        assignHoles(Array.isArray(d.holes) ? d.holes : [], d);
-                        ensureHandicaps(S.layoutId);
-                        if (S.pots) S.pots.ctps = withLiveCtpLeaders(S.pots.ctps, d.liveCtps);
-                    } else if (!next.snapshot) {
-                        S.snap = null;
-                        S.watchAudience = null;
-                        S.status = null;
-                    }
-                    renderWatch();
-                },
-            });
-            spectator.start();
-            startPotsPolling();
+                        return { status: response.status };
+                    },
+                    openSocket: () => fieldWatchSocket(new WebSocket(API_BASE.replace(/^http/, 'ws') + LIVE + '/ws',
+                        spectatorSocketProtocols(WATCH_KEY, ROUND_CODE ? scoringToken() : null)), 'spectator'),
+                    onState: (next) => {
+                        const changed = next.snapshot !== watchState.snapshot;
+                        watchState = next;
+                        if (changed && next.snapshot) {
+                            const d = next.snapshot;
+                            if (fieldTestOn()) {
+                                fieldRedactNames(fieldRoundNames(d));
+                                fieldLiveUpdate('spectator', d);
+                            }
+                            S.snap = d;
+                            if (d.viewerAudience) S.watchAudience = d.viewerAudience;
+                            S.status = d.status;
+                            S.courseName = d.courseName || null;
+                            S.layoutName = d.layoutName || null;
+                            S.layoutId = d.layoutId || null;
+                            S.udiscCourseId = d.udiscCourseId || null;
+                            S.roundConfig = d.roundConfig || null;
+                            S.weather = d.weather || null;
+                            assignHoles(Array.isArray(d.holes) ? d.holes : [], d);
+                            ensureHandicaps(S.layoutId);
+                            if (S.pots) S.pots.ctps = withLiveCtpLeaders(S.pots.ctps, d.liveCtps);
+                        } else if (!next.snapshot) {
+                            S.snap = null;
+                            S.watchAudience = null;
+                            S.status = null;
+                        }
+                        renderWatch();
+                    },
+                });
+                spectator.start();
+                startPotsPolling();
+            }).catch(() => { spectatorLoading = null; });
         }
         function watchRoundCode(value) {
             const code = cleanRoundCode(value);

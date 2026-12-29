@@ -238,12 +238,19 @@ body.score-glove #scoreRoot main#app { padding: 0; }
   padding: .42rem .62rem;
   font-size: .82rem;
 }
+.card-sync-summary {
+  display: flex;
+  align-items: stretch;
+  gap: .35rem;
+  width: 100%;
+}
 .card-sync-trigger {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: .35rem;
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
   min-height: 44px;
   padding: .22rem .55rem;
   background: var(--bg-secondary);
@@ -254,7 +261,43 @@ body.score-glove #scoreRoot main#app { padding: 0; }
   text-align: start;
   cursor: pointer;
 }
-.card-sync-trigger:focus-visible { outline-offset: -3px; }
+.card-sync-label {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  min-width: 0;
+}
+.card-sync-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex: 0 0 auto;
+  background: var(--accent);
+}
+.card-sync-summary[data-sync-state="error"] .card-sync-dot {
+  background: var(--over);
+}
+.card-sync-summary[data-sync-state="syncing"] .card-sync-dot {
+  background: var(--secondary);
+}
+.card-sync-retry {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: .22rem .65rem;
+  background: var(--secondary);
+  border: 1px solid var(--secondary);
+  border-radius: .45rem;
+  color: white;
+  font: 700 .76rem/1.15 var(--score-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.card-sync-retry:disabled {
+  opacity: .65;
+  cursor: default;
+}
+.card-sync-trigger:focus-visible,
+.card-sync-retry:focus-visible { outline-offset: -3px; }
 .score-sync-sheet ul { padding-inline-start: 1.1rem; }
 .score-sync-sheet li .btn { width: auto; margin: .25rem 0 .5rem; }
 

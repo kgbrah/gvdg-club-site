@@ -23,6 +23,9 @@ export interface StoredCredential {
   publicKey: string; // base64url COSE public key
   counter: number;
   transports?: string[];
+  name?: string;
+  createdAt?: number;
+  lastUsedAt?: number;
 }
 
 export interface WebAuthnEnv {
@@ -67,11 +70,29 @@ export async function removeCredential(kv: KVLike, memberId: string, id: string)
   return true;
 }
 
+export async function renameCredential(kv: KVLike, memberId: string, id: string, rawName: string): Promise<{ ok: boolean; name?: string; error?: string }> {
+  const name = rawName.trim().slice(0, 60);
+  if (!name) return { ok: false, error: "invalid_name" };
+  const list = await getCredentials(kv, memberId);
+  const c = list.find((x) => x.id === id);
+  if (!c) return { ok: false, error: "not_found" };
+  c.name = name;
+  await kv.put(CREDS(memberId), JSON.stringify(list));
+  return { ok: true, name };
+}
+
+const LAST_USED_TOUCH_MS = 60 * 60 * 1000;
+
 export async function updateCredentialCounter(kv: KVLike, memberId: string, id: string, counter: number): Promise<void> {
   const list = await getCredentials(kv, memberId);
   const c = list.find((x) => x.id === id);
-  if (!c || c.counter === counter) return;
+  if (!c) return;
+  const now = Date.now();
+  const counterChanged = c.counter !== counter;
+  const staleUsage = !c.lastUsedAt || now - c.lastUsedAt >= LAST_USED_TOUCH_MS;
+  if (!counterChanged && !staleUsage) return;
   c.counter = counter;
+  c.lastUsedAt = now;
   await kv.put(CREDS(memberId), JSON.stringify(list));
 }
 
@@ -84,6 +105,14 @@ export async function takeChallenge(kv: KVLike, key: string): Promise<string | n
   const v = await kv.get(CHAL(key));
   if (v != null) await kv.delete(CHAL(key));
   return v;
+}
+
+export function getWebAuthnRpId(env: WebAuthnEnv): string {
+  return cfg(env).rpID;
+}
+
+export function encodePasskeyUserId(memberId: string): string {
+  return isoBase64URL.fromUTF8String(memberId);
 }
 
 // --- config -------------------------------------------------------------------
@@ -115,7 +144,7 @@ export async function registrationOptions(env: WebAuthnEnv, memberId: string): P
     rpName,
     rpID,
     userID: new TextEncoder().encode(memberId),
-    userName: member.pdgaNo || member.udisc || member.name,
+    userName: member.pdgaNo || member.udisc || member.email || member.name,
     userDisplayName: member.name,
     attestationType: "none",
     excludeCredentials: existing.map((c) => ({ id: c.id, transports: c.transports as never })),
@@ -157,6 +186,7 @@ export async function registrationVerify(
     publicKey: isoBase64URL.fromBuffer(credential.publicKey),
     counter: credential.counter,
     transports: body.response.transports,
+    createdAt: Date.now(),
   });
   if (!added.ok) return { status: 400, data: { error: added.error || "too_many_passkeys" } };
   return { status: 200, data: { verified: true } };

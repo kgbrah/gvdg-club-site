@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useAccessibleDialog } from "../shared/a11y.js";
 import { parseShotRows } from "../shared/shot-ledger.js";
 import { createLocalRound, MAX_OFFLINE_PLAYERS, OFFLINE_ID, offlineRoundOutcome, offlineTargets } from "../shared/offline-round.js";
+export { offlineScoreRoute } from "./offline-route.js";
 import { coursePackStore } from "../shared/course-packs.js";
 import { SCORE_AUTH_EVENT } from "../shared/player-theme-session.js";
 import { ScorecardView } from "./scorecard-view.js";
@@ -18,17 +19,6 @@ const h = React.createElement;
 const HUB = "score.html?offline=1";
 const CLOSED_CLIP_UPLOAD = async () => null;
 const CLIPS_EVENT = "gvdg:throw-clips";
-
-export function offlineScoreRoute(search) {
-  const params = new URLSearchParams(search);
-  const value = params.get("offline");
-  if (!value) return null;
-  if (value === "1") {
-    const archive = params.get("archive");
-    return /^\d{1,15}$/.test(archive || "") ? { archive } : { packKey: params.get("pack") };
-  }
-  return OFFLINE_ID.test(value) ? { localId: value } : { invalid: true };
-}
 
 const hrefFor = (id) => "score.html?offline=" + id;
 const signInFor = (id) => "score.html?returnToOffline=" + id;

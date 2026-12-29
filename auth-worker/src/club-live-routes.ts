@@ -18,6 +18,7 @@ import { cardFromMine, handleThrowClips } from "./throw-clip-routes.js";
 import { handleRoundMessages } from "./round-message-routes.js";
 import { dropLiveRound, noteLiveRound } from "./course-traffic.js";
 import { sanitizeProfilePhoto } from "./profile-photo.js";
+import { recordAdminAudit } from "./admin-audit.js";
 import { isTournament, type TournamentConfig } from "./tournament-routes.js";
 
 type RosterPlayer = { memberId: string | null; name: string; division: string | null; startingHole: number | null; team: string | null };
@@ -374,6 +375,20 @@ export async function handleClubLive(
     const gate = await adminGate(request, env, origin);
     if (gate instanceof Response) return gate;
 
+    const auditLive = async (res: Response, extra?: Record<string, unknown>) => {
+      if (res.status >= 200 && res.status < 300) {
+        await recordAdminAudit(env, {
+          actorId: gate.adminId,
+          action: `POST /events/${eid}/live/${sub}`,
+          category: "live-scoring",
+          targetId: String(eid),
+          summary: `Live scoring ${sub} on event #${eid}`,
+          meta: extra ?? null,
+        });
+      }
+      return res;
+    };
+
     // Cancel a mis-started round: reset the DO and return the event to "scheduled" so it can be re-started.
     if (sub === "cancel") {
       const r = await stub.fetch("https://do/cancel", { method: "POST", headers: { "X-Auth-Admin": "true" } });
@@ -382,12 +397,12 @@ export async function handleClubLive(
         await db.updateEvent(env.DB, eid, { status: "scheduled" });
         await dropLiveRound(env, "event:" + eid);
       }
-      return json(data, r.status, origin);
+      return auditLive(json(data, r.status, origin));
     }
 
     if (sub === "start") {
       const startBody = (await readJson(request)) ?? {};
-      return startLiveEvent(env, origin, eid, startBody);
+      return auditLive(await startLiveEvent(env, origin, eid, startBody));
     }
     const body = (await readJson(request)) ?? {};
     if (sub === "finalize") {
@@ -397,7 +412,7 @@ export async function handleClubLive(
       const r = await stub.fetch("https://do/finalize", { method: "POST", headers: { "X-Auth-Admin": "true" }, body: JSON.stringify({ ...body, force }) });
       const data = await r.json().catch(() => ({}));
       if (r.status === 200) await dropLiveRound(env, "event:" + eid);
-      return json(data, r.status, origin);
+      return auditLive(json(data, r.status, origin), force ? { force: true } : undefined);
     }
     if (sub === "reopen") {
       const r = await stub.fetch("https://do/reopen", { method: "POST", headers: { "X-Auth-Admin": "true" }, body: "{}" });
@@ -414,7 +429,7 @@ export async function handleClubLive(
           started_at: typeof data.startedAt === "string" && data.startedAt ? data.startedAt : new Date().toISOString(),
         });
       }
-      return json(data, r.status, origin);
+      return auditLive(json(data, r.status, origin));
     }
     if (sub === "add-player") {
       let name = asStr(body.name, 60);
@@ -427,11 +442,11 @@ export async function handleClubLive(
         photo = sanitizeProfilePhoto(m.photo);
       }
       if (!name) return json({ error: "name_required" }, 400, origin);
-      return liveProxy(stub, "/add-player", {
+      return auditLive(await liveProxy(stub, "/add-player", {
         method: "POST",
         headers: { "X-Auth-Admin": "true" },
         body: JSON.stringify({ ...body, name, memberId, photo }),
-      }, origin);
+      }, origin), { name });
     }
     if (sub === "change-layout") {
       const layoutId = asInt(body.layoutId);
@@ -449,9 +464,9 @@ export async function handleClubLive(
       if (r.status === 200) {
         await db.updateEvent(env.DB, eid, { layout_id: layoutId, ...(layout.course_id != null ? { course_id: layout.course_id } : {}) });
       }
-      return json(data, r.status, origin);
+      return auditLive(json(data, r.status, origin), { layoutId });
     }
-    return liveProxy(stub, "/" + sub, { method: "POST", headers: { "X-Auth-Admin": "true" }, body: JSON.stringify(body) }, origin);
+    return auditLive(await liveProxy(stub, "/" + sub, { method: "POST", headers: { "X-Auth-Admin": "true" }, body: JSON.stringify(body) }, origin));
   }
   return json({ error: "not_found" }, 404, origin);
 }

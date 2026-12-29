@@ -1954,3 +1954,112 @@ body.player-theme-glass[data-member-shell="members"] #members :is(.field-tile, .
   color: var(--text-secondary);
   font-size: .84rem;
 }
+
+/* Saved passkeys management list inside Account settings */
+#members .member-passkey-list {
+  margin-top: .65rem;
+  border: 1px solid var(--member-line);
+  border-radius: var(--radius-md);
+  background: var(--member-surface-soft);
+  padding: .65rem .75rem;
+}
+#members .member-passkey-list-head {
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  margin-bottom: .45rem;
+}
+#members .member-passkey-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: .45rem;
+}
+#members .member-passkey-item {
+  border-top: 1px solid var(--member-line);
+  padding-top: .45rem;
+}
+#members .member-passkey-item:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+#members .member-passkey-row {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+}
+#members .member-passkey-icon {
+  color: var(--secondary-text);
+  flex: 0 0 auto;
+}
+#members .member-passkey-copy {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: grid;
+  gap: .1rem;
+}
+#members .member-passkey-copy strong {
+  font-size: .9rem;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#members .member-passkey-copy small {
+  font-size: .78rem;
+  color: var(--text-secondary);
+}
+#members .member-passkey-btns {
+  display: flex;
+  gap: .3rem;
+  flex: 0 0 auto;
+}
+#members .member-passkey-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--member-line);
+  background: var(--member-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+#members .member-passkey-icon-btn.danger {
+  color: var(--danger);
+}
+#members .member-passkey-rename {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  align-items: center;
+}
+#members .member-passkey-input {
+  flex: 1 1 150px;
+  min-width: 0;
+  padding: .42rem .6rem;
+  border-radius: 8px;
+  border: 1px solid var(--member-line);
+  background: var(--member-surface);
+  color: var(--text-primary);
+  font-size: .88rem;
+}
+#members .member-passkey-act {
+  padding: .4rem .7rem;
+  border-radius: 8px;
+  border: 1px solid var(--member-line);
+  background: var(--member-surface);
+  color: var(--text-primary);
+  font-size: .82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+#members .member-passkey-act.primary {
+  background: var(--secondary);
+  border-color: var(--secondary);
+  color: white;
+}

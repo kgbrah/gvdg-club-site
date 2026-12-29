@@ -334,6 +334,26 @@ describe("welcome email + push + in-app flag", () => {
     const m = buildWelcomeEmail({ EXPECTED_ORIGIN: "https://gvdgclub.com" } as unknown as Env, { name: "Nina Newbie", identifier: "123456", events: [] });
     expect(m.html).toContain("Welcome to the club");
     expect(m.text).not.toMatch(/PIN: \d/);
+    const blank = buildWelcomeEmail({ EXPECTED_ORIGIN: "https://gvdgclub.com" } as unknown as Env, { name: "Sam Solo", identifier: "   ", events: [] });
+    expect(blank.html).toContain("<strong>your email address</strong>");
+    expect(blank.text).toContain("your email address");
+  });
+  it("uses email as sign-in identifier in received and welcome emails for email-only applicants", async () => {
+    const env = await makeEnv({ RESEND_API_KEY: "re_key" });
+    const a = ctx();
+    const { data } = await apply(env, { pdgaNo: undefined, udisc: undefined, email: "emailonly@example.com" }, a.c);
+    await Promise.all(a.jobs);
+    const b = ctx();
+    expect((await approve(env, data.application.id, b.c)).status).toBe(200);
+    await Promise.all(b.jobs);
+    const sent = resendCalls();
+    expect(sent).toHaveLength(2);
+    const received = JSON.parse(sent[0]!.body);
+    const welcome = JSON.parse(sent[1]!.body);
+    expect(received.html).toContain("<strong>emailonly@example.com</strong>");
+    expect(received.text).toContain("sign in with emailonly@example.com");
+    expect(welcome.html).toContain("<strong>emailonly@example.com</strong>");
+    expect(welcome.text).toContain("use emailonly@example.com");
   });
   it("blocks private/loopback/metadata push endpoints on application push subscribe and approval send", async () => {
     const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);

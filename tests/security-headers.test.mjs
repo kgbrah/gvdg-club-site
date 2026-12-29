@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import test from "node:test";
+
+test("_headers enforces baseline CSP, COOP, and pins every inline script hash in report-only CSP", () => {
+  const headers = readFileSync("_headers", "utf8");
+  assert.match(headers, /X-Frame-Options:\s*DENY/);
+  assert.match(headers, /X-Content-Type-Options:\s*nosniff/);
+  assert.match(headers, /Referrer-Policy:\s*strict-origin-when-cross-origin/);
+  assert.match(headers, /Cross-Origin-Opener-Policy:\s*same-origin-allow-popups/);
+  assert.match(headers, /Content-Security-Policy:\s*[^\n]*frame-ancestors 'none'/);
+  assert.match(headers, /Content-Security-Policy:\s*[^\n]*object-src 'none'/);
+  assert.match(headers, /Content-Security-Policy:\s*[^\n]*base-uri 'self'/);
+
+  const reportOnly = headers.match(/Content-Security-Policy-Report-Only:\s*([^\n]+)/)?.[1] || "";
+  assert.ok(reportOnly.includes("default-src 'self'"), "report-only CSP defines default-src");
+  assert.ok(reportOnly.includes("script-src 'self'"), "report-only CSP defines script-src");
+
+  const htmlFiles = readdirSync(".").filter((f) => f.endsWith(".html")).sort();
+  for (const file of htmlFiles) {
+    const html = readFileSync(file, "utf8");
+    for (const match of html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)) {
+      const hash = "sha256-" + createHash("sha256").update(match[1], "utf8").digest("base64");
+      assert.ok(reportOnly.includes(`'${hash}'`), `${file} inline script hash '${hash}' must be listed in _headers CSP`);
+    }
+  }
+});
+
+test("GitHub Actions workflows use Node 24 compatible major action versions", () => {
+  const files = readdirSync(".github/workflows").filter((f) => f.endsWith(".yml")).sort();
+  assert.ok(files.length > 0);
+  for (const file of files) {
+    const text = readFileSync(`.github/workflows/${file}`, "utf8");
+    assert.doesNotMatch(text, /actions\/checkout@v[1-4]\b/, `${file} still uses legacy actions/checkout`);
+    assert.doesNotMatch(text, /actions\/setup-node@v[1-4]\b/, `${file} still uses legacy actions/setup-node`);
+    assert.doesNotMatch(text, /actions\/upload-artifact@v[1-4]\b/, `${file} still uses legacy actions/upload-artifact`);
+    assert.doesNotMatch(text, /actions\/setup-java@v[1-4]\b/, `${file} still uses legacy actions/setup-java`);
+    assert.doesNotMatch(text, /cloudflare\/wrangler-action@v[1-3]\b/, `${file} still uses legacy wrangler-action`);
+  }
+});

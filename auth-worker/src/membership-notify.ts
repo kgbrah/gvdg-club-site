@@ -47,16 +47,17 @@ const button = (href: string, label: string) =>
 
 export function buildReceivedEmail(env: Env, opts: { name: string; identifier: string; duesPaid: boolean }): MailMessage {
   const first = opts.name.split(/\s+/)[0] || opts.name;
+  const id = opts.identifier.trim() || "your email address";
   const paidLine = opts.duesPaid ? "We got your $15 dues payment - thank you." : "";
   const html = shell("We got your application",
     p(`Hi ${esc(first)},`) +
     p(`Thanks for applying to the Greenville Disc Golf Club. An admin will review your application shortly and you will get another email when you are approved.${paidLine ? " " + esc(paidLine) : ""}`) +
-    p(`When you are approved, sign in with <strong>${esc(opts.identifier)}</strong> and the PIN you chose on the application.`));
+    p(`When you are approved, sign in with <strong>${esc(id)}</strong> and the PIN you chose on the application.`));
   const text = [
     `Hi ${first},`, "",
     "Thanks for applying to the Greenville Disc Golf Club. An admin will review your application shortly and you will get another email when you are approved." + (paidLine ? " " + paidLine : ""),
     "",
-    `When you are approved, sign in with ${opts.identifier} and the PIN you chose on the application.`,
+    `When you are approved, sign in with ${id} and the PIN you chose on the application.`,
     "", "- Greenville Disc Golf Club",
   ].join("\n");
   return { subject: "We got your GVDG application", html, text };
@@ -64,6 +65,7 @@ export function buildReceivedEmail(env: Env, opts: { name: string; identifier: s
 
 export function buildWelcomeEmail(env: Env, opts: { name: string; identifier: string; events: UpcomingEvent[] }): MailMessage {
   const first = opts.name.split(/\s+/)[0] || opts.name;
+  const id = opts.identifier.trim() || "your email address";
   const url = membersUrl(env);
   const events = opts.events.slice(0, 3);
   const eventsHtml = events.length
@@ -71,14 +73,14 @@ export function buildWelcomeEmail(env: Env, opts: { name: string; identifier: st
     : "";
   const html = shell("Welcome to the club!",
     p(`Hi ${esc(first)}, you are approved - welcome to the Greenville Disc Golf Club.`) +
-    p(`<strong>How to sign in:</strong> use <strong>${esc(opts.identifier)}</strong> and the PIN you chose when you applied.`) +
+    p(`<strong>How to sign in:</strong> use <strong>${esc(id)}</strong> and the PIN you chose when you applied.`) +
     button(url, "Open the member app") +
     p(`<strong>Install the app:</strong> open <a href="${esc(url)}" style="color:#C8410F;">${esc(url.replace(/^https:\/\//, ""))}</a> on your phone and choose "Add to Home Screen" (or "Install app") from your browser menu.`) +
     eventsHtml +
     p(`Say hi to everyone in the <a href="${esc(FACEBOOK_GROUP_URL)}" style="color:#C8410F;">club Facebook group</a>. See you on the course!`));
   const text = [
     `Hi ${first}, you are approved - welcome to the Greenville Disc Golf Club.`, "",
-    `How to sign in: use ${opts.identifier} and the PIN you chose when you applied.`,
+    `How to sign in: use ${id} and the PIN you chose when you applied.`,
     "", `Member app: ${url}`,
     `Install the app: open that link on your phone and choose "Add to Home Screen" (or "Install app") from your browser menu.`,
     ...(events.length ? ["", "Coming up:", ...events.map((e) => `  ${e.name} - ${e.date}`)] : []),
@@ -136,13 +138,13 @@ export async function upcomingEvents(db: D1Like | undefined, limit = 3): Promise
 
 export async function sendApplicationReceived(env: Env, app: { email?: string | null; name: string; pdgaNo: string | null; udisc: string | null }, duesPaid: boolean): Promise<void> {
   if (!app.email) return;
-  await sendMail(env, app.email, buildReceivedEmail(env, { name: app.name, identifier: app.pdgaNo || app.udisc || "", duesPaid }));
+  await sendMail(env, app.email, buildReceivedEmail(env, { name: app.name, identifier: app.pdgaNo || app.udisc || app.email, duesPaid }));
 }
 
 export async function sendWelcome(env: Env, app: { email?: string | null; name: string; pdgaNo: string | null; udisc: string | null }): Promise<void> {
   if (!app.email || !(env as unknown as Cfg).RESEND_API_KEY) return;
   const events = await upcomingEvents(env.DB);
-  await sendMail(env, app.email, buildWelcomeEmail(env, { name: app.name, identifier: app.pdgaNo || app.udisc || "", events }));
+  await sendMail(env, app.email, buildWelcomeEmail(env, { name: app.name, identifier: app.pdgaNo || app.udisc || app.email, events }));
 }
 
 /** One-shot "approved" push to the applicant's stored subscription; the subscription is deleted afterwards
@@ -160,7 +162,7 @@ export async function sendApprovalPush(env: Env, applicationId: string): Promise
         const payload = new TextEncoder().encode(JSON.stringify({
           kind: "member",
           title: "You're approved - welcome to GVDG",
-          body: "Sign in with your PDGA # or UDisc name and the PIN you chose.",
+          body: "Sign in with your email, PDGA #, or UDisc name and the PIN you chose.",
           url: "/gvdg-members.html",
           tag: "membership-approved",
         }));

@@ -13,15 +13,17 @@ import { nextHoleScore, nextPuttingScore, puttingStationRows, relClass, relText,
 import { RECOVERY_SYNC_GRACE_MS, recoveryBannerMode, recoveryItemTimestamp } from "./round-recovery.js";
 import { RoundHighlights, ThrowFilm, useClipRecovery } from "./throw-film.js";
 import { RoundTalk } from "./round-talk.js";
-import { WristScore } from "./wrist-score.js";
-import { RoundSharing, WatchSharingDetails } from "./round-sharing.js";
-import { WatchPairing } from "./watch-pairing.js";
-import { PhoneActivityPairing } from "../shared/phone-activity-view.js";
-import { ShotLedgerPanel } from "./shot-ledger-view.js";
 import { FieldTestBadge, FieldTestToolSwitch } from "./field-test-chip.js";
 import { closeRangeLock, postRangeLock, rangeLockChanged, rangeLockNote, readRangeLockEnabled, writeRangeLockEnabled } from "../shared/range-lock.js";
 import { PdgaCredit } from "../shared/pdga-credit.js";
-import { RoundDonatePrompt } from "../shared/donate-prompt.js";
+
+const WristScore = React.lazy(() => import("./wrist-score.js").then((m) => ({ default: m.WristScore })));
+const RoundSharing = React.lazy(() => import("./round-sharing.js").then((m) => ({ default: m.RoundSharing })));
+const WatchSharingDetails = React.lazy(() => import("./round-sharing.js").then((m) => ({ default: m.WatchSharingDetails })));
+const WatchPairing = React.lazy(() => import("./watch-pairing.js").then((m) => ({ default: m.WatchPairing })));
+const PhoneActivityPairing = React.lazy(() => import("../shared/phone-activity-view.js").then((m) => ({ default: m.PhoneActivityPairing })));
+const ShotLedgerPanel = React.lazy(() => import("./shot-ledger-view.js").then((m) => ({ default: m.ShotLedgerPanel })));
+const RoundDonatePrompt = React.lazy(() => import("../shared/donate-prompt.js").then((m) => ({ default: m.RoundDonatePrompt })));
 
 const h = React.createElement;
 
@@ -462,42 +464,43 @@ function RoundTools(props) {
       },
         h("div", { className: "grab" }),
         h("h2", { id: titleId, className: "section", ref: titleRef, tabIndex: -1 }, shots ? `Shot details · Hole ${props.hole.hole}` : sharing ? "Share watch link" : details ? "Round details" : "Round tools"),
-        sharing ? h(RoundSharing, { api: props.roundSharingApi, onCopyWatch: props.onCopyWatch })
-          : shots ? h(React.Fragment, null,
-          h(ShotLedgerPanel, { key: `${props.scorerIndex}:${props.hole.hole}`, model: props.shotLedger, score: props.ledgerScore,
-            onSave: props.onSaveShots, onDiscard: props.onDiscardRecovery, getFix: props.getShotFix, enableGps: props.enableGps,
-            measured: props.shotMeasurement }),
-          h("button", { type: "button", className: "btn secondary", onClick: backFromLedger }, "Back to round tools"))
-          : details ? h("div", { className: "round-details" },
-            props.roundDetails,
-            h("button", { type: "button", className: "btn secondary", onClick: backFromDetails }, "Back to round tools"))
-          : h(React.Fragment, null,
-            props.roundSharingApi && h(WatchSharingDetails, { api: props.roundSharingApi, onCopyWatch: props.onCopyWatch }),
-            h("div", { className: "round-tools-direct" },
-              h("button", { type: "button", ref: detailsButton, className: "btn secondary", onClick: openDetails },
-                icon(ListChecks), "Round details"),
-              props.onFullScorecard && h("button", { type: "button", className: "btn secondary", onClick: closeThen(props.onFullScorecard) },
-                icon(ClipboardList), "Full scorecard"),
-              props.shotLedger && h("button", { type: "button", ref: ledgerButton, className: "btn secondary", onClick: openLedger },
-                icon(ListChecks), "Shot details")),
-            h(ScorecardOwner, props),
-            h(LostFoundTools, props),
-            (props.onMarkTee || props.onMarkPin) && h("div", { className: "round-tools-direct", role: "group", "aria-label": "Survey this hole" },
-              props.onMarkTee && h("button", { type: "button", className: "btn secondary", onClick: closeThen(props.onMarkTee) }, "Mark tee"),
-              props.onMarkPin && h("button", { type: "button", className: "btn secondary", onClick: closeThen(props.onMarkPin) }, "Mark pin")),
-            props.teeOrderHint && h("details", { className: "round-tools-tee-order" },
-              h("summary", null, "Tee order"), h("p", null, props.teeOrderHint)),
-            h(RoundToolActions, {
-              ...props,
-              onMeasure: closeThen(props.onMeasure), onWrist: closeThen(props.onWrist),
-              onAddPlayer: closeThen(props.onAddPlayer), onManagePlayers: closeThen(props.onManagePlayers),
-            }),
-            props.watchApi && h(WatchPairing, { api: props.watchApi, roundCode: props.roundCode, eventId: props.eventId }),
-            props.phoneActivityApi && h(PhoneActivityPairing, { api: props.phoneActivityApi, ownerId: props.phoneOwnerId, roundCode: props.roundCode, eventId: props.eventId }),
-            h(FieldTestToolSwitch),
-            h("p", { className: "muted round-tools-note" }, props.offline
-              ? "Scores, lies, shots, and clips are saved on this device. Finished rounds can upload to your personal archive."
-              : "Saved scores, lies, and shots sync when connected. Watch pairing and sharing need internet. Distance alerts update while this screen stays active.")),
+        h(React.Suspense, { fallback: null },
+          sharing ? h(RoundSharing, { api: props.roundSharingApi, onCopyWatch: props.onCopyWatch })
+            : shots ? h(React.Fragment, null,
+            h(ShotLedgerPanel, { key: `${props.scorerIndex}:${props.hole.hole}`, model: props.shotLedger, score: props.ledgerScore,
+              onSave: props.onSaveShots, onDiscard: props.onDiscardRecovery, getFix: props.getShotFix, enableGps: props.enableGps,
+              measured: props.shotMeasurement }),
+            h("button", { type: "button", className: "btn secondary", onClick: backFromLedger }, "Back to round tools"))
+            : details ? h("div", { className: "round-details" },
+              props.roundDetails,
+              h("button", { type: "button", className: "btn secondary", onClick: backFromDetails }, "Back to round tools"))
+            : h(React.Fragment, null,
+              props.roundSharingApi && h(WatchSharingDetails, { api: props.roundSharingApi, onCopyWatch: props.onCopyWatch }),
+              h("div", { className: "round-tools-direct" },
+                h("button", { type: "button", ref: detailsButton, className: "btn secondary", onClick: openDetails },
+                  icon(ListChecks), "Round details"),
+                props.onFullScorecard && h("button", { type: "button", className: "btn secondary", onClick: closeThen(props.onFullScorecard) },
+                  icon(ClipboardList), "Full scorecard"),
+                props.shotLedger && h("button", { type: "button", ref: ledgerButton, className: "btn secondary", onClick: openLedger },
+                  icon(ListChecks), "Shot details")),
+              h(ScorecardOwner, props),
+              h(LostFoundTools, props),
+              (props.onMarkTee || props.onMarkPin) && h("div", { className: "round-tools-direct", role: "group", "aria-label": "Survey this hole" },
+                props.onMarkTee && h("button", { type: "button", className: "btn secondary", onClick: closeThen(props.onMarkTee) }, "Mark tee"),
+                props.onMarkPin && h("button", { type: "button", className: "btn secondary", onClick: closeThen(props.onMarkPin) }, "Mark pin")),
+              props.teeOrderHint && h("details", { className: "round-tools-tee-order" },
+                h("summary", null, "Tee order"), h("p", null, props.teeOrderHint)),
+              h(RoundToolActions, {
+                ...props,
+                onMeasure: closeThen(props.onMeasure), onWrist: closeThen(props.onWrist),
+                onAddPlayer: closeThen(props.onAddPlayer), onManagePlayers: closeThen(props.onManagePlayers),
+              }),
+              props.watchApi && h(WatchPairing, { api: props.watchApi, roundCode: props.roundCode, eventId: props.eventId }),
+              props.phoneActivityApi && h(PhoneActivityPairing, { api: props.phoneActivityApi, ownerId: props.phoneOwnerId, roundCode: props.roundCode, eventId: props.eventId }),
+              h(FieldTestToolSwitch),
+              h("p", { className: "muted round-tools-note" }, props.offline
+                ? "Scores, lies, shots, and clips are saved on this device. Finished rounds can upload to your personal archive."
+                : "Saved scores, lies, and shots sync when connected. Watch pairing and sharing need internet. Distance alerts update while this screen stays active."))),
         h("button", { type: "button", className: "btn secondary sheet-close", onClick: close }, "Back to round"),
       )), document.body),
   );
@@ -1400,9 +1403,23 @@ function RecoveryStatus(props) {
     : props.recoveryUnavailable ? "Open online to enable saved edits"
     : failed.length ? failureLabel
     : items.length + (items.length === 1 ? " change awaiting sync" : " changes awaiting sync");
-  return h("section", { className: "card-sync-summary", "aria-label": "Card sync" },
-    h("button", { className: "card-sync-trigger", type: "button", "aria-haspopup": "dialog", "aria-label": label, ref: triggerRef, onClick: () => setOpen(true) },
-      h("span", { role: "status" }, label), icon(ChevronRight)),
+  return h("section", { className: "card-sync-summary", "aria-label": "Card sync", "data-sync-state": failed.length ? "error" : props.recoverySyncing ? "syncing" : "pending" }, [
+    h("button", { className: "card-sync-trigger", key: "trigger", type: "button", "aria-haspopup": "dialog", "aria-label": label, ref: triggerRef, onClick: () => setOpen(true) },
+      h("span", { className: "card-sync-label", role: "status" }, [
+        h("span", { className: "card-sync-dot", "aria-hidden": "true", key: "dot" }),
+        h("span", { key: "text" }, label),
+      ]),
+      icon(ChevronRight)),
+    items.length > 0 && typeof props.onRetryRecovery === "function"
+      ? h("button", {
+        "aria-busy": props.recoverySyncing ? "true" : undefined,
+        className: "card-sync-retry",
+        disabled: Boolean(props.recoverySyncing),
+        key: "retry-pill",
+        onClick: props.onRetryRecovery,
+        type: "button",
+      }, props.recoverySyncing ? "Syncing…" : "Retry sync")
+      : null,
     open && createPortal(h("div", {
       className: "overlay", "data-a11y-overlay": "true", role: "presentation", ref: dialog.overlayRef,
     }, h("section", {
@@ -1414,7 +1431,7 @@ function RecoveryStatus(props) {
       ...content,
       h("button", { className: "btn secondary sheet-close", type: "button", onClick: () => setOpen(false) }, "Back to round"),
     )), document.body),
-  );
+  ]);
 }
 
 export function ScorecardView(props) {
@@ -1643,7 +1660,7 @@ export function ScorecardView(props) {
       h(FinishCard, { key: "finish", finish: props.finish, onOpenFinish: props.onOpenFinish, onShare: props.onShare }),
       // Every 5th finished casual round on this phone: $1 for the club, or No thanks.
       props.finish && props.finish.locked && props.finish.status === "final" && !props.eventId && props.roundCode
-        ? h(RoundDonatePrompt, { key: "donate", roundCode: props.roundCode }) : null,
+        ? h(React.Suspense, { fallback: null, key: "donate" }, h(RoundDonatePrompt, { roundCode: props.roundCode })) : null,
       shortDock ? finishDock : null,
     ]),
     shortDock ? null : finishDock,
@@ -1653,7 +1670,7 @@ export function ScorecardView(props) {
   return h(React.Fragment, null, [
     wrist ? props.offlineStatus : null,
     wrist && showRecovery ? h(RecoveryStatus, { ...props, key: "wrist-recovery" }) : null,
-    wrist ? h(WristScore, {
+    wrist ? h(React.Suspense, { fallback: null, key: "wrist" }, h(WristScore, {
       atEnd: props.atEnd,
       atStart: props.atStart,
       courseName: props.courseName,
@@ -1672,7 +1689,7 @@ export function ScorecardView(props) {
       onPrevious: props.onPrevious,
       onScore,
       onToggleLock,
-    }) : h("div", { className: layoutClass + " score-bottom-layout", key: "glove" }, [
+    })) : h("div", { className: layoutClass + " score-bottom-layout", key: "glove" }, [
       h("div", { className: "score-bottom-course", key: "course" }, [
         weather,
         h("div", { className: "score-glove-stage", key: "stage" }, [

@@ -489,6 +489,21 @@ export function startAdminController() {
             if (eventId !== scEventId) return;
             scSnap = snap;
             if (scSnap.status !== 'live' && scSnap.status !== 'final') {
+                if (scSelectedEvent && scSelectedEvent.status === 'final') {
+                    scSnap = null;
+                    setAdminScoringState({
+                        authBase: AUTH_BASE,
+                        canCancel: false,
+                        canOverride: false,
+                        event: scSelectedEvent,
+                        eventId: String(eventId),
+                        layouts: [],
+                        snap: null,
+                        status: 'final',
+                        teeSignData: scTeeSignData,
+                    });
+                    return;
+                }
                 if (currentAdminRoute().tab === 'results') {
                     setAdminScoringState({ event: scSelectedEvent, eventId: String(eventId), layouts: [], message: 'Results will appear when scoring starts.', status: 'error' });
                     return;
@@ -614,7 +629,7 @@ export function startAdminController() {
                     ok = true;
                     scSnap = await r.json();
                     publishScoringLiveState();
-                    scOpenWs();
+                    scConnectWs();
                     adminMsg('Round reopened for live edits', true);
                     scLoadEvents();
                 } else {
@@ -643,6 +658,89 @@ export function startAdminController() {
                 adminMsg('Unlock failed', false);
             } finally {
                 window.dispatchEvent(new CustomEvent('gvdg:admin-scoring-action-result', { detail: { kind: 'unlock', ok } }));
+            }
+        }
+        async function scAddPlayerFromReact(detail) {
+            let ok = false;
+            try {
+                const body = {
+                    name: detail && detail.name,
+                    startingHole: detail && detail.startingHole,
+                    division: detail && detail.division,
+                };
+                const r = await adminApi('/events/' + scEventId + '/live/add-player', { method: 'POST', body });
+                if (r.ok) {
+                    ok = true;
+                    scSnap = await r.json();
+                    publishScoringLiveState();
+                    adminMsg('Added ' + (body.name || 'player') + ' to live round', true);
+                } else {
+                    const e = await r.json().catch(() => ({}));
+                    adminMsg(e.error === 'already_in_round' ? 'Player is already in this round' : 'Could not add player (' + (e.error || r.status) + ')', false);
+                }
+            } catch {
+                adminMsg('Could not add player', false);
+            } finally {
+                window.dispatchEvent(new CustomEvent('gvdg:admin-scoring-action-result', { detail: { kind: 'add-player', ok } }));
+            }
+        }
+        async function scMoveCardFromReact(detail) {
+            let ok = false;
+            try {
+                const body = { index: detail && detail.index, startingHole: detail && detail.startingHole };
+                const r = await adminApi('/events/' + scEventId + '/live/move-card', { method: 'POST', body });
+                if (r.ok) {
+                    ok = true;
+                    scSnap = await r.json();
+                    publishScoringLiveState();
+                    adminMsg('Moved player to hole ' + body.startingHole + ' card', true);
+                } else {
+                    const e = await r.json().catch(() => ({}));
+                    adminMsg('Move failed (' + (e.error || r.status) + ')', false);
+                }
+            } catch {
+                adminMsg('Move failed', false);
+            } finally {
+                window.dispatchEvent(new CustomEvent('gvdg:admin-scoring-action-result', { detail: { kind: 'move-card', ok } }));
+            }
+        }
+        async function scRemovePlayerFromReact(detail) {
+            let ok = false;
+            try {
+                const body = { index: detail && detail.index, name: detail && detail.name, dnf: Boolean(detail && detail.dnf) };
+                const r = await adminApi('/events/' + scEventId + '/live/remove', { method: 'POST', body });
+                if (r.ok) {
+                    ok = true;
+                    await scRefresh();
+                    adminMsg(body.dnf ? 'Marked ' + (body.name || 'player') + ' as DNF' : 'Removed ' + (body.name || 'player') + ' from round', true);
+                } else {
+                    const e = await r.json().catch(() => ({}));
+                    adminMsg(e.error === 'player_moved' ? 'Roster changed — try again' : 'Update failed (' + (e.error || r.status) + ')', false);
+                }
+            } catch {
+                adminMsg('Could not update player', false);
+            } finally {
+                window.dispatchEvent(new CustomEvent('gvdg:admin-scoring-action-result', { detail: { kind: 'remove-player', ok } }));
+            }
+        }
+        async function scChangeLayoutFromReact(detail) {
+            let ok = false;
+            try {
+                const layoutId = detail && detail.layoutId;
+                const r = await adminApi('/events/' + scEventId + '/live/change-layout', { method: 'POST', body: { layoutId } });
+                if (r.ok) {
+                    ok = true;
+                    scSnap = await r.json();
+                    publishScoringLiveState();
+                    adminMsg('Switched live round layout', true);
+                } else {
+                    const e = await r.json().catch(() => ({}));
+                    adminMsg('Layout switch failed (' + (e.error || r.status) + ')', false);
+                }
+            } catch {
+                adminMsg('Layout switch failed', false);
+            } finally {
+                window.dispatchEvent(new CustomEvent('gvdg:admin-scoring-action-result', { detail: { kind: 'change-layout', ok } }));
             }
         }
         function scFinalize() { return doFinalize(false); } // click handler (no args)
@@ -1850,6 +1948,20 @@ export function startAdminController() {
                     adminMsg('Clear lockouts failed', false);
                 }
             });
+            window.addEventListener('gvdg:admin-member-clear-passkeys-request', async (event) => {
+                const member = (event.detail || {}).member;
+                if (!member || !member.memberId) return;
+                try {
+                    const r = await adminApi('/admin/members/' + encodeURIComponent(member.memberId) + '/passkeys', { method: 'DELETE' });
+                    if (r.ok) {
+                        adminMsg('Passkeys cleared for ' + member.name, true);
+                    } else {
+                        adminMsg('Clear passkeys failed (' + r.status + ')', false);
+                    }
+                } catch (err) {
+                    adminMsg('Clear passkeys failed', false);
+                }
+            });
             window.addEventListener('gvdg:admin-member-role-request', async (event) => {
                 const detail = event.detail || {};
                 const member = detail.member;
@@ -2232,6 +2344,18 @@ export function startAdminController() {
             });
             window.addEventListener('gvdg:admin-scoring-cancel-request', async () => {
                 await scCancel();
+            });
+            window.addEventListener('gvdg:admin-scoring-add-player-request', async (event) => {
+                await scAddPlayerFromReact(event.detail || {});
+            });
+            window.addEventListener('gvdg:admin-scoring-move-card-request', async (event) => {
+                await scMoveCardFromReact(event.detail || {});
+            });
+            window.addEventListener('gvdg:admin-scoring-remove-player-request', async (event) => {
+                await scRemovePlayerFromReact(event.detail || {});
+            });
+            window.addEventListener('gvdg:admin-scoring-change-layout-request', async (event) => {
+                await scChangeLayoutFromReact(event.detail || {});
             });
             window.addEventListener('gvdg:admin-needs-refresh', () => { refreshAdminNeeds(); });
             window.addEventListener('gvdg:admin-course-context-selected', (event) => {

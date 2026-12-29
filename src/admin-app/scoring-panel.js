@@ -2,12 +2,17 @@ import React from "react";
 
 import { useSettledWhileLoading } from "../shared/settled-state.js";
 
-import { AdminScoringLeaderboard, AdminScoringOverride, AdminScoringScorecard } from "./scoring-scorecard.js";
 import { AdminLiveRounds } from "./live-rounds-panel.js";
-import { AdminScoringTeeSigns } from "./scoring-tee-signs.js";
 import { eventConfig, isPutting, layoutLabel, normalizeConfig, playableEvents } from "./scoring-model.js";
 import { PdgaResults } from "./tournament-panel.js";
 import { PdgaCredit } from "../shared/pdga-credit.js";
+
+const AdminScoringLeaderboard = React.lazy(() => import("./scoring-scorecard.js").then((m) => ({ default: m.AdminScoringLeaderboard })));
+const AdminScoringOverride = React.lazy(() => import("./scoring-scorecard.js").then((m) => ({ default: m.AdminScoringOverride })));
+const AdminScoringScorecard = React.lazy(() => import("./scoring-scorecard.js").then((m) => ({ default: m.AdminScoringScorecard })));
+const AdminScoringTeeSigns = React.lazy(() => import("./scoring-tee-signs.js").then((m) => ({ default: m.AdminScoringTeeSigns })));
+const AdminLiveTdControls = React.lazy(() => import("./scoring-td-controls.js").then((m) => ({ default: m.AdminLiveTdControls })));
+const AdminEventResultsTable = React.lazy(() => import("./scoring-results-editor.js").then((m) => ({ default: m.AdminEventResultsTable })));
 
 const h = React.createElement;
 const EMPTY_EVENTS_STATE = { events: [], status: "loading" };
@@ -182,6 +187,9 @@ export function PuttingStations({ onChange, stations }) {
 
 function EventSelector({ eventsState, selectedId }) {
   const events = playableEvents(eventsState.events);
+  const completed = (Array.isArray(eventsState.events) ? eventsState.events : [])
+    .filter((ev) => ev && String(ev.status || "").toLowerCase() === "final")
+    .slice(0, 40);
   return h("div", { "data-react-admin-scoring-events": eventsState.status }, [
     h("label", { htmlFor: "scEvent", key: "label" }, "Event"),
     h("select", {
@@ -191,9 +199,12 @@ function EventSelector({ eventsState, selectedId }) {
       onChange: (event) => dispatchRequest("gvdg:admin-scoring-select-event-request", { eventId: event.target.value }),
       value: selectedId,
     }, [
-      h("option", { key: "none", value: "" }, eventsState.status === "loading" ? "Loading events…" : "select a scheduled or live event"),
+      h("option", { key: "none", value: "" }, eventsState.status === "loading" ? "Loading events…" : "select a scheduled, live, or completed event"),
       ...events.map((event) => h("option", { key: event.id, value: event.id }, `${event.name} [${event.status}]${event.date ? ` - ${event.date}` : ""}`)),
-    ]),
+      completed.length ? h("optgroup", { key: "final-group", label: "Completed events (results)" }, completed.map((event) => (
+        h("option", { key: `f-${event.id}`, value: String(event.id) }, `${event.name} [final]${event.date ? ` - ${event.date}` : ""}`)
+      ))) : null,
+    ].filter(Boolean)),
   ]);
 }
 
@@ -328,6 +339,7 @@ function LiveControls({ state }) {
     h(AdminScoringTeeSigns, { key: "tee-signs", state }),
     h("h4", { className: "al-h", key: "board-title", style: { marginTop: "1rem" } }, "Live leaderboard"),
     h(AdminScoringLeaderboard, { key: "board", snapshot: snap }),
+    h(AdminLiveTdControls, { key: "td-controls", state }),
     h("div", { className: "al-row", key: "actions", style: { marginTop: "0.75rem" } }, [
       snap.status !== "final" ? h("button", {
         className: "admin-btn danger",
@@ -410,7 +422,8 @@ export function AdminScoringPanel() {
   // A finished PDGA event: Results for PDGA right here, where the TD looks after the round (owner: "add the results
   // for pdga to the events results screen").
   const selected = eventsView.events.find((event) => String(event.id) === String(state.eventId));
-  const pdgaResults = selected && selected.pdga_event_id && (selected.status === "final" || state.status === "final");
+  const isFinal = Boolean(state.eventId) && (selected?.status === "final" || state.status === "final");
+  const pdgaResults = selected && selected.pdga_event_id && isFinal;
 
   return h("div", { className: "admin-scoring-card", "data-react-admin-scoring": state.status }, [
     h(AdminLiveRounds, { key: "casual-rounds" }),
@@ -418,7 +431,12 @@ export function AdminScoringPanel() {
     state.status === "loading" ? h("p", { className: "al-note", key: "loading", role: "status" }, "Loading live scoring…") : null,
     state.status === "error" ? h("p", { className: "al-note err", key: "error", role: "alert" }, state.message || "Unable to load live scoring.") : null,
     state.status === "start" ? h("div", { className: "admin-scoring-card-block", key: `start-${state.eventId}` }, h(StartControls, { state })) : null,
-    state.status === "live" || state.status === "final" ? h(LiveControls, { key: `live-${state.eventId}`, state }) : null,
+    (state.status === "live" || state.status === "final") && state.snap
+      ? h(React.Suspense, { fallback: h("p", { className: "al-note", role: "status" }, "Loading live scorecard…"), key: `live-${state.eventId}` }, h(LiveControls, { state }))
+      : null,
+    isFinal
+      ? h(React.Suspense, { fallback: null, key: `d1-results-${state.eventId}` }, h(AdminEventResultsTable, { eventId: state.eventId }))
+      : null,
     pdgaResults ? h("div", { className: "admin-scoring-card-block", key: `pdga-results-${state.eventId}`, "data-admin-results-pdga": "" }, [
       h(PdgaResults, { eventId: state.eventId, key: "rows" }),
       h(PdgaCredit, { key: "credit" }),

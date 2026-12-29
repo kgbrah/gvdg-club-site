@@ -340,7 +340,7 @@ export function installMemberAuthController() {
         const minutes = Math.ceil((data.retryAfterSec || 900) / 60);
         showAuthError("login", `Too many attempts. Try again in ~${minutes} min, use Forgot PIN?, or ask a club admin to clear it.`);
       } else if (response.status === 401) {
-        showAuthError("login", "Invalid PDGA #/UDisc or PIN.");
+        showAuthError("login", "Invalid email, PDGA #/UDisc, or PIN.");
       } else {
         showAuthError("login", "Something went wrong. Please try again.");
       }
