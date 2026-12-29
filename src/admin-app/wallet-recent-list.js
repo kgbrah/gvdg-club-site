@@ -94,6 +94,7 @@ function WalletTransactionRow({ transaction, index, names, open, onToggle, onRev
         h("button", {
           className: "admin-btn secondary",
           disabled: reversing,
+          key: "reverse",
           onClick: () => { void reverseEntry(); },
           type: "button",
         }, reversing ? "Reversing…" : `Reverse ${signedMoney(transaction.amountCents)}`),

@@ -479,7 +479,7 @@ async function checkBagExtras(page) {
   await page.getByRole("button", { name: "My bag", exact: true }).click();
   const card = page.locator("article.player-card").filter({ has: page.getByRole("heading", { name: "MVP Wave" }) });
   await card.getByRole("button", { name: "Edit", exact: true }).click();
-  await page.getByRole("combobox", { name: /^Colour/ }).selectOption("Orange");
+  await page.getByRole("combobox", { name: /^Color/ }).selectOption("Orange");
   await page.getByLabel("What's written on it (private)").fill("QA One 555-0100");
   await page.getByRole("button", { name: "Save disc" }).click();
   await page.getByText("Practice record synced.").waitFor();
@@ -499,6 +499,7 @@ async function checkBagExtras(page) {
   assert.match(await card.locator(".bag-photo-list img").first().getAttribute("src"), /^blob:/, "a private photo is never a public link");
   if (bagEvidence) await card.screenshot({ path: join(bagEvidence, "bag-disc-photo-390.png") });
   await card.getByRole("button", { name: "Delete photo 1 of MVP Wave" }).click();
+  await page.getByRole("button", { name: "Delete photo", exact: true }).click();
   await card.locator(".bag-photo-list").waitFor({ state: "detached" });
   assert.equal(bag("qa-one").photos.length, 0);
   await picker.waitFor();

@@ -241,6 +241,13 @@ export function RoundTalk({ inline, live, players, viewer, viewerName, karmaKeys
 
   const lift = Boolean(inline && (open || toast));
   const aboveDock = useAboveDock(lift);
+  const dialogA11y = useAccessibleDialog({
+    open: Boolean(path && live && open),
+    onClose: () => setOpen(false),
+    label: "Card chat",
+    isolate: false,
+    lockScroll: false,
+  });
 
   if (!path || !live) return null;
   const unread = open ? 0 : unseen.length;
@@ -275,14 +282,6 @@ export function RoundTalk({ inline, live, players, viewer, viewerName, karmaKeys
       setBusy(false);
     }
   }
-
-  const dialogA11y = useAccessibleDialog({
-    open,
-    onClose: () => setOpen(false),
-    label: "Card chat",
-    isolate: false,
-    lockScroll: false,
-  });
 
   const sheetStyle = inline ? { bottom: aboveDock } : undefined;
   const toastNode = toast && !open ? h("button", {

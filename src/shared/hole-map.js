@@ -267,6 +267,7 @@ function DiscPlastic({ plate, pattern }) {
 
 function FlyingDisc(props) {
   const flight = props.flight;
+  const clipId = "gvdg-disc-plate-clip-" + React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const [progress, setProgress] = React.useState(0);
   React.useEffect(() => {
     if (!flight) return undefined;
@@ -298,7 +299,6 @@ function FlyingDisc(props) {
   const opacity = putt && progress > 0.86
     ? Math.max(0, 1 - (progress - 0.86) / 0.14)
     : (progress < 0.05 ? progress / 0.05 : 1);
-  const clipId = "gvdg-disc-plate-clip-" + React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
   return h("g", {
     "aria-hidden": "true",
     className: "hole-map-disc-flight" + (putt ? " putt" : "") + (pattern !== "solid" ? " " + pattern : ""),

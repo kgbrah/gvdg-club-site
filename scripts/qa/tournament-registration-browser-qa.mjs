@@ -73,8 +73,9 @@ createRoot(document.getElementById("root")).render(React.createElement(Tournamen
 localStorage.setItem("gvdg_member_token", "admin-token");
 createRoot(document.getElementById("root")).render(React.createElement(AdminEventForm));`
     : `import { AdminTournamentPanel } from "/src/admin-app/tournament-panel.js";
+import { AdminDialogs } from "/src/admin-app/admin-dialogs.js";
 localStorage.setItem("gvdg_member_token", "admin-token");
-createRoot(document.getElementById("root")).render(React.createElement(AdminTournamentPanel, { eventId: 7 }));`}
+createRoot(document.getElementById("root")).render(React.createElement(React.Fragment, null, React.createElement(AdminTournamentPanel, { eventId: 7 }), React.createElement(AdminDialogs)));`}
 </script></body></html>`;
 
 const vite = await createServer({
@@ -228,6 +229,7 @@ try {
     const row = page.locator("[data-tournament-row]").first();
     assert.ok((await row.innerText()).includes("Zelle GV7-1ABC"));
     await row.getByRole("button", { name: "Zelle received" }).click();
+    await page.getByRole("button", { name: "Confirm Zelle received" }).click();
     await page.getByText("Registered and paid (1 of 72)").waitFor();
     const csv = decodeURIComponent((await page.getByRole("link", { name: "Download the list (CSV)" }).getAttribute("href")).split(",").slice(1).join(","));
     assert.match(csv, /^List,Order,Name,PDGA #,Division,Paid at,Method\nRegistered,1,Ada Lovelace,80024,MPO,[^,]+,zelle\n$/);
