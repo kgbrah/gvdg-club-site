@@ -74,7 +74,11 @@ function cleanProductPatch(body: Record<string, unknown>): shopDb.StoreProductPa
     if (!inSet(PRODUCT_CATEGORIES, body.category)) return null;
     patch.category = body.category;
   }
-  if ("name" in body) patch.name = asStr(body.name, 160);
+  if ("name" in body) {
+    const name = asStr(body.name, 160);
+    if (!name) return null;
+    patch.name = name;
+  }
   if ("brand" in body) patch.brand = asStr(body.brand, 80);
   if ("product_type" in body) patch.product_type = asStr(body.product_type, 60);
   if ("color" in body) patch.color = asStr(body.color, 60);
@@ -297,7 +301,7 @@ export async function handleAdminShop(
     }
     if (method === "DELETE" && id != null) {
       // Deleting an order still owes the member their money/stock back — reverse before the row (and its
-      // ON DELETE CASCADE items) are gone.
+      // ON DELETE CASCADE items) are gone. If reversal throws, refuse to delete the order row.
       if (!(await shopDb.getStoreOrderById(env.DB, id))) return json({ error: "not_found" }, 404, origin);
       const rev = await reverseStoreOrder(env, id, { by: adminId });
       const deleted = await shopDb.deleteStoreOrder(env.DB, id);

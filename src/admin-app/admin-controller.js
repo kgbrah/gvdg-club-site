@@ -114,7 +114,11 @@ export function startAdminController() {
             const ticket = ++navTicket;
             const pane = destination('admin', route.tab).pane || route.tab;
             if (pane !== 'scoring') scCloseWs();
-            if (pane === 'create') { adminLoadCourses(); adminLoadLeagues(); }
+            if (pane === 'create') {
+                if (!detail || !detail.eventId) aeResetForm();
+                adminLoadCourses();
+                adminLoadLeagues();
+            }
             if (pane === 'today' || pane === 'events') adminLoadEvents();
             if (pane === 'events') { adminLoadFundraisers(); adminLoadMeetings(); }
             if (pane === 'today') { adminLoadShelf(); adminLoadOrders({ status: '' }); refreshAdminNeeds(); }
@@ -1604,8 +1608,26 @@ export function startAdminController() {
                 if (!ev || ev.id == null) return;
                 try {
                     const r = await adminApi('/admin/events/' + ev.id, { method: 'DELETE' });
-                    adminMsg(r.ok ? 'Deleted “' + ev.name + '”' : 'Delete failed', r.ok);
-                    if (r.ok) adminLoadEvents();
+                    if (r.ok) {
+                        adminMsg('Deleted “' + ev.name + '”', true);
+                        adminLoadEvents();
+                        return;
+                    }
+                    const e = await r.json().catch(() => ({}));
+                    if (r.status === 409 && e && e.error === 'event_has_data') {
+                        const confirmed = await adminConfirm({
+                            title: 'Event has paid entries or results',
+                            message: e.message || 'This event has paid registrations or recorded results. Deleting it permanently erases them with no automatic refunds. Cancel the event instead, or confirm permanent delete.',
+                            confirmLabel: 'Permanently delete',
+                            danger: true,
+                        });
+                        if (!confirmed) return;
+                        const r2 = await adminApi('/admin/events/' + ev.id + '?force=1', { method: 'DELETE' });
+                        adminMsg(r2.ok ? 'Deleted “' + ev.name + '”' : 'Delete failed', r2.ok);
+                        if (r2.ok) adminLoadEvents();
+                        return;
+                    }
+                    adminMsg((e && e.message) || 'Delete failed', false);
                 } catch (err) {
                     adminMsg('Delete failed', false);
                 }
@@ -1927,9 +1949,10 @@ export function startAdminController() {
                 const detail = event.detail || {};
                 const order = detail.order;
                 if (!order || order.id == null) return;
-                const trackingCarrier = String(detail.trackingCarrier || '').trim();
-                const trackingNumber = String(detail.trackingNumber || '').trim();
-                const ok = await saveOrder(order.id, { status: detail.status, tracking_carrier: trackingCarrier || null, tracking_number: trackingNumber || null });
+                const body = { status: detail.status };
+                if ('trackingCarrier' in detail) body.tracking_carrier = String(detail.trackingCarrier || '').trim() || null;
+                if ('trackingNumber' in detail) body.tracking_number = String(detail.trackingNumber || '').trim() || null;
+                const ok = await saveOrder(order.id, body);
                 window.dispatchEvent(new CustomEvent('gvdg:admin-order-action-result', { detail: { requestId: detail.requestId, ok } }));
             });
             window.addEventListener('gvdg:admin-order-cancel-request', async (event) => {
@@ -2012,7 +2035,11 @@ export function startAdminController() {
                 const registrationId = detail.registrationId;
                 if (!eventId || registrationId == null) return;
                 try {
-                    const patch = detail.settle ? { checked_in: true, paid_entry: true } : { checked_in: false };
+                    const patch = detail.settle
+                        ? { checked_in: true, paid_entry: true }
+                        : detail.unpay
+                            ? { checked_in: false, paid_entry: false }
+                            : { checked_in: false };
                     const r = await adminApi('/admin/events/' + eventId + '/registrations/' + registrationId, { method: 'PATCH', body: patch });
                     if (!r.ok) adminMsg('Check-in failed', false);
                     if (r.ok && Number(rgEventId) === eventId) rgLoadRoster({ quiet: true });

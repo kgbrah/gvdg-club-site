@@ -121,19 +121,23 @@ export async function adminUpdateRegistration(
     p.starting_hole !== undefined ? 1 : 0, p.starting_hole ?? null,
     p.checked_in ?? null,
     p.paid_entry ?? null, p.paid_entry ?? null, new Date().toISOString(),
-    p.paid_entry ?? null, p.paid_entry ?? null, p.paid_entry ?? null,
+    p.paid_entry ?? null, p.paid_entry ?? null,
+    p.paid_entry ?? null, p.paid_entry ?? null,
+    p.paid_entry ?? null,
     id,
   ];
   if (eventId != null) binds.push(eventId);
   return db
     .prepare(
-      // Marking paid records when and clears waitlist/claim flags; unmarking clears paid_at.
+      // Marking paid records when and clears waitlist/claim flags; unmarking clears paid_at, payment_ref, and amount_paid_cents.
       `UPDATE registrations SET division=CASE WHEN ? THEN ? ELSE division END,
         team=CASE WHEN ? THEN ? ELSE team END,
         starting_hole=CASE WHEN ? THEN ? ELSE starting_hole END,
         checked_in=COALESCE(?,checked_in), paid_at = CASE WHEN ? IS NULL THEN paid_at WHEN ? = 1 THEN COALESCE(paid_at, ?) ELSE NULL END,
         waitlisted = CASE WHEN ? = 1 THEN 0 ELSE waitlisted END,
         spot_claimed_at = CASE WHEN ? = 1 THEN NULL ELSE spot_claimed_at END,
+        payment_ref = CASE WHEN ? = 0 THEN NULL ELSE payment_ref END,
+        amount_paid_cents = CASE WHEN ? = 0 THEN 0 ELSE amount_paid_cents END,
         paid_entry=COALESCE(?,paid_entry) ${where} RETURNING *`,
     )
     .bind(...binds)

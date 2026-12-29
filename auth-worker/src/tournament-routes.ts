@@ -222,18 +222,26 @@ export async function handleTournamentPay(request: Request, env: Env, origin: st
   if (method !== "POST") return null;
   if (Number(reg.paid_entry) === 1 && action !== "capture") return json({ error: "already_paid" }, 409, origin);
   if (Number(reg.paid_entry) !== 1 && tdb.offerExpired(reg)) {
-    await tdb.moveToWaitlist(env.DB, reg.id);
+    await tdb.moveToWaitlist(env.DB, reg.id, new Date(), { toEnd: true });
     return json({ error: "offer_expired" }, 409, origin);
   }
   if (Number(reg.waitlisted) === 1 && action !== "capture") return json({ error: "waitlisted" }, 409, origin);
 
   if (action === "zelle" && seg[4] === "sent") {
+    if (isTournament(cfg) && !(await tdb.claimSpot(env.DB, reg.id, eventId, cfg.player_cap ?? null))) {
+      await tdb.moveToWaitlist(env.DB, reg.id);
+      return json({ error: "field_full" }, 409, origin);
+    }
     const row = await tdb.markZelleSent(env.DB, reg.id);
-    return row ? json({ registration: row }, 200, origin) : json({ error: "not_zelle" }, 409, origin);
+    if (!row) {
+      await tdb.releaseSpot(env.DB, reg.id);
+      return json({ error: "not_zelle" }, 409, origin);
+    }
+    return json({ registration: row }, 200, origin);
   }
   if (action === "zelle") {
     if (!cfg.zelle_to) return json({ error: "zelle_not_offered" }, 409, origin);
-    if (isTournament(cfg) && !(await tdb.spotOpen(env.DB, reg.id, eventId, cfg.player_cap ?? null))) {
+    if (isTournament(cfg) && !(await tdb.claimSpot(env.DB, reg.id, eventId, cfg.player_cap ?? null))) {
       await tdb.moveToWaitlist(env.DB, reg.id);
       return json({ error: "field_full" }, 409, origin);
     }
@@ -257,6 +265,7 @@ export async function handleTournamentPay(request: Request, env: Env, origin: st
       }
       await tdb.setPaymentChoice(env.DB, currentReg.id, { method: "paypal", feeCents: quote.feeCents, donationCents: quote.donationCents });
       const orderId = await ppCreateOrder(creds, quote.totalCents, isTournament(cfg) ? "GVDG tournament entry" : "GVDG event entry");
+      await tdb.setPayPalQuote(env.DB, currentReg.id, orderId, quote.totalCents);
       return json({ orderId, quote }, 200, origin);
     }
     if (action === "capture") {
@@ -266,7 +275,9 @@ export async function handleTournamentPay(request: Request, env: Env, origin: st
         return reg.payment_ref === orderId ? json({ registration: reg }, 200, origin) : json({ error: "already_paid" }, 409, origin);
       }
       const quote = quoteFor(env, cfg, reg, "paypal", Number(reg.donation_cents ?? 0) > 0);
-      const expected = quote.totalCents;
+      const storedOrderId = typeof reg.paypal_order_id === "string" ? reg.paypal_order_id : null;
+      const storedTotal = typeof reg.quoted_total_cents === "number" && reg.quoted_total_cents > 0 ? reg.quoted_total_cents : null;
+      const expected = storedOrderId === orderId && storedTotal != null ? storedTotal : quote.totalCents;
       // Hold the spot before charging (two players can't both buy the last one), then the order id (no double charge).
       if (isTournament(cfg) && !(await tdb.claimSpot(env.DB, reg.id, eventId, cfg.player_cap ?? null))) {
         await tdb.moveToWaitlist(env.DB, reg.id);
@@ -293,7 +304,8 @@ export async function handleTournamentPay(request: Request, env: Env, origin: st
       return json({ registration: row ?? (await db.getRegistration(env.DB, reg.id)) }, 200, origin);
     }
   } catch (error) {
-    return json({ error: "paypal_error", reason: String(error instanceof Error ? error.message : error) }, 502, origin);
+    console.error("tournament_paypal_error", error instanceof Error ? error.message : String(error));
+    return json({ error: "paypal_error" }, 502, origin);
   }
   return null;
 }

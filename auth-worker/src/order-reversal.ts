@@ -37,9 +37,15 @@ export type ReverseResult = {
  */
 export async function reverseStoreOrder(env: Env, orderId: number, opts: { by?: string | null } = {}): Promise<ReverseResult> {
   const claimed = await shopDb.claimStoreOrderReversal(env.DB, orderId);
-  if (!claimed) return { ok: true, reversed: false, method: null, refund: "none", restocked: 0 };
+  // If already cancelled (e.g. a previous partial failure flipped status='cancelled' before restock or refund finished),
+  // still run the idempotent restock + wallet credit steps so a retry always makes the member whole.
+  const order = claimed ?? (await shopDb.getStoreOrderById(env.DB, orderId) as Record<string, unknown> | null);
+  if (!order) return { ok: true, reversed: false, method: null, refund: "none", restocked: 0 };
+  if (!claimed && str(order, "status") !== "cancelled") {
+    return { ok: true, reversed: false, method: null, refund: "none", restocked: 0 };
+  }
 
-  const method = str(claimed, "payment_method");
+  const method = str(order, "payment_method");
   const decrementedStock = method === "store_credit" || method === "paypal";
   let restocked = 0;
   if (decrementedStock && await shopDb.claimStoreOrderRestock(env.DB, orderId)) {
@@ -54,13 +60,14 @@ export async function reverseStoreOrder(env: Env, orderId: number, opts: { by?: 
   }
 
   let refund: ReverseResult["refund"] = "none";
+  let refundCreated = false;
   if (method === "store_credit") {
-    const memberId = str(claimed, "member_id");
-    const total = num(claimed, "total_cents");
+    const memberId = str(order, "member_id");
+    const total = num(order, "total_cents");
     if (memberId && total > 0) {
-      await createWalletCreditOnce(env.DB, {
+      const credit = await createWalletCreditOnce(env.DB, {
         member_id: memberId,
-        member_name: str(claimed, "member_name"),
+        member_name: str(order, "member_name"),
         amount_cents: total,
         transaction_type: "refund",
         source: "order_reversal",
@@ -69,11 +76,13 @@ export async function reverseStoreOrder(env: Env, orderId: number, opts: { by?: 
         created_by: opts.by ?? null,
         idempotency_key: `reverse:order:${orderId}`,
       });
+      if (credit.ok && credit.created) refundCreated = true;
     }
     refund = "store_credit";
   } else if (method === "paypal") {
     refund = "paypal_manual";
   }
 
-  return { ok: true, reversed: true, method, refund, restocked };
+  const didWork = Boolean(claimed) || restocked > 0 || refundCreated;
+  return { ok: true, reversed: didWork, method: didWork ? method : null, refund: didWork ? refund : "none", restocked };
 }

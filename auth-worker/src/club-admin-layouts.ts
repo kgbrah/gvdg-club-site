@@ -9,9 +9,10 @@ export async function handleAdminLayouts(
   env: Env,
   origin: string | null,
   method: string,
+  seg: string[],
   id: number | null,
 ): Promise<Response | null> {
-  if (method === "POST") {
+  if (method === "POST" && seg.length === 2) {
     const b = await readJson(request);
     const courseId = b && asInt(b.course_id);
     const clean = b && Array.isArray(b.holes) ? sanitizeHoles(b.holes) : null;
@@ -20,7 +21,7 @@ export async function handleAdminLayouts(
     const row = await db.createLayout(env.DB, { course_id: courseId, name: asStr(b.name, 60) ?? "Main", holes, total_par });
     return json({ layout: row }, 201, origin);
   }
-  if (method === "PATCH" && id != null) {
+  if (method === "PATCH" && seg.length === 3 && id != null) {
     const b = (await readJson(request)) ?? {};
     let holes: LayoutHole[] | undefined;
     let total_par: number | undefined;
@@ -64,8 +65,13 @@ export async function handleAdminLayouts(
     const row = await db.updateLayout(env.DB, id, { name: asStr(b.name, 60), holes, total_par });
     return row ? json({ layout: row }, 200, origin) : json({ error: "not_found" }, 404, origin);
   }
-  if (method === "DELETE" && id != null) {
-    await db.deleteLayout(env.DB, id);
+  if (method === "DELETE" && seg.length === 3 && id != null) {
+    try {
+      await db.deleteLayout(env.DB, id);
+    } catch (error) {
+      if (error instanceof Error && error.message === "layout_live") return json({ error: "layout_in_use" }, 409, origin);
+      return json({ error: "delete_failed" }, 409, origin);
+    }
     return json({ ok: true }, 200, origin);
   }
   return null;

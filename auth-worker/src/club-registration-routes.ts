@@ -32,10 +32,10 @@ function parseAddons(raw: unknown): { ctp?: boolean; ace?: boolean } {
   try { return JSON.parse(String(raw || "{}")) as { ctp?: boolean; ace?: boolean }; } catch { return {}; }
 }
 
-function eventWalletKeys(eventId: number, memberId: string) {
+function eventWalletKeys(eventId: number, regId: number) {
   return {
-    paymentRef: "wallet:event:" + eventId + ":" + memberId,
-    debitKey: "event_entry:" + memberId + ":" + eventId,
+    paymentRef: "wallet:event:" + eventId + ":reg:" + regId,
+    debitKey: "event_entry:" + regId,
   };
 }
 
@@ -53,11 +53,19 @@ async function payEventWithWallet(env: Env, origin: string | null, eventId: numb
   const balanceFor = () => shopDb.walletBalance(env.DB, memberId);
   if (reg.paid_entry === 1) return json({ registration: reg, balance_cents: await balanceFor() }, 200, origin);
 
-  const { paymentRef, debitKey } = eventWalletKeys(eventId, memberId);
+  const { paymentRef, debitKey } = eventWalletKeys(eventId, reg.id);
   const prior = await findWalletTransactionByIdempotencyKey(env.DB, debitKey);
   if (prior) {
-    const updated = await db.markRegistrationPaid(env.DB, reg.id, paymentRef, owed);
-    return json({ registration: updated ?? (await db.getRegistration(env.DB, reg.id)), transaction: prior, balance_cents: await balanceFor() }, 200, origin);
+    const priorAmount = Number(prior.amount_cents);
+    const priorId = Number(prior.id);
+    const reversed = Number.isFinite(priorId)
+      ? await findWalletTransactionByIdempotencyKey(env.DB, `reverse:wallet:${priorId}`)
+      : null;
+    if (priorAmount === -owed && !reversed && String(prior.member_id ?? "") === memberId) {
+      const updated = await db.markRegistrationPaid(env.DB, reg.id, paymentRef, owed);
+      return json({ registration: updated ?? (await db.getRegistration(env.DB, reg.id)), transaction: prior, balance_cents: await balanceFor() }, 200, origin);
+    }
+    return json({ error: "payment_reconciliation_required" }, 409, origin);
   }
 
   const balance = await balanceFor();
@@ -171,7 +179,8 @@ export async function handleClubRegistration(
         return json({ registration: updated ?? (await db.getRegistration(env.DB, reg.id)) }, 200, origin);
       }
     } catch (e) {
-      return json({ error: "paypal_error", reason: String(e instanceof Error ? e.message : e) }, 502, origin);
+      console.error("event_paypal_error", e instanceof Error ? e.message : String(e));
+      return json({ error: "paypal_error" }, 502, origin);
     }
     return json({ error: "not_found" }, 404, origin);
   }

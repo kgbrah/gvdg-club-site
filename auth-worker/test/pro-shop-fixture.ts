@@ -194,13 +194,25 @@ function firstRow(sql: string, args: unknown[], state: MockState): Row | null {
     if (row) row.active = 0;
     return row ?? null;
   }
-  if (/UPDATE store_products SET category=COALESCE/i.test(sql)) {
-    const row = state.products.find((p) => numberArg(p.id) === numberArg(args[11]));
+  if (/UPDATE store_products SET /i.test(sql)) {
+    const id = numberArg(args[args.length - 1]);
+    const row = state.products.find((p) => numberArg(p.id) === id);
     if (!row) return null;
-    const fields = ["category", "name", "brand", "product_type", "color", "weight_g", "price_cents", "stock_qty", "image_url", "description", "active"] as const;
-    fields.forEach((field, index) => {
-      if (args[index] !== null) row[field] = args[index];
-    });
+    if (/category=COALESCE/i.test(sql)) {
+      const fields = ["category", "name", "brand", "product_type", "color", "weight_g", "price_cents", "stock_qty", "image_url", "description", "active"] as const;
+      fields.forEach((field, index) => {
+        if (args[index] !== null) row[field] = args[index];
+      });
+    } else {
+      const setClause = sql.match(/UPDATE store_products SET ([\s\S]*?) WHERE id = \?/i)?.[1] ?? "";
+      let argIdx = 0;
+      for (const part of setClause.split(",")) {
+        const m = part.trim().match(/^(\w+)\s*=\s*\?$/);
+        if (m) {
+          row[m[1]!] = args[argIdx++];
+        }
+      }
+    }
     return row;
   }
   if (/UPDATE store_orders SET/i.test(sql)) {
@@ -326,6 +338,10 @@ function capturePaymentSession(args: unknown[], state: MockState): Row | null {
 }
 
 function runSql(sql: string, args: unknown[], state: MockState): MockResult {
+  if (/UPDATE store_payment_sessions SET status = 'captured'/i.test(sql)) {
+    capturePaymentSession(args, state);
+    return { results: [], success: true, meta: { changes: 1 } };
+  }
   if (/INSERT INTO store_order_items/i.test(sql)) {
     for (let i = 0; i + 4 < args.length; i += 5) {
       insertOrderItem([args[i], args[i + 1], args[i + 2], args[i + 3], args[i + 4]], state);

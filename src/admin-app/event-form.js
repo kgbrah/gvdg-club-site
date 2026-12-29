@@ -198,12 +198,29 @@ function eventPayload(form, courseRows, quickLayout, editingEvent = null) {
   };
   if (scoring) {
     body.play_format = doubles ? "doubles" : "singles";
+    let existingLive = null;
+    if (editingEvent) {
+      const rawLive = editingEvent.liveScoringConfig || editingEvent.live_scoring_config;
+      if (rawLive && typeof rawLive === "object") existingLive = rawLive;
+      else if (typeof rawLive === "string" && rawLive.trim()) {
+        try { existingLive = JSON.parse(rawLive); } catch { existingLive = null; }
+      }
+    }
+    const existingPutting = existingLive && existingLive.putting && typeof existingLive.putting === "object"
+      ? existingLive.putting
+      : null;
     body.liveScoringConfig = {
+      ...(existingLive && typeof existingLive === "object" ? existingLive : {}),
       groupFormat: body.play_format,
       scoringStyle: scoring,
       handicap: scoring === "stroke" && form.handicap === true,
-      ...(scoring === "putting" && !editingEvent ? { putting: { stations: defaultPuttingStations() } } : {}),
+      ...(scoring === "putting"
+        ? { putting: existingPutting || { stations: defaultPuttingStations() } }
+        : {}),
     };
+    if (scoring !== "putting" && "putting" in body.liveScoringConfig) {
+      delete body.liveScoringConfig.putting;
+    }
   }
   if (!body.name) return { body, message: "Name required", valid: false };
   const eventCourses = venueRows

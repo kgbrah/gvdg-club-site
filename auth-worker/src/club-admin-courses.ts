@@ -24,8 +24,8 @@ export async function handleAdminCourses(
   id: number | null,
 ): Promise<Response | null> {
   if (seg[3] === "positions" && id != null) {
-    if (method === "GET") return json({ positions: await db.listPositions(env.DB, id) }, 200, origin);
-    if (method === "POST") {
+    if (method === "GET" && seg.length === 4) return json({ positions: await db.listPositions(env.DB, id) }, 200, origin);
+    if (method === "POST" && seg.length === 4) {
       const b = await readJson(request);
       const kind = b && asStr(b.kind, 10);
       const pos = b && cleanPosition(b);
@@ -33,7 +33,7 @@ export async function handleAdminCourses(
       const row = await db.createPosition(env.DB, { course_id: id, kind, label: pos.label, lat: pos.lat, lng: pos.lng });
       return json({ position: row }, 201, origin);
     }
-    if (method === "PUT") {
+    if (method === "PUT" && seg.length === 4) {
       const b = (await readJson(request)) ?? {};
       const raw = Array.isArray(b.positions) ? b.positions : [];
       const positions: db.PositionInput[] = [];
@@ -45,14 +45,15 @@ export async function handleAdminCourses(
       }
       return json({ positions: await db.replacePositions(env.DB, id, positions) }, 200, origin);
     }
-    if (method === "DELETE" && seg[4] != null) {
+    if (method === "DELETE" && seg.length === 5 && seg[4] != null) {
       const pid = asInt(seg[4]);
       if (pid == null) return json({ error: "not_found" }, 404, origin);
       await db.deletePosition(env.DB, id, pid);
       return json({ ok: true }, 200, origin);
     }
+    return null;
   }
-  if (method === "POST") {
+  if (method === "POST" && seg.length === 2) {
     const b = await readJson(request);
     const name = b && asStr(b.name, 200);
     if (!b || !name) return json({ error: "invalid_course" }, 400, origin);
@@ -68,20 +69,59 @@ export async function handleAdminCourses(
       throw e;
     }
   }
-  if (method === "PATCH" && id != null) {
+  if (method === "PATCH" && seg.length === 3 && id != null) {
     const b = (await readJson(request)) ?? {};
-    const courseId = udiscCourseId(b.udisc_course_id);
-    if (courseId === INVALID) return json({ error: "invalid_course" }, 400, origin);
+    const patch: db.CoursePatch = {};
+    if ("name" in b) {
+      const name = asStr(b.name, 200);
+      if (!name) return json({ error: "invalid_course" }, 400, origin);
+      patch.name = name;
+    }
+    if ("location" in b) patch.location = b.location == null || b.location === "" ? null : asStr(b.location, 200);
+    if ("udisc_url" in b) {
+      if (b.udisc_url == null || b.udisc_url === "") patch.udisc_url = null;
+      else {
+        const udisc = asStr(b.udisc_url, 1000);
+        if (!udisc || !/^https?:\/\//.test(udisc)) return json({ error: "invalid_course" }, 400, origin);
+        patch.udisc_url = udisc;
+      }
+    }
+    if ("udisc_course_id" in b) {
+      const courseId = udiscCourseId(b.udisc_course_id);
+      if (courseId === INVALID) return json({ error: "invalid_course" }, 400, origin);
+      patch.udisc_course_id = courseId;
+    }
+    if ("lat" in b) {
+      if (b.lat == null || b.lat === "") patch.lat = null;
+      else {
+        const v = asNum(b.lat);
+        if (v == null) return json({ error: "invalid_course" }, 400, origin);
+        patch.lat = v;
+      }
+    }
+    if ("lng" in b) {
+      if (b.lng == null || b.lng === "") patch.lng = null;
+      else {
+        const v = asNum(b.lng);
+        if (v == null) return json({ error: "invalid_course" }, 400, origin);
+        patch.lng = v;
+      }
+    }
     try {
-      const row = await db.updateCourse(env.DB, id, { name: asStr(b.name, 200), location: asStr(b.location, 200), udisc_url: asStr(b.udisc_url, 1000), udisc_course_id: courseId, lat: asNum(b.lat), lng: asNum(b.lng) });
+      const row = await db.updateCourse(env.DB, id, patch);
       return row ? json({ course: row }, 200, origin) : json({ error: "not_found" }, 404, origin);
     } catch (e) {
       if (isUniqueViolation(e)) return json({ error: "course_exists" }, 409, origin);
       throw e;
     }
   }
-  if (method === "DELETE" && id != null) {
-    await db.deleteCourse(env.DB, id);
+  if (method === "DELETE" && seg.length === 3 && id != null) {
+    try {
+      await db.deleteCourse(env.DB, id);
+    } catch (e) {
+      if (e instanceof Error && e.message === "course_live") return json({ error: "course_in_use" }, 409, origin);
+      return json({ error: "delete_failed" }, 409, origin);
+    }
     return json({ ok: true }, 200, origin);
   }
   return null;
