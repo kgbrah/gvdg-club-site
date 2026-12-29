@@ -97,7 +97,7 @@
         /* ---- generic ---- */
         .card { background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 16px; box-shadow: 0 2px 10px var(--shadow); padding: 1rem; margin-bottom: 0.85rem; }
         .muted { color: var(--text-muted); }
-        .dormie-badge { display: inline-block; margin-top: 0.35rem; padding: 0.22rem 0.6rem; border-radius: 999px; background: var(--secondary); color: #fff; font-size: 0.66rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+        .dormie-badge { display: inline-block; margin-top: 0.35rem; padding: 0.22rem 0.6rem; border-radius: 999px; background: var(--secondary); color: white; font-size: 0.66rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
         .weather-strip { background: var(--bg-secondary); border: 1px solid var(--border-color); border-left: 4px solid var(--secondary); border-radius: 14px; box-shadow: 0 2px 10px var(--shadow); padding: 0.85rem; margin-bottom: 0.85rem; }
         .pots-strip { background: var(--bg-secondary); border: 1px solid var(--border-color); border-left: 4px solid var(--accent); border-radius: 14px; box-shadow: 0 2px 10px var(--shadow); padding: 0.85rem; margin-bottom: 0.85rem; }
         .pots-title { font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: 0.35rem; }
@@ -173,7 +173,7 @@
         .btn {
             display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; width: 100%;
             min-height: 50px; padding: 0 1rem; border: none; border-radius: 13px; font-family: 'Archivo', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 700;
-            font-size: 1rem; cursor: pointer; background: var(--primary-strong); color: #fff; transition: transform .06s, filter .15s;
+            font-size: 1rem; cursor: pointer; background: var(--primary-strong); color: white; transition: transform .06s, filter .15s;
         }
         .btn:active { transform: scale(0.98); }
         .btn.secondary { background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border-color); }
@@ -203,8 +203,8 @@
         label.lbl { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); display: block; margin: 0 0 0.3rem 0.2rem; }
         .stack > label.lbl { margin-top: 0.8rem; }
         .pill { display: inline-block; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; padding: 0.2rem 0.5rem; border-radius: 999px; background: var(--bg-tertiary); color: var(--text-secondary); }
-        .pill.live { background: var(--primary-strong); color: #fff; }
-        .offline-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 60; background: var(--over); color: #fff; text-align: center; font-size: 0.78rem; font-weight: 700; line-height: 1.25; padding: calc(0.3rem + var(--safe-top)) 0.5rem 0.3rem; display: flex; align-items: center; justify-content: center; gap: 0.4rem; }
+        .pill.live { background: var(--primary-strong); color: white; }
+        .offline-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 60; background: var(--over); color: white; text-align: center; font-size: 0.78rem; font-weight: 700; line-height: 1.25; padding: calc(0.3rem + var(--safe-top)) 0.5rem 0.3rem; display: flex; align-items: center; justify-content: center; gap: 0.4rem; }
         .offline-bar svg { width: 16px; height: 16px; flex: 0 0 16px; }
         .toast {
             position: fixed; left: 50%; bottom: calc(1.2rem + var(--safe-bottom)); transform: translateX(-50%);
@@ -212,7 +212,7 @@
             background: var(--text-primary); color: var(--bg-secondary); padding: 0.7rem 1.1rem; border-radius: 12px;
             font-size: 0.9rem; font-weight: 600; box-shadow: 0 4px 16px var(--shadow); z-index: 50; max-width: 90%; text-align: center;
         }
-        .toast.conflict { bottom: auto; top: calc(0.8rem + var(--safe-top)); background: var(--over); color: #fff; font-weight: 700; max-width: 94%; cursor: pointer; transition: opacity .5s; z-index: 70; }
+        .toast.conflict { bottom: auto; top: calc(0.8rem + var(--safe-top)); background: var(--over); color: white; font-weight: 700; max-width: 94%; cursor: pointer; transition: opacity .5s; z-index: 70; }
         .toast.conflict.with-offline { top: calc(2.4rem + var(--safe-top)); }
         .toast.is-hiding { opacity: 0; transition: opacity .3s; }
         .toast svg { flex: 0 0 18px; }
@@ -287,7 +287,7 @@
         .setup-option .title { display: block; font-weight: 700; font-size: 0.95rem; line-height: 1.2; }
         .setup-option .sub { display: block; color: var(--text-muted); font-size: 0.72rem; line-height: 1.25; margin-top: 0.15rem; }
         .avatars { display: flex; }
-        .ava { width: 26px; height: 26px; border-radius: 50%; background: var(--secondary); color: #fff; display: grid; place-items: center; font-size: 0.7rem; font-weight: 700; margin-left: -6px; border: 2px solid var(--bg-secondary); }
+        .ava { width: 26px; height: 26px; border-radius: 50%; background: var(--secondary); color: white; display: grid; place-items: center; font-size: 0.7rem; font-weight: 700; margin-left: -6px; border: 2px solid var(--bg-secondary); }
         .ava:first-child { margin-left: 0; }
         /* ---- scorecard ---- */
         .hole-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-bottom: 0.8rem; }
@@ -945,7 +945,7 @@
         .stepper { display: flex; align-items: center; gap: 0.45rem; }
         .stepper button { width: 48px; height: 48px; border-radius: 50%; border: none; font-size: 1.5rem; font-weight: 700; cursor: pointer; display: grid; place-items: center; }
         .stepper button.minus { background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border-color); }
-        .stepper button.plus { background: var(--primary-strong); color: #fff; }
+        .stepper button.plus { background: var(--primary-strong); color: white; }
         .stepper button:active { transform: scale(0.9); }
         .stepper button:disabled { opacity: 0.4; cursor: default; transform: none; }
         .stepper .val {
@@ -969,14 +969,14 @@
         .holegrid-score { font-size: 0.95rem; font-weight: 800; color: var(--text-primary); }
         .holegrid-rel { font-size: 0.52rem; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-muted); }
         .holegrid-empty { font-size: 0.9rem; font-weight: 800; color: var(--text-muted); }
-        .holegrid button.cur { background: var(--primary-strong); color: #fff; border-color: var(--primary); }
+        .holegrid button.cur { background: var(--primary-strong); color: white; border-color: var(--primary); }
         .holegrid button.cur .holegrid-score,
         .holegrid button.cur .holegrid-rel,
         .holegrid button.cur .holegrid-empty,
         .holegrid button.cur.under .holegrid-score,
         .holegrid button.cur.under .holegrid-rel,
         .holegrid button.cur.over .holegrid-score,
-        .holegrid button.cur.over .holegrid-rel { color: #fff; }
+        .holegrid button.cur.over .holegrid-rel { color: white; }
         .holegrid button.done::after { content: none; }
         .holegrid button.under { background: color-mix(in srgb, var(--under) 16%, var(--bg-secondary)); border-color: var(--under); }
         .holegrid button.under .holegrid-score,
@@ -994,8 +994,8 @@
         .holegrid button.cur.even .holegrid-rel { color: var(--dark); }
         .holegrid button.conflict { border-color: var(--over); color: var(--over); box-shadow: inset 0 0 0 1px var(--over); }
         .holegrid button.conflict::before { content: "⚑"; position: absolute; right: 4px; top: 2px; font-size: 0.7rem; line-height: 1; }
-        .holegrid button.cur.conflict { background: var(--over); border-color: var(--over); color: #fff; }
-        .holegrid button.cur.conflict::before { color: #fff; }
+        .holegrid button.cur.conflict { background: var(--over); border-color: var(--over); color: white; }
+        .holegrid button.cur.conflict::before { color: white; }
         .holegrid button.ctp { box-shadow: inset 0 -3px 0 var(--accent); }
         /* ---- leaderboard overlay ---- */
         .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 40; display: flex; flex-direction: column; justify-content: flex-end; }

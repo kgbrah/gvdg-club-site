@@ -7,10 +7,35 @@
   color-scheme: light;
   /* Brand */
   --primary: #FF6B35;          /* brand orange — decorative / large text / on-dark only */
+  --primary-hover: #e55a2b;
+  --primary-light-hover: #ff7f4d;
+  --primary-deep: #cc4a1a;
   --primary-strong: #C8410F;   /* accessible orange — use for CTA fills w/ white text AND link text on light (>=4.5:1) */
+  --primary-strong-hover: #a83809;
   --secondary: #004E89;
+  --secondary-hover: #003d6d;
   --accent: #F7B801;
+  --accent-deep: #e5a600;
   --green: #2D5016;
+  --footer-end: #0d1a0d;
+  --danger: #dc3545;
+  --danger-strong: #c53030;
+  --success: #2e9e44;
+  --success-bright: #25c05a;
+  --warning: #b7791f;
+  --info: #2563eb;
+  --medal-gold: #D4A017;
+  --medal-gold-bright: #FFD700;
+  --medal-silver: #8A8A8A;
+  --medal-silver-bright: #C0C0C0;
+  --medal-bronze: #CD7F32;
+  --stat-purple: #5a4a78;
+  --brand-udisc-a: #FF6B00;
+  --brand-udisc-b: #FF9500;
+  --brand-maps-a: #4285F4;
+  --brand-maps-b: #34A853;
+  --brand-youtube-a: #FF0000;
+  --brand-youtube-b: #CC0000;
   --donate-bg: #1e7e34;        /* WCAG AA >= 5.1:1 with white text */
   --donate-bg-hover: #186429;
   --fb-text: #0f5cc0;          /* WCAG AA >= 6.1:1 on light surfaces */
@@ -100,6 +125,12 @@
   --team-red: #e63950;
   --team-blue: #2f7fc4;
   --fb-text: #6cb4e8;
+  --footer-end: #0a0a14;
+  --danger: #ff6b7a;
+  --danger-strong: #fc8181;
+  --success: #4fd37e;
+  --warning: #f6c453;
+  --info: #60a5fa;
   color-scheme: dark;
 }
 

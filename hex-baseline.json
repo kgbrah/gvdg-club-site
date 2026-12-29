@@ -1,12 +1,18 @@
 {
-  "admin.html": 17,
+  "admin.html": 0,
   "archive.html": 0,
-  "events.html": 22,
-  "gvdg-blog.html": 3,
-  "gvdg-members.html": 28,
-  "index.html": 51,
-  "pro-shop.html": 5,
-  "ryder-cup.html": 6,
-  "score.html": 11,
-  "tee-sign-preview.html": 8
+  "design-field.html": 0,
+  "design-night.html": 0,
+  "design.html": 0,
+  "events.html": 0,
+  "field-test.html": 0,
+  "gvdg-blog.html": 0,
+  "gvdg-members.html": 0,
+  "index.html": 0,
+  "lost-found.html": 0,
+  "pro-shop.html": 0,
+  "ryder-cup.html": 0,
+  "score.html": 0,
+  "scoring-app.html": 0,
+  "tee-sign-preview.html": 0
 }
