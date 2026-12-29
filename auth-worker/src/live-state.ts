@@ -199,10 +199,30 @@ export function attestationForCard(
 ) {
   const neededIndexes = cardmateIndexes(players, cardId);
   const agreedIndexes = (cardAttestations?.[cardKey(cardId)] || []).filter((index) => neededIndexes.includes(index));
+  // Detect how many distinct cardmates actively entered scores on this card.
+  // If only 0-1 phones kept score on the card, 1 attestation suffices; if 2+ phones actively scored the card,
+  // require every active scorer to attest before locking/finalizing so one phone can't lock prematurely.
+  const activeScorers = new Set<number>();
+  for (const idx of neededIndexes) {
+    const player = players[idx];
+    if (!player?.scorecards) continue;
+    for (const holeVotes of Object.values(player.scorecards)) {
+      if (!holeVotes) continue;
+      for (const scorerId of Object.keys(holeVotes)) {
+        if (!scorerId.startsWith("player:")) continue;
+        const sIdx = Number(scorerId.slice("player:".length));
+        if (Number.isInteger(sIdx) && neededIndexes.includes(sIdx)) activeScorers.add(sIdx);
+      }
+    }
+  }
+  const required = activeScorers.size >= 2 ? [...activeScorers] : null;
+  const complete = neededIndexes.length > 0 && (
+    required ? required.every((idx) => agreedIndexes.includes(idx)) : agreedIndexes.length > 0
+  );
   return {
     neededIndexes,
     agreedIndexes,
-    complete: neededIndexes.length > 0 && agreedIndexes.length > 0,
+    complete,
   };
 }
 

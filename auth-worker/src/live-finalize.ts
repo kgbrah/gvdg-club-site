@@ -26,7 +26,7 @@ export type FinalizeLiveEventInput = {
   readonly force: boolean;
   readonly persist: () => Promise<void>;
   readonly broadcast: () => void;
-  readonly onCommitted?: () => void;
+  readonly onCommitted?: () => void | Promise<void>;
 };
 
 export async function finalizeLiveEvent(input: FinalizeLiveEventInput): Promise<Response> {

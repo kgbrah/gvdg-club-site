@@ -260,9 +260,33 @@ export async function handleCasualRounds(
     const member = await getMember(env.ROSTER, claims.sub);
     if (member?.isAdmin !== true) return json({ error: "forbidden" }, 403, origin);
     return proxy(stub, "/cancel", { method: "POST", headers: { "X-Auth-Member": claims.sub, "X-Auth-Admin": "true" } }, origin).then(async (response) => {
-      if (response.status === 200) await dropLiveRound(env, "round:" + code);
+      if (response.status === 200) {
+        await dropLiveRound(env, "round:" + code);
+        try { await env.DB.prepare("DELETE FROM casual_round_sharing WHERE round_code = ?").bind(code).run(); } catch { /* optional */ }
+      }
       return response;
     });
+  }
+
+  if (method === "POST" && sub === "reopen") {
+    const claims = await requireAuth(request, env);
+    if (!claims) return json({ error: "unauthorized" }, 401, origin);
+    const member = await getMember(env.ROSTER, claims.sub);
+    if (member?.isAdmin !== true) return json({ error: "forbidden" }, 403, origin);
+    const r = await stub.fetch("https://do/reopen", { method: "POST", headers: { "X-Auth-Member": claims.sub, "X-Auth-Admin": "true" }, body: "{}" });
+    const data = (await r.json().catch(() => ({}))) as Record<string, unknown>;
+    if (r.status === 200) {
+      await noteLiveRound(env, {
+        key: "round:" + code,
+        course_id: asInt(data.courseId),
+        course_name: typeof data.courseName === "string" ? data.courseName : null,
+        layout_name: typeof data.layoutName === "string" ? data.layoutName : null,
+        lat: null,
+        lng: null,
+        started_at: typeof data.startedAt === "string" && data.startedAt ? data.startedAt : new Date().toISOString(),
+      });
+    }
+    return json(data, r.status, origin);
   }
 
   // Everything else needs a round actor (member or open-play). The DO binds the write to this identity.

@@ -116,7 +116,7 @@ export function watchReceiptKey(roundId: string, deviceId: string): string {
   return `watch:receipts:${roundId}:${deviceId}`;
 }
 
-const RECEIPT_WINDOW = 64;
+const RECEIPT_WINDOW = 128;
 
 export function beginWatchScore(receipts: WatchReceipts, op: WatchScoreOperation): Response | null {
   const latest = receipts.at(-1)?.sequence ?? 0;

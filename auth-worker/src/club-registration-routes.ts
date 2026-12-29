@@ -200,6 +200,14 @@ export async function handleClubRegistration(
   if (seg[2] === "register" && method === "POST") {
     const status = await db.getEventStatus(env.DB, eid);
     if (status !== "scheduled" && status !== "live") return json({ error: "registration_closed" }, 403, origin);
+    if (status === "live") {
+      try {
+        if (env.LIVE) {
+          const snap = (await (await env.LIVE.get(env.LIVE.idFromName("event:" + eid)).fetch("https://do/snapshot")).json().catch(() => ({}))) as { status?: string };
+          if (snap.status === "live") return json({ error: "event_live", message: "Scoring has started. Ask an admin to add you to a live card." }, 409, origin);
+        }
+      } catch { /* ignore */ }
+    }
     const cfg = (await db.getEventConfig(env.DB, eid)) as { registration_open?: number; divisions?: string; teams?: string | null; play_format?: string | null } | null;
     if (!cfg || cfg.registration_open !== 1) return json({ error: "registration_closed" }, 403, origin);
     const b = (await readJson(request)) ?? {};

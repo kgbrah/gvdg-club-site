@@ -59,6 +59,15 @@ export async function createSeries(
   db: D1Like,
   input: { name: string; season: string | null; createdBy: string },
 ): Promise<BagSeriesRow | null> {
+  if (typeof db.batch === "function") {
+    const [, inserted] = await db.batch([
+      db.prepare("UPDATE bag_tag_series SET active = 0 WHERE active = 1"),
+      db.prepare(
+        "INSERT INTO bag_tag_series (name, season, active, created_by) VALUES (?, ?, 1, ?) RETURNING id, name, season, active",
+      ).bind(input.name, input.season, input.createdBy),
+    ]);
+    return ((inserted?.results as BagSeriesRow[] | undefined)?.[0]) ?? null;
+  }
   await db.prepare("UPDATE bag_tag_series SET active = 0 WHERE active = 1").run();
   return db.prepare(
     "INSERT INTO bag_tag_series (name, season, active, created_by) VALUES (?, ?, 1, ?) RETURNING id, name, season, active",

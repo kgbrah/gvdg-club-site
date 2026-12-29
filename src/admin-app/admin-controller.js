@@ -600,6 +600,51 @@ export function startAdminController() {
             }
         }
 
+        async function scReopen() {
+            let ok = false;
+            try {
+                const confirmed = await adminConfirm({
+                    title: 'Reopen finalized round?',
+                    message: 'Return this event to live scoring so cards can be edited and re-finalized?',
+                    confirmText: 'Reopen round',
+                });
+                if (!confirmed) return;
+                const r = await adminApi('/events/' + scEventId + '/live/reopen', { method: 'POST', body: {} });
+                if (r.ok) {
+                    ok = true;
+                    scSnap = await r.json();
+                    publishScoringLiveState();
+                    scOpenWs();
+                    adminMsg('Round reopened for live edits', true);
+                    scLoadEvents();
+                } else {
+                    const e = await r.json().catch(() => ({}));
+                    adminMsg((e && e.message) || 'Reopen failed', false);
+                }
+            } catch {
+                adminMsg('Reopen failed', false);
+            } finally {
+                window.dispatchEvent(new CustomEvent('gvdg:admin-scoring-action-result', { detail: { kind: 'reopen', ok } }));
+            }
+        }
+        async function scUnlockCards() {
+            let ok = false;
+            try {
+                const r = await adminApi('/events/' + scEventId + '/live/unlock-card', { method: 'POST', body: {} });
+                if (r.ok) {
+                    ok = true;
+                    scSnap = await r.json();
+                    publishScoringLiveState();
+                    adminMsg('Submitted cards unlocked for editing', true);
+                } else {
+                    adminMsg('Unlock failed', false);
+                }
+            } catch {
+                adminMsg('Unlock failed', false);
+            } finally {
+                window.dispatchEvent(new CustomEvent('gvdg:admin-scoring-action-result', { detail: { kind: 'unlock', ok } }));
+            }
+        }
         function scFinalize() { return doFinalize(false); } // click handler (no args)
         async function scCancel() {
             let ok = false;
@@ -2127,6 +2172,29 @@ export function startAdminController() {
             window.addEventListener('gvdg:admin-course-create-request', async (event) => {
                 await adminAddCourseFromReact(event.detail || {});
             });
+            window.addEventListener('gvdg:admin-course-edit-request', async (event) => {
+                const detail = event.detail || {};
+                if (!detail.id || !detail.body) return;
+                try {
+                    const r = await adminApi('/admin/courses/' + encodeURIComponent(detail.id), { method: 'PATCH', body: detail.body });
+                    adminMsg(r.ok ? 'Course updated' : 'Course update failed', r.ok);
+                    if (r.ok) adminLoadCourses();
+                } catch {
+                    adminMsg('Course update failed', false);
+                }
+            });
+            window.addEventListener('gvdg:admin-course-delete-request', async (event) => {
+                const detail = event.detail || {};
+                if (!detail.id) return;
+                try {
+                    const r = await adminApi('/admin/courses/' + encodeURIComponent(detail.id), { method: 'DELETE' });
+                    const e = r.ok ? {} : await r.json().catch(() => ({}));
+                    adminMsg(r.ok ? ('Deleted course' + (detail.name ? ' “' + detail.name + '”' : '')) : (e.error === 'course_in_use' ? 'Cannot delete a course with a live event.' : 'Course delete failed'), r.ok);
+                    if (r.ok) adminLoadCourses();
+                } catch {
+                    adminMsg('Course delete failed', false);
+                }
+            });
             window.addEventListener('gvdg:admin-nearby-courses-import-request', async (event) => {
                 await adminImportNearbyCoursesFromReact(event.detail || {});
             });
@@ -2155,6 +2223,12 @@ export function startAdminController() {
             });
             window.addEventListener('gvdg:admin-scoring-finalize-request', async () => {
                 await scFinalize();
+            });
+            window.addEventListener('gvdg:admin-scoring-reopen-request', async () => {
+                await scReopen();
+            });
+            window.addEventListener('gvdg:admin-scoring-unlock-request', async () => {
+                await scUnlockCards();
             });
             window.addEventListener('gvdg:admin-scoring-cancel-request', async () => {
                 await scCancel();

@@ -31,8 +31,9 @@ export async function handleLostFound(
   const c: MarketCtx = { request, env, origin, ctx, actor: null };
   if (seg[0] === "admin") return handleLostFoundAdmin(c, method, seg);
 
-  // Photos are fetched by <img> without a token, while their post or celebration is public.
+  // Photos are fetched by <img> without a token when public; resolve actor if Bearer auth is sent (owner/admin preview).
   if (method === "GET" && seg[1] === "photos" && seg.length === 3) {
+    if (request.headers.get("authorization")) c.actor = await resolveActor(request, env);
     const id = idOf(seg[2]);
     return id ? servePostOrCelebrationPhoto(c, id) : fail(c, 404, "not_found");
   }
@@ -106,7 +107,7 @@ export async function handleLostFound(
     if (seg.length === 4 && method === "POST") {
       if (b === "messages") return postClaimMessage(c, id);
       if (b === "celebrations") return createCelebration(c, id);
-      if (b === "returned" || b === "confirm" || b === "not-yet" || b === "cancel" || b === "decline") return claimAction(c, id, b);
+      if (b === "returned" || b === "undo-return" || b === "confirm" || b === "not-yet" || b === "cancel" || b === "decline") return claimAction(c, id, b);
     }
     return fail(c, 404, "not_found");
   }

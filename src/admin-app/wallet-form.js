@@ -41,6 +41,7 @@ function formBody(form) {
 export function AdminWalletAdjustmentForm() {
   const [form, setForm] = React.useState(() => ({ ...EMPTY_FORM, memberId: currentAdminRoute().memberId || "" }));
   const [busy, setBusy] = React.useState(false);
+  const [confirming, setConfirming] = React.useState(false);
   // Member names to autocomplete, from the balances list below (picking one fills the member's id: no ambiguity).
   const [roster, setRoster] = React.useState([]);
   React.useEffect(() => {
@@ -95,7 +96,7 @@ export function AdminWalletAdjustmentForm() {
 
   async function submit(event) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || confirming) return;
     const payload = formBody(form);
     const requestId = `wallet-adjustment-${requestCounter.current += 1}`;
     if (!payload.valid) {
@@ -105,12 +106,24 @@ export function AdminWalletAdjustmentForm() {
     }
     const cents = payload.body.amount_cents;
     const dollars = `${cents < 0 ? "-" : "+"}$${(Math.abs(cents) / 100).toFixed(2)}`;
-    const confirmed = await adminConfirm({
-      title: "Post wallet adjustment?",
-      message: `${dollars} for ${payload.body.member_id}${payload.body.note ? ` (${payload.body.note})` : ""}.`,
-      confirmText: "Post adjustment",
-      danger: cents < 0,
-    });
+    const targetId = payload.body.member_id;
+    const matched = roster.find((m) => m.memberId === targetId || (m.name && m.name.toLowerCase() === targetId.toLowerCase()) || (m.pdgaNo && String(m.pdgaNo) === targetId));
+    const whoLabel = matched ? matched.name : targetId;
+    const balanceLine = matched && typeof matched.balanceCents === "number"
+      ? ` ($${(matched.balanceCents / 100).toFixed(2)} → $${((matched.balanceCents + cents) / 100).toFixed(2)})`
+      : "";
+    setConfirming(true);
+    let confirmed = false;
+    try {
+      confirmed = await adminConfirm({
+        title: "Post wallet adjustment?",
+        message: `${dollars} for ${whoLabel}${balanceLine}${payload.body.note ? ` · ${payload.body.note}` : ""}.`,
+        confirmText: "Post adjustment",
+        danger: cents < 0,
+      });
+    } finally {
+      setConfirming(false);
+    }
     if (!confirmed) return;
     if (!idempotencyKeyRef.current) idempotencyKeyRef.current = newKey();
     currentRequest.current = requestId;

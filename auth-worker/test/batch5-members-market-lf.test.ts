@@ -408,10 +408,12 @@ describe("Batch 5: Messages, Practice, Marketplace & Lost-Found Atomicity", () =
     expect(created.status).toBe(201);
     const listingId = created.data.listing.id;
 
-    // Active listing exposes seller pay handles to signed-in buyer
+    // Active listing hides seller pay handles from unengaged buyers until they commit to a buy deal
     const activeDetail = await call(`/market/listings/${listingId}`, "GET", buyer);
     expect(activeDetail.status).toBe(200);
-    expect(activeDetail.data.listing.pay).not.toBeNull();
+    expect(activeDetail.data.listing.pay).toBeNull();
+    const sellerDetail = await call(`/market/listings/${listingId}`, "GET", seller);
+    expect(sellerDetail.data.listing.pay).not.toBeNull();
 
     // Competing offers + atomic accept
     const third = await tok("m_admin");

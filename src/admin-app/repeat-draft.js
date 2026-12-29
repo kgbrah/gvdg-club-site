@@ -81,6 +81,8 @@ function sameStyleMonth(original, index) {
  * An event name that names its own date ("Sunday Baggers Nov 15th", "League night 11/15") renamed for the new date
  * ("Sunday Baggers Nov 22nd", "League night 11/22"), written the same way. Names without that date are unchanged.
  */
+const WEEK_NUM = /\b(week|wk|round|rd)\.?\s*#?\s*(\d{1,3})\b/gi;
+
 export function renameForDate(name, fromDate, toDate) {
   const text = String(name || "");
   const from = DATE.exec(String(fromDate || ""));
@@ -99,7 +101,10 @@ export function renameForDate(name, fromDate, toDate) {
     const yearPart = year ? "/" + (year.length === 5 ? toYear : toYear.slice(2)) : "";
     return `${toMonth + 1}/${toDay}${yearPart}`;
   });
-  return renamed;
+  if (renamed !== text) return renamed;
+  const daysDelta = calendarDaysBetween(fromDate, toDate);
+  const weeksDelta = daysDelta >= 7 ? Math.max(1, Math.round(daysDelta / 7)) : 1;
+  return text.replace(WEEK_NUM, (all, label, num) => all.replace(num, String(Number(num) + weeksDelta)));
 }
 
 /** "Sunday Baggers" for "Sunday Baggers - Sunday Baggers Nov 15th": the name without its date (and a doubled name). */

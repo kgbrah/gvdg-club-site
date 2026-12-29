@@ -9,7 +9,7 @@ import { adminJson } from "./admin-api.js";
 import { adminConfirm } from "./admin-dialogs.js";
 
 const h = React.createElement;
-const BATCH = 25;
+const BATCH = 10;
 const ACTION_LABEL = { update: "Changes", new: "New held account", same: "Already matches", skip: "Skipped" };
 const HOW = { pdga: "PDGA #", udisc: "UDisc name", name: "name" };
 const ERRORS = {
@@ -63,6 +63,7 @@ export function AdminSheetImport() {
   const [busy, setBusy] = React.useState("");
   const [message, setMessage] = React.useState("");
   const [done, setDone] = React.useState("");
+  const [lastTagBatchId, setLastTagBatchId] = React.useState("");
 
   const reset = (next = {}) => { setPlan(null); setChoices({}); setDone(""); setMessage(""); if (next.table !== undefined) { setTable(next.table); setMapping(next.mapping ?? null); } };
   const chooseKind = (value) => { setKind(value); reset(); if (table) setMapping(guessColumns(value, table[0])); };
@@ -139,8 +140,10 @@ export function AdminSheetImport() {
     try {
       if (kind === "tags") {
         const all = plan.rows.filter((row) => row.action !== "skip").map((row) => ({ ...byLine.get(row.line), memberId: choices[row.line] || row.match?.memberId || "" }));
-        await adminJson("/admin/sheet-import/apply", { method: "POST", body: { kind, rows: all, defaultTier, seriesId: series?.id } });
+        const applied = await adminJson("/admin/sheet-import/apply", { method: "POST", body: { kind, rows: all, defaultTier, seriesId: series?.id } });
+        if (applied && applied.batchId) setLastTagBatchId(String(applied.batchId));
       } else {
+        setLastTagBatchId("");
         for (let i = 0; i < payload.length; i += BATCH) {
           setMessage(`Applying ${Math.min(i + BATCH, payload.length)} of ${payload.length}…`);
           await adminJson("/admin/sheet-import/apply", { method: "POST", body: { kind, rows: payload.slice(i, i + BATCH), defaultTier } });
@@ -156,7 +159,7 @@ export function AdminSheetImport() {
       const code = error.code || "";
       setMessage(code === "duplicate_member" ? ERRORS.duplicate_member
         : code === "duplicate_tag" ? ERRORS.duplicate_tag
-        : code === "too_many_new_members" ? "Too many new people for one bag tag import (25 max). Import People first, then Bag Tags."
+        : code === "too_many_new_members" ? "Too many new people for one bag tag import (10 max). Import People first, then Bag Tags."
         : error.status === 409 ? ERRORS.duplicate_tag
         : error.status === 404 ? ERRORS.no_series
         : "Not everything applied. Check the sheet again: anything already done shows as matching.");
@@ -219,5 +222,31 @@ export function AdminSheetImport() {
     ]) : null,
     message ? h("p", { className: "dash-note", key: "msg", role: "status" }, message) : null,
     done ? h("p", { className: "dash-note", "data-sheet-done": "true", key: "done", role: "status" }, done) : null,
+    lastTagBatchId ? h("button", {
+      className: "admin-btn secondary",
+      disabled: busy !== "",
+      key: "undo-tags",
+      onClick: async () => {
+        const confirmed = await adminConfirm({
+          title: "Undo last bag-tag import?",
+          message: "Restore the previous bag-tag standings from before your last sheet import?",
+          confirmText: "Restore previous tags",
+          danger: true,
+        });
+        if (!confirmed) return;
+        setBusy("revert");
+        setMessage("");
+        try {
+          const res = await adminJson(`/admin/sheet-import/revert/${encodeURIComponent(lastTagBatchId)}`, { method: "POST", body: {} });
+          setDone(`Reverted bag-tag import (restored ${res?.restored ?? 0} tags).`);
+          setLastTagBatchId("");
+        } catch {
+          setMessage("Could not undo the last tag import.");
+        } finally {
+          setBusy("");
+        }
+      },
+      type: "button",
+    }, busy === "revert" ? "Restoring…" : "Undo last tag import") : null,
   ]);
 }

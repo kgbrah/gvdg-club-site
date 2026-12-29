@@ -4,6 +4,7 @@
 // and the pre-registration list to post on the PDGA event page each week (PDGA Competition Manual 1.02.7).
 import React from "react";
 import { adminRequest } from "./admin-api.js";
+import { adminConfirm } from "./admin-dialogs.js";
 import { PdgaCredit, PdgaLink, pdgaEventHref, pdgaPlayerHref } from "../shared/pdga-credit.js";
 import { formatPdgaTier, STANDARD_DIVISION_LIMITS } from "../shared/pdga-divisions.js";
 
@@ -39,7 +40,9 @@ async function call(path, options) {
 }
 
 function csvCell(value) {
-  const text = value == null ? "" : String(value);
+  let text = value == null ? "" : String(value);
+  // Prevent CSV/spreadsheet formula injection on untrusted player names/notes.
+  if (/^[=+\-@\t\r]/.test(text)) text = "'" + text;
   return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
@@ -173,9 +176,35 @@ function Row({ eventId, row, kind, onChanged }) {
     kind === "pending" && row.offered_at ? " · spot offered" : "",
     kind === "pending" && row.payment_method === "zelle" ? h("span", { className: "course-operator-actions", key: "zelle" }, [
       h("input", { key: "at", type: "datetime-local", "aria-label": `When ${row.name}'s Zelle arrived`, value: received, onChange: (e) => setReceived(e.target.value) }),
-      h("button", { className: "admin-btn secondary", type: "button", key: "go", disabled: busy, onClick: () => void act("zelle-received", { receivedAt: received ? new Date(received).toISOString() : undefined }) }, busy ? "Saving…" : "Zelle received"),
+      h("button", {
+        className: "admin-btn secondary",
+        type: "button",
+        key: "go",
+        disabled: busy,
+        onClick: async () => {
+          const ok = await adminConfirm({
+            title: "Confirm Zelle payment?",
+            message: `Mark ${row.name} paid via Zelle and enter them into the field?`,
+            confirmText: "Confirm Zelle received",
+          });
+          if (ok) void act("zelle-received", { receivedAt: received ? new Date(received).toISOString() : undefined });
+        },
+      }, busy ? "Saving…" : "Zelle received"),
     ]) : null,
-    kind === "waitlist" ? h("button", { className: "admin-btn secondary", type: "button", key: "offer", disabled: busy, onClick: () => void act("offer") }, busy ? "Sending…" : "Offer spot") : null,
+    kind === "waitlist" ? h("button", {
+      className: "admin-btn secondary",
+      type: "button",
+      key: "offer",
+      disabled: busy,
+      onClick: async () => {
+        const ok = await adminConfirm({
+          title: "Offer spot to waitlist player?",
+          message: `Offer an open spot to ${row.name}? This starts a 48-hour payment window.`,
+          confirmText: "Offer spot",
+        });
+        if (ok) void act("offer");
+      },
+    }, busy ? "Sending…" : "Offer spot") : null,
     message ? h("span", { className: "al-note", role: "alert", key: "message" }, ` ${message}`) : null,
   ]);
 }

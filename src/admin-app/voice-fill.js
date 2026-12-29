@@ -64,12 +64,19 @@ export function VoiceFill(props) {
   const timerRef = React.useRef(0);
   const clockRef = React.useRef(0);
   const streamRef = React.useRef(null);
+  const cancelledRef = React.useRef(false);
+  const mountedRef = React.useRef(true);
   const [seconds, setSeconds] = React.useState(0);
 
-  React.useEffect(() => () => {
-    window.clearTimeout(timerRef.current);
-    window.clearInterval(clockRef.current);
-    if (streamRef.current) streamRef.current.getTracks().forEach((track) => track.stop());
+  React.useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      cancelledRef.current = true;
+      window.clearTimeout(timerRef.current);
+      window.clearInterval(clockRef.current);
+      if (streamRef.current) streamRef.current.getTracks().forEach((track) => track.stop());
+    };
   }, []);
 
   async function send(blob) {
@@ -105,12 +112,14 @@ export function VoiceFill(props) {
   function stop() {
     window.clearTimeout(timerRef.current);
     window.clearInterval(clockRef.current);
+    cancelledRef.current = true;
     const recorder = recorderRef.current;
     if (recorder && recorder.state === "recording") recorder.stop();
   }
 
   async function start() {
     setNote("");
+    cancelledRef.current = false;
     const mime = audioMime();
     if (!mime || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       setNote("This phone can't record audio in the browser.");
@@ -118,6 +127,10 @@ export function VoiceFill(props) {
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (cancelledRef.current || !mountedRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       streamRef.current = stream;
       chunksRef.current = [];
       const recorder = new MediaRecorder(stream, { mimeType: mime });

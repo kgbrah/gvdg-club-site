@@ -617,23 +617,38 @@ export async function handleAdminWorkdays(
     return json({ workday: await fetchAdminWorkday(env, id) }, 200, origin);
   }
 
+  // DELETE /admin/workdays/:id
+  if (method === "DELETE" && seg.length === 3) {
+    const workday = await env.DB.prepare("SELECT * FROM club_workdays WHERE id = ?").bind(id).first<WorkdayRow>();
+    if (!workday) return json({ error: "not_found" }, 404, origin);
+    const force = new URL(request.url).searchParams.get("force") === "1";
+    const verified = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM club_workday_signups WHERE workday_id = ? AND status = 'verified'",
+    ).bind(id).first<{ n?: number }>();
+    if (!force && Number(verified?.n ?? 0) > 0) {
+      return json({ error: "workday_has_verified_karma", verifiedCount: Number(verified?.n ?? 0) }, 409, origin);
+    }
+    await env.DB.prepare("DELETE FROM club_workday_signups WHERE workday_id = ?").bind(id).run();
+    await env.DB.prepare("DELETE FROM club_workdays WHERE id = ?").bind(id).run();
+    if (Number(verified?.n ?? 0) > 0) await bustKarmaCache(request);
+    return json({ ok: true }, 200, origin);
+  }
+
   // POST /admin/workdays/:id/verify-all-gps
   if (method === "POST" && seg.length === 4 && seg[3] === "verify-all-gps") {
     const workday = await env.DB.prepare("SELECT * FROM club_workdays WHERE id = ?").bind(id).first<WorkdayRow>();
     if (!workday) return json({ error: "not_found" }, 404, origin);
     if (workday.status === "cancelled") return json({ error: "workday_cancelled" }, 409, origin);
-    const pending = (await env.DB.prepare(
-      `SELECT member_id FROM club_workday_signups WHERE workday_id = ? AND status = 'checked_in' AND gps_verified = 1`,
-    ).bind(id).all<{ member_id: string }>()).results ?? [];
-    if (!pending.length) return json({ verifiedCount: 0, workday: await fetchAdminWorkday(env, id) }, 200, origin);
-    await env.DB.prepare(
+    const updated = (await env.DB.prepare(
       `UPDATE club_workday_signups
        SET status = 'verified', verified_at = datetime('now'), verified_by = ?, karma_awarded = ?
-       WHERE workday_id = ? AND status = 'checked_in' AND gps_verified = 1`,
-    ).bind(adminId, workday.karma_reward, id).run();
+       WHERE workday_id = ? AND status = 'checked_in' AND gps_verified = 1
+       RETURNING member_id`,
+    ).bind(adminId, workday.karma_reward, id).all<{ member_id: string }>()).results ?? [];
+    if (!updated.length) return json({ verifiedCount: 0, workday: await fetchAdminWorkday(env, id) }, 200, origin);
     await bustKarmaCache(request);
-    await sendWorkdayVerifyNotice(env, ctx, pending.map((row) => row.member_id), workday);
-    return json({ verifiedCount: pending.length, workday: await fetchAdminWorkday(env, id) }, 200, origin);
+    await sendWorkdayVerifyNotice(env, ctx, updated.map((row) => row.member_id), workday);
+    return json({ verifiedCount: updated.length, workday: await fetchAdminWorkday(env, id) }, 200, origin);
   }
 
   // POST /admin/workdays/:id/participants/:memberId/(verify|status)
@@ -667,6 +682,19 @@ export async function handleAdminWorkdays(
 
       await bustKarmaCache(request);
       await sendWorkdayVerifyNotice(env, ctx, [memberId], workday);
+      return json({ participant: adminParticipantView(updated), workday: await fetchAdminWorkday(env, id) }, 200, origin);
+    }
+
+    if (action === "unverify") {
+      const updated = await env.DB.prepare(
+        `UPDATE club_workday_signups
+         SET status = CASE WHEN checked_in_at IS NOT NULL THEN 'checked_in' ELSE 'signed_up' END,
+             verified_at = NULL, verified_by = NULL, karma_awarded = 0
+         WHERE workday_id = ? AND member_id = ? AND status = 'verified'
+         RETURNING *`,
+      ).bind(id, memberId).first<SignupRow>();
+      if (!updated) return json({ error: "not_verified" }, 409, origin);
+      await bustKarmaCache(request);
       return json({ participant: adminParticipantView(updated), workday: await fetchAdminWorkday(env, id) }, 200, origin);
     }
 

@@ -24,7 +24,7 @@ export type SheetKind = (typeof SHEET_KINDS)[number];
 type Tier = "member" | "guest";
 export const MAX_ROWS = 500;
 export const MAX_TAG_ROWS = 200;
-export const APPLY_BATCH = 25;
+export const APPLY_BATCH = 10;
 
 export interface SheetRow {
   line: number;
@@ -477,6 +477,24 @@ async function applyTags(env: Env, seriesId: number, rows: SheetRow[], defaultTi
     if (holders.some((holder) => holder.memberId === member!.memberId)) return { error: "duplicate_member" as const };
     holders.push({ tag: row.value!, memberId: member.memberId, name: member.name });
   }
+  // Snapshot previous bag-tag holders into sheet_import_batches so an admin can 1-click revert a bad tag import.
+  let batchId: string | null = null;
+  try {
+    const prevHolders = (await env.DB.prepare(
+      "SELECT tag_number, member_id, member_name FROM bag_tag_holders WHERE series_id = ? ORDER BY tag_number",
+    ).bind(seriesId).all<{ tag_number: number; member_id: string; member_name: string }>()).results ?? [];
+    batchId = "imp_" + crypto.randomUUID().replace(/-/g, "").slice(0, 16);
+    await env.DB.prepare(
+      "INSERT INTO sheet_import_batches (id, kind, actor_id, summary, snapshot_json) VALUES (?, 'tags', ?, ?, ?)",
+    ).bind(
+      batchId,
+      adminId,
+      `Replaced ${prevHolders.length} tags with ${holders.length} tags (series #${seriesId})`,
+      JSON.stringify({ seriesId, holders: prevHolders }),
+    ).run();
+  } catch {
+    batchId = null; // partial test schemas without migration 0086
+  }
   const statements = [env.DB.prepare("DELETE FROM bag_tag_holders WHERE series_id = ?").bind(seriesId)];
   for (let i = 0; i < holders.length; i += 20) {
     const chunk = holders.slice(i, i + 20);
@@ -503,11 +521,51 @@ async function applyTags(env: Env, seriesId: number, rows: SheetRow[], defaultTi
     .bind(seriesId, `Standings set from the club's Google Sheet (${holders.length} tags)`, adminId));
   if (env.DB.batch) await env.DB.batch(statements);
   else for (const statement of statements) await statement.run();
-  return { results: holders.map((holder) => ({ tag: holder.tag, memberId: holder.memberId })) };
+  return { results: holders.map((holder) => ({ tag: holder.tag, memberId: holder.memberId })), ...(batchId ? { batchId } : {}) };
 }
 
 export async function handleSheetImport(request: Request, env: Env, origin: string | null, method: string, seg: string[], adminId: string): Promise<Response | null> {
   const action = seg[2];
+  if (method === "GET" && seg.length === 3 && action === "batches") {
+    try {
+      const rows = (await env.DB.prepare(
+        "SELECT id, kind, actor_id, summary, applied_at, reverted_at, reverted_by FROM sheet_import_batches ORDER BY applied_at DESC LIMIT 15",
+      ).all()).results ?? [];
+      return json({ batches: rows }, 200, origin);
+    } catch {
+      return json({ batches: [] }, 200, origin);
+    }
+  }
+  if (method === "POST" && seg.length === 4 && action === "revert") {
+    const batchId = seg[3] || "";
+    const batch = await env.DB.prepare(
+      "SELECT id, kind, snapshot_json, reverted_at FROM sheet_import_batches WHERE id = ?",
+    ).bind(batchId).first<{ id: string; kind: string; snapshot_json: string; reverted_at: string | null }>();
+    if (!batch) return json({ error: "not_found" }, 404, origin);
+    if (batch.reverted_at) return json({ error: "already_reverted" }, 409, origin);
+    if (batch.kind !== "tags") return json({ error: "revert_unsupported" }, 400, origin);
+    let snap: { seriesId?: number; holders?: { tag_number: number; member_id: string; member_name: string }[] } = {};
+    try { snap = JSON.parse(batch.snapshot_json || "{}"); } catch { return json({ error: "corrupt_snapshot" }, 500, origin); }
+    const seriesId = Number(snap.seriesId);
+    const prevHolders = Array.isArray(snap.holders) ? snap.holders : [];
+    if (!Number.isInteger(seriesId) || seriesId <= 0) return json({ error: "corrupt_snapshot" }, 500, origin);
+    const stmts = [env.DB.prepare("DELETE FROM bag_tag_holders WHERE series_id = ?").bind(seriesId)];
+    for (let i = 0; i < prevHolders.length; i += 20) {
+      const chunk = prevHolders.slice(i, i + 20);
+      stmts.push(env.DB.prepare(
+        `INSERT INTO bag_tag_holders (series_id, tag_number, member_id, member_name) VALUES ${chunk.map(() => "(?, ?, ?, ?)").join(", ")}`,
+      ).bind(...chunk.flatMap((h) => [seriesId, h.tag_number, h.member_id, h.member_name])));
+    }
+    stmts.push(env.DB.prepare(
+      "UPDATE sheet_import_batches SET reverted_at = datetime('now'), reverted_by = ? WHERE id = ? AND reverted_at IS NULL",
+    ).bind(adminId, batchId));
+    stmts.push(env.DB.prepare(
+      "INSERT INTO bag_tag_moves (series_id, kind, summary, actor_id) VALUES (?, 'assign', ?, ?)",
+    ).bind(seriesId, `Reverted Google Sheet import ${batchId} (restored ${prevHolders.length} tags)`, adminId));
+    if (env.DB.batch) await env.DB.batch(stmts);
+    else for (const s of stmts) await s.run();
+    return json({ ok: true, batchId, restored: prevHolders.length }, 200, origin);
+  }
   if (method !== "POST" || seg.length !== 3 || (action !== "plan" && action !== "apply")) return null;
   const body = (await readJson(request, 400_000)) ?? {};
   const kind = SHEET_KINDS.find((value) => value === body.kind);

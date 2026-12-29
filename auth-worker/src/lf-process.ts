@@ -143,7 +143,13 @@ export async function readPhoto(env: Env, photoId: number): Promise<PhotoOutcome
       JSON.stringify(read.ink), [...keys.names, ...keys.initials.map((value) => "#" + value)].join("|"), keys.phones.join("|")).run();
   }
   // Over the free-tier quota: whatever a fallback read is kept (it feeds matching now), and Gemini is asked later.
-  if (read.quota) return refund(env, photoId);
+  // If the fallback read already spotted personal info (name/phone), show the privacy nudge immediately!
+  if (read.quota) {
+    if (showsPersonalInfo(read.ink)) {
+      await env.DB.prepare("UPDATE lf_photos SET nudge = 'shown' WHERE id = ? AND nudge = 'none'").bind(photoId).run().catch(() => {});
+    }
+    return refund(env, photoId);
+  }
   if (read.status === "empty") return settle(env, photoId, attempt, "ai_unavailable");
   return finishRead(env, photoId, JSON.stringify(read.ink));
 }

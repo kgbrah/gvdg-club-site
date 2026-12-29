@@ -97,6 +97,7 @@ export interface CtpVoteBody {
   division?: string | null;
   nomineeIndex?: number;
   scorerIndex?: number | null;
+  retract?: boolean;
 }
 
 export interface OverrideBody {
@@ -110,6 +111,7 @@ export interface RemoveBody {
   memberId?: string | null;
   index?: number;
   name?: string;
+  dnf?: boolean;
 }
 
 export interface WeatherBody {

@@ -10,6 +10,7 @@ import { AdminLiveConfigError, adminLiveScoringConfigJson, withPreservedPuttingS
 import { isLiveFormatError, normalizeLiveScoringConfig } from "./live-format.js";
 import { inlineLayout } from "./admin-event-layout.js";
 import { defaultCtpPayoutNote } from "./admin-payout-notes.js";
+import { queueRatingRepair } from "./rating-store.js";
 import { playersMatch } from "./player-identity.js";
 import { isTournament, type TournamentConfig } from "./tournament-routes.js";
 import { createWalletCreditOnce } from "./wallet-idempotency.js";
@@ -304,6 +305,10 @@ export async function handleAdminEvents(
       }
       if (hasField(b, "checked_in")) patch.checked_in = b.checked_in == null ? null : (b.checked_in ? 1 : 0);
       if (hasField(b, "paid_entry")) patch.paid_entry = b.paid_entry == null ? null : (b.paid_entry ? 1 : 0);
+      const touchesLiveCard = patch.starting_hole !== undefined || patch.team !== undefined || patch.division !== undefined;
+      if (touchesLiveCard && await liveScoringActive(env, id)) {
+        return json({ error: "scoring_started", message: "Live scoring is active — move cards or edit pairs on the Live Scoring screen." }, 409, origin);
+      }
       const row = await db.adminUpdateRegistration(env.DB, rid, patch, id);
       return row ? json({ registration: row }, 200, origin) : json({ error: "not_found" }, 404, origin);
     }
@@ -437,6 +442,48 @@ export async function handleAdminEvents(
       await db.batchUpdateRegistrations(env.DB, order.map((rid, i) => ({ id: rid, team: assigned[i]!.team })));
     }
     return json({ registrations: await db.listRegistrations(env.DB, id) }, 200, origin);
+  }
+  if (seg[3] === "results" && seg.length === 5 && id != null && method === "PATCH") {
+    const rid = asInt(seg[4]);
+    if (rid == null) return json({ error: "not_found" }, 404, origin);
+    const b = (await readJson(request)) ?? {};
+    const existing = await env.DB.prepare("SELECT * FROM results WHERE id = ? AND event_id = ?").bind(rid, id).first<Record<string, unknown>>();
+    if (!existing) return json({ error: "not_found" }, 404, origin);
+    const sets: string[] = [];
+    const binds: unknown[] = [];
+    if (hasField(b, "total")) {
+      const total = asInt(b.total);
+      if (total == null || total < 1 || total > 500) return json({ error: "invalid_result" }, 400, origin);
+      sets.push("total = ?");
+      binds.push(total);
+    }
+    if (hasField(b, "to_par")) {
+      const toPar = b.to_par == null ? null : asInt(b.to_par);
+      if (b.to_par != null && (toPar == null || toPar < -100 || toPar > 300)) return json({ error: "invalid_result" }, 400, origin);
+      sets.push("to_par = ?");
+      binds.push(toPar);
+    }
+    if (hasField(b, "place")) {
+      const place = b.place == null ? null : asInt(b.place);
+      if (b.place != null && (place == null || place < 1)) return json({ error: "invalid_result" }, 400, origin);
+      sets.push("place = ?");
+      binds.push(place);
+    }
+    if (hasField(b, "scorecard")) {
+      if (b.scorecard == null) {
+        sets.push("scorecard = NULL");
+      } else if (Array.isArray(b.scorecard)) {
+        sets.push("scorecard = ?");
+        binds.push(JSON.stringify(b.scorecard));
+      } else {
+        return json({ error: "invalid_result" }, 400, origin);
+      }
+    }
+    if (!sets.length) return json({ result: existing }, 200, origin);
+    binds.push(rid, id);
+    const updated = await env.DB.prepare(`UPDATE results SET ${sets.join(", ")} WHERE id = ? AND event_id = ? RETURNING *`).bind(...binds).first();
+    try { await queueRatingRepair(env.DB, "competition", id, "admin_result_edit"); } catch { /* optional */ }
+    return json({ result: updated }, 200, origin);
   }
   if (method === "POST" && seg.length === 2) {
     const b = await readJson(request);
@@ -595,7 +642,7 @@ export async function handleAdminEvents(
         paidCount = Number(paidRow?.n ?? 0);
       } catch { /* partial schema */ }
       try {
-        const resRow = await env.DB.prepare("SELECT COUNT(*) AS n FROM event_results WHERE event_id = ?").bind(id).first<{ n?: number }>();
+        const resRow = await env.DB.prepare("SELECT COUNT(*) AS n FROM results WHERE event_id = ?").bind(id).first<{ n?: number }>();
         resultsCount = Number(resRow?.n ?? 0);
       } catch { /* partial schema */ }
       if (paidCount > 0 || resultsCount > 0) {

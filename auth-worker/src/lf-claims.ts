@@ -376,6 +376,13 @@ export async function claimAction(c: MarketCtx, id: number, action: string): Pro
         refKey: "lf:claim:" + other.id + ":declined", hash: "mine",
       });
     }
+  } else if (action === "undo-return") {
+    if (!byFinder) return fail(c, 404, "not_found");
+    const result = await c.env.DB.prepare(
+      "UPDATE lf_claims SET status = 'open', returned_at = NULL WHERE id = ? AND finder_id = ? AND status = 'returned'",
+    ).bind(id, me.id).run();
+    if (!changed(result)) return fail(c, 409, "not_returned");
+    await logClaim(c.env, { claimId: id, postId: foundId, actorId: me.id, action: "undo_return", from: "returned", to: "open" });
   } else if (action === "confirm") {
     if (!byOwner) return fail(c, 404, "not_found");
     if (finderId === ownerId) return fail(c, 403, "own_post");
