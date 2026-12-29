@@ -449,7 +449,8 @@ test('admin members list is rendered by React from direct loader events', () => 
   assert.match(initAdmin, /gvdg:admin-member-create-request/);
   assert.doesNotMatch(initAdmin, /\$\('adminMemberForm'\)\.addEventListener/);
   assert.match(initAdmin, /gvdg:admin-member-reset-pin-request/);
-  assert.match(initAdmin, /adminApi\('\/admin\/members\/reset-pin', \{ method: 'POST', body: \{ identifier \} \}\)/);
+  assert.match(initAdmin, /adminApi\('\/admin\/members\/reset-pin', \{ method: 'POST', body: \{ identifier, memberId \} \}\)/);
+  assert.match(initAdmin, /gvdg:admin-member-edit-request/);
   assert.match(initAdmin, /showTempPin\(j\.member, j\.tempPin\)/);
   assert.match(initAdmin, /gvdg:admin-member-role-request/);
   assert.match(initAdmin, /adminApi\('\/admin\/members\/set-role', \{ method: 'POST', body: \{ memberId: member\.memberId, isAdmin: promoting \} \}\)/);

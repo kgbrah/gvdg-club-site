@@ -2,9 +2,10 @@ import type { Env } from "./env.js";
 import { clearAccountLocks } from "./account-recovery.js";
 import { releaseGuestPromo } from "./guest-accounts.js";
 import { json, readJson } from "./http.js";
-import { asStr } from "./input.js";
+import { asInt, asStr, parseOptionalEmail } from "./input.js";
 import { generatePin, hashPin } from "./crypto.js";
-import { createMember, listMembers, resetMemberPin, getMember, setMemberAdmin, countAdmins, deleteMember, setMemberThroughYear, putMember, memberTier, setMemberTier, type AdminMember, type KVListLike, type Member, type MemberTier } from "./roster.js";
+import { adminUpdateMember, createMember, listMembers, resetMemberPin, getMember, setMemberAdmin, countAdmins, deleteMember, setMemberThroughYear, putMember, memberTier, setMemberTier, type AdminMember, type KVListLike, type Member, type MemberTier } from "./roster.js";
+import { parsePhone } from "./guest-accounts.js";
 import { absorbHeld, carriedOverText, claimHeldFor } from "./held-accounts.js";
 import { handleAdminMembershipApplications } from "./membership-apply.js";
 import { membershipStatus } from "./membership-year.js";
@@ -62,14 +63,16 @@ export async function handleAdminMembers(
     const name = asStr(b.name, 80);
     const pdgaNo = asStr(b.pdgaNo, 12);
     const udisc = asStr(b.udisc, 50);
+    const email = parseOptionalEmail(b.email);
     const isAdmin = b.isAdmin === true;
     if (!name) return json({ error: "name_required" }, 400, origin);
-    if (!pdgaNo && !udisc) return json({ error: "pdga_or_udisc_required" }, 400, origin);
+    if (!email.ok) return json({ error: "invalid_email" }, 400, origin);
+    if (!pdgaNo && !udisc && !email.value) return json({ error: "identifier_required" }, 400, origin);
     if (pdgaNo && !PDGA_RE.test(pdgaNo)) return json({ error: "invalid_pdga" }, 400, origin);
     if (udisc && !UDISC_RE.test(udisc)) return json({ error: "invalid_udisc" }, 400, origin);
 
     const tempPin = generatePin();
-    const result = await createMember(env.ROSTER, { name, pdgaNo, udisc, isAdmin }, await hashPin(tempPin, env.PIN_PEPPER));
+    const result = await createMember(env.ROSTER, { name, pdgaNo, udisc, email: email.value, isAdmin }, await hashPin(tempPin, env.PIN_PEPPER));
     if (!result.ok) return json({ error: "member_" + result.reason }, result.reason === "invalid" ? 400 : 409, origin);
     // Someone already on the club's sheets: their held account (store credit, dues, bag tag) comes across.
     const carried = await claimHeldFor(env, result.member, adminId);
@@ -79,10 +82,62 @@ export async function handleAdminMembers(
     return json({ tempPin, member: pub(member), carriedOver: carriedOverText(carried) || null }, 201, origin);
   }
 
+  // PATCH /admin/members/:id — edit a member's name, email, PDGA #, UDisc username, phone, or dues year
+  if (method === "PATCH" && seg.length === 3 && seg[2]) {
+    const memberId = decodeURIComponent(seg[2]).trim();
+    if (!memberId) return json({ error: "member_required" }, 400, origin);
+    const b = (await readJson(request)) ?? {};
+    const patch: Parameters<typeof adminUpdateMember>[2] = {};
+    if ("name" in b) {
+      const name = asStr(b.name, 80);
+      if (!name) return json({ error: "name_required" }, 400, origin);
+      patch.name = name;
+    }
+    if ("pdgaNo" in b) {
+      const raw = asStr(b.pdgaNo, 12);
+      if (raw && !PDGA_RE.test(raw)) return json({ error: "invalid_pdga" }, 400, origin);
+      patch.pdgaNo = raw || null;
+    }
+    if ("udisc" in b) {
+      const raw = asStr(b.udisc, 50);
+      if (raw && !UDISC_RE.test(raw)) return json({ error: "invalid_udisc" }, 400, origin);
+      patch.udisc = raw || null;
+    }
+    if ("email" in b) {
+      const parsed = parseOptionalEmail(b.email);
+      if (!parsed.ok) return json({ error: "invalid_email" }, 400, origin);
+      patch.email = parsed.value;
+    }
+    if ("phone" in b) {
+      const raw = asStr(b.phone, 32);
+      if (raw) {
+        const parsedPhone = parsePhone(raw);
+        if (!parsedPhone) return json({ error: "invalid_phone" }, 400, origin);
+        patch.phone = parsedPhone;
+      } else {
+        patch.phone = null;
+      }
+    }
+    if ("memberThroughYear" in b) {
+      const yr = asInt(b.memberThroughYear);
+      if (yr == null || yr < 2000 || yr > 2100) return json({ error: "invalid_year" }, 400, origin);
+      patch.memberThroughYear = yr;
+    }
+    const result = await adminUpdateMember(env.ROSTER, memberId, patch);
+    if (!result.ok) {
+      if (result.reason === "not_found") return json({ error: "not_found" }, 404, origin);
+      if (result.reason === "no_identifier") return json({ error: "identifier_required" }, 400, origin);
+      if (result.reason === "invalid") return json({ error: "invalid_request" }, 400, origin);
+      return json({ error: result.reason }, 409, origin);
+    }
+    console.log(JSON.stringify({ evt: "member_updated", actor: adminId, target: memberId, at: Date.now() }));
+    return json({ member: pub(result.member) }, 200, origin);
+  }
+
   // POST /admin/members/reset-pin — reissue a temporary PIN for an EXISTING member
   if (method === "POST" && seg.length === 3 && seg[2] === "reset-pin") {
     const b = (await readJson(request)) ?? {};
-    const identifier = asStr(b.identifier, 60);
+    const identifier = asStr(b.identifier, 120) || asStr(b.memberId, 80);
     if (!identifier) return json({ error: "identifier_required" }, 400, origin);
 
     const tempPin = generatePin();
@@ -167,8 +222,10 @@ export async function handleAdminMembers(
 
     const target = await getMember(env.ROSTER, memberId);
     if (!target) return json({ error: "not_found" }, 404, origin);
+    if (target.held === true) return json({ error: "held_account" }, 409, origin);
 
     const was = target.isAdmin === true;
+    const wasGuest = target.guest === true;
     // No state change: return without writing or logging (avoids phantom audit entries).
     if (was === isAdmin) return json({ member: pub(target) }, 200, origin);
 
@@ -178,8 +235,14 @@ export async function handleAdminMembers(
       if (admins <= 1) return json({ error: "last_admin" }, 409, origin);
     }
 
-    const updated = await setMemberAdmin(env.ROSTER, memberId, isAdmin);
+    const updated = isAdmin && wasGuest
+      ? await setMemberTier(env.ROSTER, memberId, "admin")
+      : await setMemberAdmin(env.ROSTER, memberId, isAdmin);
     if (!updated) return json({ error: "not_found" }, 404, origin);
+
+    if (isAdmin && wasGuest) {
+      try { await releaseGuestPromo(env, memberId); } catch { /* promo row optional */ }
+    }
 
     // Defense-in-depth: the count-then-write guard above is NOT atomic on eventually-consistent KV,
     // so a concurrent demote could slip past it and drop the club to zero admins. Re-check after the
@@ -234,6 +297,10 @@ export async function handleAdminMembers(
       }
     }
     if (await env.ROSTER.get(`wa:creds:${memberId}`)) await env.ROSTER.delete(`wa:creds:${memberId}`);
+    try {
+      if (await env.ROSTER.get(`dashboard-theme:${memberId}`)) await env.ROSTER.delete(`dashboard-theme:${memberId}`);
+      if (await env.ROSTER.get(`disc-color:${memberId}`)) await env.ROSTER.delete(`disc-color:${memberId}`);
+    } catch { /* optional theme cleanup */ }
     try { await releaseGuestPromo(env, memberId); } catch { /* promo row optional */ }
     try {
       await env.DB.prepare("DELETE FROM member_push_subscriptions WHERE member_id = ?").bind(memberId).run();

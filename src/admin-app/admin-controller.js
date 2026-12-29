@@ -831,10 +831,13 @@ export function startAdminController() {
             const pin = String(tempPin || '').trim();
             if (!pin) return;
             const name = member && member.name ? member.name : 'this member';
+            const signInId = (member && (member.pdgaNo || member.udisc || member.email)) || '';
+            const idNote = signInId ? ' Sign-in ID: ' + signInId + '.' : '';
             adminShowPin({
                 title: 'Temporary PIN for ' + name,
                 pin: pin,
-                message: 'Give this PIN to the member. They will set a new one when they sign in. Their old PIN no longer works.',
+                copyText: signInId ? ('Sign-in: ' + signInId + ' | Temporary PIN: ' + pin) : pin,
+                message: 'Give this PIN to the member.' + idNote + ' They will set a new one when they sign in. Their old PIN no longer works.',
             });
         }
         let adminMembersQuietRefresh = false;
@@ -870,8 +873,8 @@ export function startAdminController() {
                 window.dispatchEvent(new CustomEvent('gvdg:admin-member-create-result', { detail: { ok: false, requestId } }));
                 return;
             }
-            if (detail.valid !== true || (!body.pdgaNo && !body.udisc)) {
-                adminMsg('PDGA# or UDisc is required', false);
+            if (detail.valid !== true || (!body.email && !body.pdgaNo && !body.udisc)) {
+                adminMsg('Email, PDGA#, or UDisc is required', false);
                 window.dispatchEvent(new CustomEvent('gvdg:admin-member-create-result', { detail: { ok: false, requestId } }));
                 return;
             }
@@ -898,8 +901,10 @@ export function startAdminController() {
                 const msg = err.error === 'member_exists'
                     ? 'That member is already in the club — use Reissue PIN if they need a new PIN.'
                     : err.error === 'member_conflict'
-                        ? 'That PDGA # or UDisc is already on another member’s account.'
-                        : 'Create failed: ' + (err.error || r.status);
+                        ? 'That email, PDGA #, or UDisc is already on another member’s account.'
+                        : err.error === 'invalid_email'
+                            ? 'Enter a valid email address.'
+                            : 'Create failed: ' + (err.error || r.status);
                 adminMsg(msg, false);
                 window.dispatchEvent(new CustomEvent('gvdg:admin-member-create-result', { detail: { ok: false, requestId } }));
             }
@@ -1718,12 +1723,37 @@ export function startAdminController() {
                     adminMsg('Delete failed', false);
                 }
             });
+            window.addEventListener('gvdg:admin-member-edit-request', async (event) => {
+                const detail = event.detail || {};
+                const memberId = detail.memberId;
+                if (!memberId || !detail.body) return;
+                try {
+                    const r = await adminApi('/admin/members/' + encodeURIComponent(memberId), { method: 'PATCH', body: detail.body });
+                    if (r.ok) {
+                        adminMsg('Member details updated', true);
+                        adminMembersQuietRefresh = true;
+                        adminLoadMembers();
+                    } else {
+                        let err = {}; try { err = await r.json(); } catch (e) {}
+                        const msg = err.error === 'conflict_email' ? 'That email is already on another account.'
+                            : err.error === 'conflict_pdga' ? 'That PDGA # is already on another account.'
+                            : err.error === 'conflict_udisc' ? 'That UDisc username is already on another account.'
+                            : err.error === 'identifier_required' ? 'Keep at least an email, PDGA #, or UDisc username.'
+                            : err.error === 'invalid_email' ? 'Enter a valid email address.'
+                            : ('Update failed (' + (err.error || r.status) + ')');
+                        adminMsg(msg, false);
+                    }
+                } catch (err) {
+                    adminMsg('Update failed', false);
+                }
+            });
             window.addEventListener('gvdg:admin-member-reset-pin-request', async (event) => {
                 const detail = event.detail || {};
                 const identifier = detail.identifier;
-                if (!identifier) return;
+                const memberId = detail.member && detail.member.memberId;
+                if (!identifier && !memberId) return;
                 try {
-                    const r = await adminApi('/admin/members/reset-pin', { method: 'POST', body: { identifier } });
+                    const r = await adminApi('/admin/members/reset-pin', { method: 'POST', body: { identifier, memberId } });
                     if (r.ok) {
                         const j = await r.json();
                         showTempPin(j.member, j.tempPin);
@@ -1955,7 +1985,10 @@ export function startAdminController() {
                 if (!id) return;
                 let ok = false;
                 try {
-                    const r = await adminApi('/admin/members/applications/' + encodeURIComponent(id) + '/reject', { method: 'POST' });
+                    const r = await adminApi('/admin/members/applications/' + encodeURIComponent(id) + '/reject', {
+                        method: 'POST',
+                        body: { force: Boolean(event.detail && event.detail.force) },
+                    });
                     ok = r.ok;
                     adminMsg(r.ok ? ('Rejected ' + (event.detail.name || 'applicant')) : 'Reject failed', r.ok);
                     if (r.ok) adminLoadMembershipApplications();

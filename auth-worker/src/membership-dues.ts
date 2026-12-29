@@ -63,6 +63,8 @@ export async function handleMembershipPublic(
     return json({ ok: true }, 200, origin);
   }
 
+  if (app.kind === "guest") return json({ error: "guests_no_dues" }, 400, origin);
+
   if (kind === "other") {
     await claimOtherDues(env.DB, app.id);
     return json({ payment: publicPayment(await getDues(env.DB, app.id)) }, 200, origin);
@@ -109,6 +111,7 @@ export async function handleMembershipPublic(
     if (!rec) rec = await getDues(env.DB, app.id); // a concurrent retry recorded it first
     return json({ payment: publicPayment(rec) }, 200, origin);
   } catch (e) {
-    return json({ error: "paypal_error", reason: String(e instanceof Error ? e.message : e) }, 502, origin);
+    console.error(JSON.stringify({ message: "membership_dues_paypal_error", error: String(e instanceof Error ? e.message : e) }));
+    return json({ error: "paypal_error" }, 502, origin);
   }
 }

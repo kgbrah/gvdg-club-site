@@ -31,6 +31,7 @@ function requestDialog(options) {
       cancelText: opts.cancelText || "Cancel",
       danger: opts.danger === true,
       pin: typeof opts.pin === "string" ? opts.pin : "",
+      copyText: typeof opts.copyText === "string" ? opts.copyText : "",
       acknowledge: opts.acknowledge === true,
     });
     pumpQueue();
@@ -57,6 +58,7 @@ export function adminShowPin(options) {
     message: opts.message || "Copy this PIN before you close. It is shown once.",
     confirmText: opts.confirmText || "Done",
     pin: String(opts.pin || ""),
+    copyText: typeof opts.copyText === "string" ? opts.copyText : "",
     acknowledge: true,
   });
 }
@@ -89,7 +91,7 @@ export function AdminDialogs() {
 
   async function copyPin() {
     try {
-      await navigator.clipboard.writeText(dialog.pin);
+      await navigator.clipboard.writeText(dialog.copyText || dialog.pin);
       setCopyState("copied");
     } catch {
       setCopyState("failed");
@@ -116,8 +118,8 @@ export function AdminDialogs() {
       h("p", { className: "admin-dialog-message", id: bodyId, key: "message" }, dialog.message),
       copyState === "failed" ? h("p", { className: "al-note", key: "copy-error", role: "status" }, "Select the PIN and copy it manually.") : null,
       h("div", { className: "admin-dialog-actions", key: "actions" }, [
-        dialog.pin ? h("button", { className: "admin-btn secondary admin-dialog-btn", key: "copy", onClick: () => { void copyPin(); }, type: "button" }, copyState === "copied" ? "Copied" : "Copy PIN") : null,
-        dialog.acknowledge ? null : h("button", { className: "admin-btn secondary admin-dialog-btn", key: "cancel", onClick: () => settle(false), type: "button" }, dialog.cancelText),
+        dialog.pin ? h("button", { className: "admin-btn secondary admin-dialog-btn", key: "copy", onClick: () => { void copyPin(); }, type: "button" }, copyState === "copied" ? "Copied" : (dialog.copyText && dialog.copyText !== dialog.pin ? "Copy ID & PIN" : "Copy PIN")) : null,
+        dialog.acknowledge ? null : h("button", { autoFocus: dialog.danger, className: "admin-btn secondary admin-dialog-btn", key: "cancel", onClick: () => settle(false), type: "button" }, dialog.cancelText),
         h("button", { className: confirmClass, key: "confirm", onClick: () => settle(true), type: "button" }, dialog.confirmText),
       ]),
     ])),

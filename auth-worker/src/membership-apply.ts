@@ -122,13 +122,10 @@ export async function handleMembershipApply(request: Request, env: Env, origin: 
   const guest = body.kind === "guest";
   if (!email.ok) return json({ error: "invalid_email" }, 400, origin);
   if (!name) return json({ error: "name_required" }, 400, origin);
-  // A guest signs in with their email and must give a phone number; a member signs in with a PDGA # or UDisc name.
+  // Everyone signs in with email (and optionally PDGA # or UDisc username); guests also provide a phone number.
   const phone = guest ? parsePhone(body.phone) : null;
-  // Everyone gives an email: guests sign in with it, and it's how anyone resets a forgotten PIN themselves.
-  if (guest && !email.value) return json({ error: "email_required" }, 400, origin);
-  if (guest && !phone) return json({ error: "invalid_phone" }, 400, origin);
-  if (!guest && !pdgaNo && !udisc) return json({ error: "pdga_or_udisc_required" }, 400, origin);
   if (!email.value) return json({ error: "email_required" }, 400, origin);
+  if (guest && !phone) return json({ error: "invalid_phone" }, 400, origin);
   if (pdgaNo && !PDGA_RE.test(pdgaNo)) return json({ error: "invalid_pdga" }, 400, origin);
   if (udisc && !UDISC_RE.test(udisc)) return json({ error: "invalid_udisc" }, 400, origin);
   if (!pin || !PIN_RE.test(pin)) return json({ error: "invalid_pin" }, 400, origin);
@@ -194,6 +191,7 @@ export async function handleAdminMembershipApplications(
     if (!row) return json({ error: "not_found" }, 404, origin);
 
     if (action === "mark-paid") {
+      if (row.kind === "guest") return json({ error: "guests_no_dues" }, 400, origin);
       const b = (await readJson(request)) ?? {};
       const note = asStr(b.note, 200);
       const admin = await getMember(kv, adminId);
@@ -203,6 +201,12 @@ export async function handleAdminMembershipApplications(
     }
 
     if (action === "reject") {
+      const b = (await readJson(request)) ?? {};
+      const duesMap = await duesFor(env.DB, [row.id]);
+      const duesRec = duesMap.get(row.id);
+      if (duesRec?.paid_at && b.force !== true) {
+        return json({ error: "dues_paid_confirm_required" }, 409, origin);
+      }
       await deleteApplication(kv, row);
       try { await env.DB.prepare("DELETE FROM membership_push_subscriptions WHERE application_id = ?").bind(row.id).run(); } catch { /* optional */ }
       return json({ ok: true }, 200, origin);
@@ -247,6 +251,7 @@ export async function handleAdminMembershipApplications(
           name: result.member.name,
           pdgaNo: result.member.pdgaNo ?? null,
           udisc: result.member.udisc ?? null,
+          email: result.member.email ?? null,
           isAdmin: false,
           mustChangePin: false,
           tier: guest ? "guest" : "member",

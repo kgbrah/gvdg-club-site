@@ -371,3 +371,27 @@ describe("email preview", () => {
     writeFileSync(dir + "/received-email.html", buildReceivedEmail(e, { name: "Nina Newbie", identifier: "123456", duesPaid: false }).html);
   });
 });
+
+describe("dues safety guards", () => {
+  it("blocks guest applications from dues endpoints and requires force=true to reject a paid application", async () => {
+    const env = await makeEnv(PAYPAL);
+    const guestApp = await apply(env, { kind: "guest", pdgaNo: undefined, phone: "2525551212", email: "guest.dues@example.com" });
+    expect(guestApp.res.status).toBe(201);
+    const guestDues = await worker.fetch(req(`/membership/apply/${guestApp.data.application.id}/dues/other`, "POST", { payToken: guestApp.data.payToken, method: "cash" }), env);
+    expect(guestDues.status).toBe(400);
+    expect((await jsonOf(guestDues)).error).toBe("guests_no_dues");
+
+    const memberApp = await apply(env, { pdgaNo: undefined, email: "paid.reject@example.com" });
+    expect(memberApp.res.status).toBe(201);
+    const admin = await token("m_admin");
+    const markPaid = await worker.fetch(req(`/admin/members/applications/${memberApp.data.application.id}/mark-paid`, "POST", { note: "cash" }, admin), env);
+    expect(markPaid.status).toBe(200);
+
+    const rejectBlocked = await worker.fetch(req(`/admin/members/applications/${memberApp.data.application.id}/reject`, "POST", {}, admin), env);
+    expect(rejectBlocked.status).toBe(409);
+    expect((await jsonOf(rejectBlocked)).error).toBe("dues_paid_confirm_required");
+
+    const rejectForced = await worker.fetch(req(`/admin/members/applications/${memberApp.data.application.id}/reject`, "POST", { force: true }, admin), env);
+    expect(rejectForced.status).toBe(200);
+  });
+});
