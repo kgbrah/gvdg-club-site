@@ -252,7 +252,7 @@ async function runAuthGateQa(browser, siteUrl) {
   await page.goto(`${siteUrl}/gvdg-members.html`, { waitUntil: "domcontentloaded" });
   await page.locator('[data-react-auth-gate="login"]').waitFor({ state: "visible", timeout: 15_000 });
   await waitForText(page, "[data-react-auth-gate]", "Members Only", "React auth gate");
-  await waitForText(page, "[data-react-auth-gate]", "PDGA #, UDisc username or email", "React auth login form");
+  await waitForText(page, "[data-react-auth-gate]", "Email, PDGA #, or UDisc username", "React auth login form");
   await page.getByRole("button", { name: "Log In", exact: true }).click();
   await waitForText(page, '[data-react-auth-error="login"]', "Enter your PDGA #, UDisc or email and your PIN.", "empty login validation");
   await page.evaluate(() => {

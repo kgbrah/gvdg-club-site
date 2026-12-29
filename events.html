@@ -11,7 +11,7 @@
     <meta name="apple-mobile-web-app-title" content="GVDG Club">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="icon" type="image/png" href="img/logo-small.png">
-    <link rel="manifest" href="site.webmanifest?v=179">
+    <link rel="manifest" href="site.webmanifest?v=180">
     <link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
     <link rel="modulepreload" href="public-app/public-app.js">
     <link rel="stylesheet" href="tokens.css">
@@ -189,7 +189,7 @@
         .status-badge { font-size: 0.68rem; }
         .status-badge.live { background: var(--primary-strong); color: white; }
         .status-badge.scheduled { background: rgba(0, 78, 137, 0.15); color: var(--secondary-text); }
-        [data-theme="dark"] .status-badge.scheduled { background: rgba(47, 127, 196, 0.25); color: #7fb3e0; }
+        [data-theme="dark"] .status-badge.scheduled { background: rgba(47, 127, 196, 0.25); color: color-mix(in srgb, var(--secondary-text) 55%, white); }
         .status-badge.final { background: var(--bg-tertiary); color: var(--text-muted); border: 1px solid var(--border-color); }
         .status-badge.cancelled { background: rgba(200, 16, 46, 0.15); color: #c8102e; text-decoration: line-through; }
         [data-theme="dark"] .status-badge.cancelled { color: #e63950; }

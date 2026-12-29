@@ -525,7 +525,7 @@ body.player-theme-glass[data-member-shell="members"] #members :is(.member-page-h
 /* Grouped-list titles (Club hub, Account) sit straight on the lighter glass wallpaper: in dark glass their ink
    leans a little toward white so they keep AA contrast wherever the wallpaper falls behind them. */
 :root[data-theme="dark"] body.player-theme-glass[data-member-shell="members"] #members .member-link-section > h2 {
-  color: color-mix(in srgb, var(--text-primary) 70%, white);
+  color: white;
 }
 
 /* Member app: containers (cards, grouped lists, panels) */
@@ -763,12 +763,23 @@ body.score-glove.player-theme-glass.player-theme-page .score-bottom-layout .scor
       text-shadow: none;
     }
 
-    /* Section heads and notes that sit on the bare wallpaper get a light plate so small text keeps AA over a bright photo. */
-    body.player-theme-glass[data-public-polish] :is(.events-section-head, .events-group-head) {
+    /* Section heads, timestamps, and back links that sit on the bare wallpaper get a light plate so small text keeps AA over a bright photo. */
+    body.player-theme-glass[data-public-polish] :is(.events-section-head, .events-group-head, .last-updated) {
       background: var(--glass-chip);
       border-radius: 10px;
       padding-inline: .75rem;
       padding-block: .4rem;
+      text-shadow: none;
+    }
+    body.player-theme-glass[data-public-polish] .last-updated {
+      color: var(--text-primary);
+    }
+    body.player-theme-glass[data-public-polish] .back-link {
+      background: var(--glass-chip);
+      border: 1px solid var(--glass-line);
+      border-radius: 999px;
+      padding: .35rem .85rem;
+      color: var(--text-primary);
       text-shadow: none;
     }
     /* Scorecard setup / browse screens (not the live scorecard): cards, course rows, install prompt, header */

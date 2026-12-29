@@ -1,8 +1,6 @@
 import React from "react";
 import { adminConfirm } from "./admin-dialogs.js";
 
-import { adminConfirm } from "./admin-dialogs.js";
-
 const h = React.createElement;
 
 const EMPTY_MEMBER_OPTIONS = { options: [], status: "loading" };
