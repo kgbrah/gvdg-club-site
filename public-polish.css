@@ -711,9 +711,12 @@
   [data-public-polish="design"] :is(.photo, .copy, .rhythm, .feature-copy) { min-width: 0; }
 }
 
+@media (max-width: 520px) {
+  .shop-search-row { grid-template-columns: minmax(0, 1fr); }
+}
+
 @media (max-width: 360px) {
   [data-public-polish] :is(#homeReactPageChromeApp, #publicReactPageChrome) header .logo .logo-wordmark { display: none; }
-  .shop-search-row { grid-template-columns: minmax(0, 1fr); }
   .event-tee-signs > summary small { order: 2; width: 100%; }
 }
 

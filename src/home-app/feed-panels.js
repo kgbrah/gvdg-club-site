@@ -107,7 +107,7 @@ function TournamentItem({ tournament, visible }) {
       h("span", { className: "day", key: "day" }, dateInfo ? String(dateInfo.day) : "--"),
     ]),
     h("div", { className: "tournament-info", key: "info" }, [
-      h(PdgaLink, { as: "h4", className: "tournament-name", href: tournament.pdgaUrl, key: "name" }, tournament.name),
+      h(PdgaLink, { as: "h3", className: "tournament-name", href: tournament.pdgaUrl, key: "name" }, tournament.name),
       h("div", { className: "tournament-meta", key: "meta" }, [
         tournament.location
           ? h("span", { className: "tournament-location", key: "location" }, [

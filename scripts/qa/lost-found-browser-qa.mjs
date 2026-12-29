@@ -1197,7 +1197,7 @@ async function runPickers() {
   assert.deepEqual(await Promise.all([brand, plastic, form.getByLabel("Colour", { exact: true }), form.getByLabel("Weight (if you know it)", { exact: true }), hole]
     .map((node) => node.inputValue())), ["Innova", "Star", "Orange", "175", "12"]);
   assert.equal(await form.getByLabel("Mold", { exact: true }).inputValue(), "Destroyer");
-  await form.locator(".disc-voice-result").getByText("Filled in the brand, mold, plastic, colour, weight and hole. Check them below.").waitFor();
+  await form.locator(".disc-voice-result").getByText("Filled in the brand, mold, plastic, color, weight and hole. Check them below.").waitFor();
   const sent = whisperCalls.at(-1);
   assert.deepEqual([sent.provider, sent.model, sent.auth], ["groq", "whisper-large-v3-turbo", "Bearer gsk_qa"], "Groq's free Whisper goes first");
   assert.match(sent.prompt || "", /Buzzz/, "with the disc spelling hint");
@@ -1337,7 +1337,7 @@ async function runLocation() {
   await lost.getByRole("button", { name: "Say the disc details" }).click();
   await speaker.page.waitForTimeout(900);
   await lost.getByRole("button", { name: "Stop recording" }).click();
-  await lost.locator(".disc-voice-result").getByText("Filled in the brand, mold, plastic, colour, course, hole and where exactly. Check them below.").waitFor();
+  await lost.locator(".disc-voice-result").getByText("Filled in the brand, mold, plastic, color, course, hole and where exactly. Check them below.").waitFor();
   await lost.locator("[data-course-picker=chosen]").getByText(course.name, { exact: true }).waitFor();
   assert.equal(await lost.locator("#lfHole").inputValue(), "3");
   assert.equal(await lost.getByLabel("Where exactly (optional)", { exact: true }).inputValue(), "In the woods left of the fairway");

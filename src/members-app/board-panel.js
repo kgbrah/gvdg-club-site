@@ -31,21 +31,22 @@ function BoardAvatar({ post, authors }) {
   });
 }
 
-function ReplyBox({ onSubmit }) {
+function ReplyBox({ busy, onSubmit }) {
   const [text, setText] = React.useState("");
   return h("form", {
     className: "board-replybox",
     onSubmit: (event) => {
       event.preventDefault();
+      if (busy) return;
       onSubmit(text, () => setText(""));
     },
   }, [
-    h("textarea", { rows: 2, maxLength: 4000, placeholder: "Write a reply…", value: text, onChange: (event) => setText(event.target.value), key: "input" }),
-    h("button", { type: "submit", className: "passkey-btn", key: "button" }, "Reply"),
+    h("textarea", { "aria-label": "Write a reply", rows: 2, maxLength: 4000, placeholder: "Write a reply…", value: text, disabled: busy, onChange: (event) => setText(event.target.value), key: "input" }),
+    h("button", { type: "submit", className: "passkey-btn", disabled: busy, key: "button" }, busy ? "Replying…" : "Reply"),
   ]);
 }
 
-function BoardPost({ post, authors, isReply, canDelete, onDelete, onReply }) {
+function BoardPost({ post, authors, isReply, canDelete, busy, onDelete, onReply }) {
   const [replying, setReplying] = React.useState(false);
   return h("div", { className: isReply ? "board-reply" : "board-post" }, [
     h("div", { className: "board-head", key: "head" }, [
@@ -63,10 +64,10 @@ function BoardPost({ post, authors, isReply, canDelete, onDelete, onReply }) {
       !isReply ? h("button", { type: "button", className: "board-link", onClick: () => setReplying((value) => !value), key: "reply" }, "Reply") : null,
       canDelete(post) ? h("button", { type: "button", className: "board-link danger", onClick: () => onDelete(post), key: "delete" }, "Delete") : null,
     ]),
-    !isReply && replying ? h(ReplyBox, { onSubmit: (text, clear) => onReply(post.id, text, clear), key: "replybox" }) : null,
+    !isReply && replying ? h(ReplyBox, { busy, onSubmit: (text, clear) => onReply(post.id, text, clear), key: "replybox" }) : null,
     !isReply && Array.isArray(post.replies) && post.replies.length
       ? h("div", { className: "board-replies", key: "replies" }, post.replies.map((reply) =>
-        h(BoardPost, { post: reply, authors, isReply: true, canDelete, onDelete, onReply, key: reply.id }),
+        h(BoardPost, { post: reply, authors, isReply: true, canDelete, busy, onDelete, onReply, key: reply.id }),
       ))
       : null,
   ]);
@@ -79,6 +80,7 @@ export function MemberBoardPanel() {
   const [status, setStatus] = React.useState({ message: "", tone: "" });
   const [text, setText] = React.useState("");
   const [announce, setAnnounce] = React.useState(false);
+  const [submitting, setSubmitting] = React.useState(false);
 
   const reload = React.useCallback(() => {
     if (!token) return;
@@ -102,22 +104,27 @@ export function MemberBoardPanel() {
 
   async function submitPost(body, parentId, clear) {
     const trimmed = String(body || "").trim();
-    if (!trimmed || !token) return;
+    if (!trimmed || !token || submitting) return;
+    setSubmitting(true);
     setStatus({ message: parentId ? "Saving reply…" : "Saving post…", tone: "" });
     const payload = { body: trimmed, parent_id: parentId || null };
     if (!parentId && context.isAdmin === true && announce) payload.announce = true;
-    const response = await request("/board", { method: "POST", token, body: payload }).catch(() => null);
-    if (response?.ok) {
-      clear();
-      setStatus({
-        message: payload.announce ? "Announcement posted and push sent." : parentId ? "Reply posted." : "Post added.",
-        tone: "success",
-      });
-      reload();
-    } else if (response?.status === 429) {
-      setStatus({ message: "You're posting too fast. Give it a minute and try again.", tone: "error" });
-    } else {
-      setStatus({ message: "Sorry, your post could not be saved.", tone: "error" });
+    try {
+      const response = await request("/board", { method: "POST", token, body: payload }).catch(() => null);
+      if (response?.ok) {
+        clear();
+        setStatus({
+          message: payload.announce ? "Announcement posted and push sent." : parentId ? "Reply posted." : "Post added.",
+          tone: "success",
+        });
+        reload();
+      } else if (response?.status === 429) {
+        setStatus({ message: "You're posting too fast. Give it a minute and try again.", tone: "error" });
+      } else {
+        setStatus({ message: "Sorry, your post could not be saved.", tone: "error" });
+      }
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -160,10 +167,12 @@ export function MemberBoardPanel() {
       key: "compose",
     }, [
       h("textarea", {
+        "aria-label": "Share something with the club",
         rows: 3,
         maxLength: 4000,
         placeholder: "Share something with the club… (markdown: **bold**, - bullets, https links)",
         value: text,
+        disabled: submitting,
         onChange: (event) => setText(event.target.value),
         key: "input",
       }),
@@ -172,12 +181,13 @@ export function MemberBoardPanel() {
           key: "check",
           type: "checkbox",
           checked: announce,
+          disabled: submitting,
           onChange: (event) => setAnnounce(event.target.checked),
           "data-board-announce": "true",
         }),
         h("span", { key: "label" }, "Send push notification to members"),
       ]) : null,
-      h("button", { type: "submit", className: "passkey-btn", key: "button" }, "Post"),
+      h("button", { type: "submit", className: "passkey-btn", disabled: submitting, key: "button" }, submitting ? "Posting…" : "Post"),
     ]),
     h("div", { className: `board-status${status.tone ? ` ${status.tone}` : ""}`, role: "status", "aria-live": "polite", key: "status" }, status.message || (state.status === "loading" && !state.posts.length ? "Loading board…" : "")),
     h("div", { className: "board-feed", key: "feed" }, state.status === "loading" && !state.posts.length

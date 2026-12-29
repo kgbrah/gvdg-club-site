@@ -33,6 +33,7 @@ export const AutocompleteInput = React.forwardRef(function AutocompleteInput(pro
   const [typed, setTyped] = React.useState(String(value ?? defaultValue ?? ""));
   const blurTimer = React.useRef(0);
   const [upward, setUpward] = React.useState(false);
+  const pickedRef = React.useRef(null);
   const query = value != null ? String(value) : typed;
 
   const setRef = React.useCallback((node) => {
@@ -57,10 +58,19 @@ export const AutocompleteInput = React.forwardRef(function AutocompleteInput(pro
     const below = bottom - rect.bottom;
     setUpward(below < wanted && rect.top - TOP_BAR_ROOM > below);
   }, [open, matches.length]);
-  React.useEffect(() => { setActive(-1); setDismissed(false); }, [query]);
+  React.useEffect(() => {
+    setActive(-1);
+    if (pickedRef.current !== null && query === pickedRef.current) {
+      pickedRef.current = null;
+      return;
+    }
+    pickedRef.current = null;
+    setDismissed(false);
+  }, [query]);
   React.useEffect(() => () => window.clearTimeout(blurTimer.current), []);
 
   function pick(item) {
+    pickedRef.current = item.value;
     const input = ownRef.current;
     if (input) typeInto(input, item.value);
     setTyped(item.value);

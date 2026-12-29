@@ -16,7 +16,7 @@ export function ListingCard({ listing, showSeller = true }) {
   const title = listingTitle(listing);
   const href = listingHref(listing.id);
   return h("article", { className: "product-card market-card", "data-market-listing": listing.id, "data-status": listing.status }, [
-    h("a", { "aria-hidden": "true", className: "market-card-photo", href, key: "photo", tabIndex: -1 }, [
+    h("a", { "aria-hidden": "true", "aria-label": title, className: "market-card-photo", href, key: "photo", tabIndex: -1 }, [
       h(MarketPhoto, { alt: "", key: "img", photo: listing.photo }),
       listing.status === "pending" ? h("span", { className: "market-chip market-chip-pending market-card-flag", key: "flag" }, "Pending") : null,
     ]),

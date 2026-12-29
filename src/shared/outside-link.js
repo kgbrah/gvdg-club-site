@@ -32,11 +32,16 @@ export function isInAppBrowser(ua) {
 }
 
 /** "android", "ios" (with its major version), or "other". */
-export function platformOf(ua) {
+export function platformOf(ua, nav = typeof navigator !== "undefined" ? navigator : null) {
   const text = String(ua || "");
   if (/Android/i.test(text)) return { os: "android", version: 0 };
   const ios = text.match(/(?:iPhone|iPad|iPod)[^)]*? OS (\d+)_/i);
   if (ios) return { os: "ios", version: Number(ios[1]) };
+  // iPadOS 13+ reports Macintosh UA with touch points; Safari version tracks iPadOS major version.
+  if (/Macintosh/i.test(text) && Number(nav?.maxTouchPoints) > 1) {
+    const safari = text.match(/Version\/(\d+)/i);
+    return { os: "ios", version: safari ? Number(safari[1]) : 17 };
+  }
   return { os: "other", version: 0 };
 }
 
@@ -112,7 +117,24 @@ export function handOffOutside(href, { ua = navigator.userAgent, win = window, s
   try { win.document.documentElement.dataset.outsideHandoff = handoff.target; } catch { /* harmless */ }
   win.location.href = handoff.target;
   // Still here (an older phone ignored it): open the plain link instead.
-  win.setTimeout(() => {
+  let timer = 0;
+  const cancelFallback = () => {
+    if (timer) {
+      win.clearTimeout(timer);
+      timer = 0;
+    }
+    win.removeEventListener?.("blur", cancelFallback);
+    win.removeEventListener?.("pagehide", cancelFallback);
+    win.document?.removeEventListener?.("visibilitychange", onVisibility);
+  };
+  const onVisibility = () => {
+    if (win.document?.visibilityState === "hidden") cancelFallback();
+  };
+  win.addEventListener?.("blur", cancelFallback, { once: true });
+  win.addEventListener?.("pagehide", cancelFallback, { once: true });
+  win.document?.addEventListener?.("visibilitychange", onVisibility);
+  timer = win.setTimeout(() => {
+    cancelFallback();
     if (win.document.visibilityState === "visible") win.location.href = handoff.fallback;
   }, 1500);
   return true;

@@ -22,7 +22,11 @@ export function loadPaypalSdk(config) {
     const script = document.createElement("script");
     script.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(config.clientId)}&currency=USD&intent=capture`;
     script.onload = resolve;
-    script.onerror = () => reject(new Error("paypal_sdk_load_failed"));
+    script.onerror = () => {
+      paypalSdkPromise = null;
+      script.remove();
+      reject(new Error("paypal_sdk_load_failed"));
+    };
     document.head.appendChild(script);
   });
   return paypalSdkPromise;
@@ -59,14 +63,23 @@ export function WalletPayButton({ eventId, eventName, owed, token, onReload }) {
       setWallet({ status: "idle", balanceCents: 0 });
       return undefined;
     }
-    const controller = new AbortController();
-    setWallet((current) => ({ ...current, status: "loading" }));
-    requestJson("/shop/wallet", { token, signal: controller.signal })
-      .then((payload) => setWallet({ status: "ready", balanceCents: Number(payload.balance_cents || 0) }))
-      .catch((error) => {
-        if (error.name !== "AbortError") setWallet({ status: "ready", balanceCents: 0 });
-      });
-    return () => controller.abort();
+    let controller = null;
+    const loadWallet = () => {
+      controller?.abort();
+      controller = new AbortController();
+      setWallet((current) => ({ ...current, status: current.status === "ready" ? "ready" : "loading" }));
+      requestJson("/shop/wallet", { token, signal: controller.signal })
+        .then((payload) => setWallet({ status: "ready", balanceCents: Number(payload.balance_cents || 0) }))
+        .catch((error) => {
+          if (error.name !== "AbortError") setWallet({ status: "ready", balanceCents: 0 });
+        });
+    };
+    loadWallet();
+    window.addEventListener("gvdg:wallet-updated", loadWallet);
+    return () => {
+      window.removeEventListener("gvdg:wallet-updated", loadWallet);
+      controller?.abort();
+    };
   }, [token]);
 
   if (!token || owed <= 0) return null;
@@ -128,11 +141,12 @@ export function PayPalButtons({ eventId, token, paymentsConfig, onReload }) {
     const host = hostRef.current;
     if (!host || !paymentsConfig?.enabled) return undefined;
     let active = true;
+    let buttons = null;
     setFallback("");
     loadPaypalSdk(paymentsConfig)
       .then(() => {
         if (!active || !window.paypal) return;
-        window.paypal.Buttons({
+        buttons = window.paypal.Buttons({
           style: { layout: "horizontal", height: 36 },
           createOrder: async () => {
             const response = await request(`/events/${encodeURIComponent(eventIdRef.current)}/pay/create-order`, {
@@ -161,16 +175,23 @@ export function PayPalButtons({ eventId, token, paymentsConfig, onReload }) {
               message: "We could not confirm your payment. Please contact the club.",
               title: "Payment confirmation failed",
             });
-          }),
+          }).catch(() => void memberAlert({
+            message: "We could not confirm your payment. Please check your registration or contact the club.",
+            title: "Payment confirmation failed",
+          })),
           onError: () => void memberAlert({
             message: "Payment could not be completed. Please try again, or pay at the event.",
             title: "Payment failed",
           }),
-        }).render(host);
+        });
+        return buttons.render(host);
       })
-      .catch(() => setFallback("Online payment is temporarily unavailable - pay at the event."));
+      .catch(() => { if (active) setFallback("Online payment is temporarily unavailable - pay at the event."); });
     return () => {
       active = false;
+      if (buttons && typeof buttons.close === "function") {
+        buttons.close().catch(() => {});
+      }
     };
   }, [hostKey, paymentsConfig?.clientId, paymentsConfig?.enabled]);
 

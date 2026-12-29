@@ -227,6 +227,10 @@ body.admin-page #adminPanel { padding: 0; border: 0; background: transparent; bo
   font-family: Archivo, system-ui, sans-serif;
   font-size: max(16px, .88rem);
 }
+.admin-page :is(.admin-pane, #adminNavigationReactApp, .admin-dialog) select {
+  padding-inline-end: 2rem;
+  text-overflow: ellipsis;
+}
 .admin-page :is(.admin-pane, #adminNavigationReactApp) :is(input,textarea)::placeholder { color: var(--text-muted); opacity: 1; }
 .admin-page .admin-pane textarea { resize: vertical; line-height: 1.4; }
 .admin-page .admin-pane :is(input[type="checkbox"], input[type="radio"]) { flex: none; width: 1rem; height: 1rem; accent-color: var(--admin-focus); }
@@ -1013,6 +1017,7 @@ body.admin-page.player-theme-active {
 .admin-page .admin-member-more-item:disabled { opacity: .55; cursor: not-allowed; }
 
 /* Messages and notifications in the admin top bar (the member app's envelope and bell, with the same counts). */
+.admin-page[data-admin-panel="hidden"] .admin-header-icon { display: none; }
 .admin-page .admin-header-icon {
   position: relative;
   display: inline-flex;

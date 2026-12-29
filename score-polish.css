@@ -90,7 +90,7 @@ body #scoreRoot .topbar {
 
 body #scoreRoot .card,
 body #scoreRoot :is(.weather-strip, .pots-strip, .live-round-stats, .throw-highlights, .tap-row),
-body .overlay > .sheet {
+body:not(.player-theme-glass) .overlay > .sheet {
   min-width: 0;
   border-color: var(--score-line);
   border-radius: var(--score-radius);

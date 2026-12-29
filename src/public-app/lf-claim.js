@@ -115,6 +115,7 @@ export function ClaimView({ id }) {
   const config = useLfConfig();
   const state = useLfResource("/lost-found/claims/" + id);
   const action = useAction();
+  const [confirmAction, setConfirmAction] = React.useState(null);
   if (needsIdentity(state, config)) return h(SignInPrompt, { text: "Sign in or verify your email to see this return.", viewer: config.viewer });
   if (state.status !== "ready") return h("section", { "data-lf-state": state.status, "data-lf-view": "claim" }, h(LfLoad, { missing: "This return isn't available.", onRetry: state.retry, state }));
   const claim = state.data.claim;
@@ -124,6 +125,7 @@ export function ClaimView({ id }) {
   const other = finder ? claim.owner : claim.finder;
 
   async function act(path, done) {
+    setConfirmAction(null);
     await action.run(async () => {
       const { ok, data } = await lfRequest(`/lost-found/claims/${claim.id}/${path}`, { body: {}, method: "POST" });
       if (ok) {
@@ -158,10 +160,21 @@ export function ClaimView({ id }) {
         : h(RelayThread, { claim, key: "thread", reload: state.retry }),
       h("div", { className: "market-actions", key: "actions" }, [
         claim.canReturn ? h("button", { className: "shop-btn", disabled: action.busy, key: "returned", onClick: () => act("returned", "Marked returned. The owner will confirm."), type: "button" }, "Returned") : null,
+        claim.status === "returned" && finder ? h("button", { className: "shop-btn secondary", disabled: action.busy, key: "undo-return", onClick: () => act("undo-return", "Return mark undone — claim is open again."), type: "button" }, "Undo returned") : null,
         claim.canConfirm ? h("button", { className: "shop-btn", disabled: action.busy, key: "confirm", onClick: () => act("confirm", "Confirmed. Welcome back, disc!"), type: "button" }, "I got it back") : null,
         claim.canDispute ? h("button", { className: "shop-btn secondary", disabled: action.busy, key: "not-yet", onClick: () => act("not-yet", "Okay, the finder knows it isn't back yet."), type: "button" }, "Not yet") : null,
-        claim.canDecline ? h("button", { className: "shop-btn secondary", disabled: action.busy, key: "decline", onClick: () => act("decline", "Claim closed."), type: "button" }, "Not their disc") : null,
-        claim.canCancel ? h("button", { className: "market-text-btn", disabled: action.busy, key: "cancel", onClick: () => act("cancel", "Claim withdrawn."), type: "button" }, "Withdraw my claim") : null,
+        claim.canDecline ? (confirmAction === "decline"
+          ? h("div", { className: "market-actions", key: "decline-confirm" }, [
+            h("button", { className: "shop-btn secondary", disabled: action.busy, key: "yes", onClick: () => act("decline", "Claim closed."), type: "button" }, "Confirm not their disc"),
+            h("button", { className: "market-text-btn", disabled: action.busy, key: "no", onClick: () => setConfirmAction(null), type: "button" }, "Keep open"),
+          ])
+          : h("button", { className: "shop-btn secondary", disabled: action.busy, key: "decline", onClick: () => setConfirmAction("decline"), type: "button" }, "Not their disc")) : null,
+        claim.canCancel ? (confirmAction === "cancel"
+          ? h("div", { className: "market-actions", key: "cancel-confirm" }, [
+            h("button", { className: "shop-btn secondary", disabled: action.busy, key: "yes", onClick: () => act("cancel", "Claim withdrawn."), type: "button" }, "Confirm withdraw"),
+            h("button", { className: "market-text-btn", disabled: action.busy, key: "no", onClick: () => setConfirmAction(null), type: "button" }, "Keep claim"),
+          ])
+          : h("button", { className: "market-text-btn", disabled: action.busy, key: "cancel", onClick: () => setConfirmAction("cancel"), type: "button" }, "Withdraw my claim")) : null,
         claim.canCelebrate ? h("a", { className: "shop-btn", href: celebrateHref(claim.id), key: "celebrate" }, "Post a celebration") : null,
       ]),
       claim.status === "open" && finder ? h(Note, { key: "hint" }, "Once you've handed it over, tap Returned. The owner confirms, and you earn karma.") : null,

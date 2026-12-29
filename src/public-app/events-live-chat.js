@@ -55,6 +55,7 @@ export function EventLiveChat({ apiBase, eventId, memberName, memberToken }) {
   const [busy, setBusy] = React.useState(false);
   const [status, setStatus] = React.useState("");
   const scroller = React.useRef(null);
+  const lastChatIdRef = React.useRef(null);
   const signedIn = Boolean(memberToken && memberName);
 
   const reload = React.useCallback((signal) => {
@@ -78,16 +79,28 @@ export function EventLiveChat({ apiBase, eventId, memberName, memberToken }) {
   React.useEffect(() => {
     const ac = new AbortController();
     reload(ac.signal);
-    const timer = window.setInterval(() => reload(ac.signal), POLL_MS);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) reload(ac.signal);
+    }, POLL_MS);
+    const onVisibility = () => {
+      if (!document.hidden) reload(ac.signal);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       ac.abort();
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [reload]);
 
   React.useEffect(() => {
     const node = scroller.current;
-    if (node) node.scrollTop = node.scrollHeight;
+    const latestId = messages.length ? (messages[messages.length - 1]?.id ?? messages.length) : null;
+    if (!node || latestId === lastChatIdRef.current) return;
+    const initial = lastChatIdRef.current === null;
+    const nearBottom = node.scrollHeight - node.scrollTop - node.clientHeight < 120;
+    lastChatIdRef.current = latestId;
+    if (initial || nearBottom) node.scrollTop = node.scrollHeight;
   }, [messages]);
 
   async function onSubmit(event) {

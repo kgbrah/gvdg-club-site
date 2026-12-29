@@ -33,7 +33,7 @@ test('home React feed components own events and tournaments without DOM fallback
   assert.match(panels, /data-react-home-events/);
   // Area Tournaments: PDGA's API (the Worker's /pdga-events), names linked to pdga.com, PDGA credited.
   assert.match(panels, /fetch\(`\$\{resolveApiBase\(\)\}\/pdga-events\?\$\{query\}`/);
-  assert.match(panels, /h\(PdgaLink, \{ as: "h4", className: "tournament-name", href: tournament\.pdgaUrl/);
+  assert.match(panels, /h\(PdgaLink, \{ as: "h3", className: "tournament-name", href: tournament\.pdgaUrl/);
   assert.match(panels, /h\(PdgaCredit, \{ key: "pdga-credit" \}\)/);
   assert.doesNotMatch(panels, /docs\.google\.com\/spreadsheets\/d\/e\/2PACX-1vRz6V6|discgolfscene/);
   assert.match(panels, /safeExternalUrl/);

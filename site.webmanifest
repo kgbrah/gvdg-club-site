@@ -9,7 +9,7 @@
   "launch_handler": {
     "client_mode": "navigate-existing"
   },
-  "orientation": "portrait-primary",
+  "orientation": "any",
   "background_color": "#1A1A2E",
   "theme_color": "#1A1A2E",
   "categories": ["sports", "lifestyle"],

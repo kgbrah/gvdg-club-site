@@ -101,6 +101,13 @@ export function BagPhotoStrip({ photos, target, label, max, token, extras, hint,
     }
   }
   async function remove(photo) {
+    const ok = await memberConfirm({
+      title: "Delete photo?",
+      message: `Remove this private photo from ${label}?`,
+      confirmText: "Delete photo",
+      tone: "danger",
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await request("/me/bag/photos/" + photo, { method: "DELETE", token });

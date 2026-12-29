@@ -39,7 +39,7 @@ test("karma badge and disc labels", () => {
   assert.equal(discTitle({ color: "Orange" }), "Orange disc");
   assert.equal(discTitle({}), "Disc");
   assert.equal(aiFieldsNote(["brand", "mold"]), "Brand and mold read from the photo");
-  assert.equal(aiFieldsNote(["brand", "mold", "color"]), "Brand, mold and colour read from the photo");
+  assert.equal(aiFieldsNote(["brand", "mold", "color"]), "Brand, mold and color read from the photo");
   assert.equal(aiFieldsNote([]), "");
   assert.equal(postMeta({ kind: "found", course: { name: "Elm Street Park" }, area: "Hole 7", date: "2026-11-12" }), "Elm Street Park · Hole 7 · Found Nov 12");
   assert.equal(holdingText({ kind: "found", holding: "club_bin", binNote: "Elm Street shed" }), "Turned in to the club bin at Elm Street shed");

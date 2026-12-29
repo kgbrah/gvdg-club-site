@@ -743,6 +743,12 @@ function ThrowFilmSheet(props) {
   const [lightReady, setLightReady] = React.useState(true);
   const torchOnRef = React.useRef(false);
   const openingRef = React.useRef(null);
+  const mountedRef = React.useRef(true);
+
+  React.useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   React.useEffect(() => {
     if (props.putting || draft) return;
@@ -790,7 +796,15 @@ function ThrowFilmSheet(props) {
     openingRef.current = (async () => {
       try {
         const stream = await openCamera(phoneIsLandscape());
+        if (!mountedRef.current) {
+          stream.getTracks().forEach((track) => track.stop());
+          return null;
+        }
         await attachPreview(stream);
+        if (!mountedRef.current) {
+          stopStream();
+          return null;
+        }
         setPhase((current) => current === "idle" ? "preview" : current);
         return stream;
       } finally {

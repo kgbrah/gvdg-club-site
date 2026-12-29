@@ -76,7 +76,7 @@ export function PlasticPick({ brand, ...props }) {
 }
 
 export function ColorPick(props) {
-  return h(PickList, { ...props, field: props.field || "color", label: props.label || "Colour", maxLength: props.maxLength || 30, options: DISC_COLOR_NAMES, placeholder: "Choose a colour" });
+  return h(PickList, { ...props, field: props.field || "color", label: props.label || "Color", maxLength: props.maxLength || 30, options: DISC_COLOR_NAMES, placeholder: "Choose a color" });
 }
 
 export function WeightPick(props) {
@@ -112,7 +112,7 @@ export function heardFields(fields) {
 }
 
 /** The order "Filled in the …" reads in, and each field's name there. */
-const FIELD_NAMES = [["brand", "brand"], ["mold", "mold"], ["plastic", "plastic"], ["color", "colour"], ["weightG", "weight"], ["courseId", "course"],
+const FIELD_NAMES = [["brand", "brand"], ["mold", "mold"], ["plastic", "plastic"], ["color", "color"], ["weightG", "weight"], ["courseId", "course"],
   ["hole", "hole"], ["area", "where exactly"]];
 export const DISC_VOICE_FIELDS = ["brand", "mold", "plastic", "color", "weightG"];
 

@@ -295,12 +295,13 @@ function Section({ title, children }) {
   ]);
 }
 
-export function EventRegistrationSections({ events, registrations, token, paymentsConfig, onReload, pdgaMine = [] }) {
+export function EventRegistrationSections({ events, scheduledEvents = [], registrations, token, paymentsConfig, onReload, pdgaMine = [] }) {
   const byEvent = new Map(registrations.map((row) => [row.event_id, row]));
   const openById = new Map(events.map((event) => [event.id, event]));
   const openToJoin = events.filter((event) => !byEvent.has(event.id));
   const liveToJoin = openToJoin.filter((event) => event.status === "live");
   const scheduledToJoin = openToJoin.filter((event) => event.status !== "live");
+  const upcomingNoReg = (Array.isArray(scheduledEvents) ? scheduledEvents : []).filter((event) => event && !byEvent.has(event.id) && !openById.has(event.id));
   const sections = [];
 
   // Finished (final) events live on the Event results tab so upcoming ones stay at the top here.
@@ -332,6 +333,28 @@ export function EventRegistrationSections({ events, registrations, token, paymen
   }
   if (scheduledToJoin.length) {
     sections.push(h(Section, { title: "Open for registration", key: "open" }, scheduledToJoin.map((event) => h(EventRegistrationCard, { event, token, paymentsConfig, onReload, key: `open-${event.id}` }))));
+  }
+  if (upcomingNoReg.length) {
+    sections.push(h(Section, { title: "Upcoming club events", key: "upcoming-club" }, upcomingNoReg.map((event) => h("div", {
+      className: "register-card",
+      "data-member-event-id": event.id,
+      key: `sched-${event.id}`,
+    }, [
+      h("div", { className: "register-head member-event-heading", key: "head" }, [
+        h("div", { key: "heading" }, [
+          event.date ? h("p", { className: "register-date", key: "date" }, formatEventDay(event.date)) : null,
+          h("h3", { className: "register-name", key: "name" }, event.name || "Event"),
+        ]),
+        h(EventBadge, { status: event.status, key: "badge" }),
+      ]),
+      eventMeta(event) ? h("div", { className: "register-fee", key: "meta" }, eventMeta(event)) : null,
+      h(EventScheduleFacts, { event, key: "schedule" }),
+      h("p", { className: "dash-note", key: "note" }, "Registration is not open yet."),
+      h("div", { className: "register-actions", key: "actions" }, [
+        h("a", { className: "passkey-btn", href: `events.html#event/${encodeURIComponent(event.id)}`, key: "details" }, "Event details"),
+        h(AddToCalendarButton, { item: calendarEventFromClub(event), key: "cal" }),
+      ]),
+    ]))));
   }
   return sections;
 }

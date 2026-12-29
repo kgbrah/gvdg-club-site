@@ -35,6 +35,7 @@ export function MemberRegistrationPanel({ eventId } = {}) {
     state.status !== "error" ? h("div", { className: "member-events-sections", key: "content" }, [
       h(EventRegistrationSections, {
         events: state.events,
+        scheduledEvents: state.scheduledEvents,
         registrations: state.registrations,
         token,
         paymentsConfig: state.paymentsConfig,

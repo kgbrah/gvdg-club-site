@@ -7,6 +7,7 @@
     <script>try{var h=location.hostname,a=/(^|\.)greenvillediscgolf\.com$/.test(h)?'https://auth.greenvillediscgolf.com':/^(localhost|127\.0\.0\.1|(www\.)?gvdgclub\.com)$/.test(h)?'':'https://auth.gvdgclub.com';if(a){var l=document.createElement('link');l.rel='preconnect';l.href=a;l.crossOrigin='anonymous';document.head.appendChild(l)}}catch(e){}</script>
     <title>Members Directory | Greenville Disc Golf Club</title>
     <meta name="theme-color" content="#1A1A2E">
+    <meta name="color-scheme" content="light dark">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="GVDG Club">
@@ -23,7 +24,7 @@
 
 
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        html { overflow-x: hidden; }
+        html { overflow-x: clip; }
         
 
         body {
@@ -32,7 +33,7 @@
             min-height: 100vh;
             color: var(--text-primary);
             position: relative;
-            overflow-x: hidden;
+            overflow-x: clip;
         }
 
         body::before {
@@ -398,8 +399,10 @@
     <link rel="stylesheet" href="camera.css">
 </head>
 <body data-auth-base="">
+    <a class="skip-link" href="#main">Skip to content</a>
     <div id="membersReactPageChrome"></div>
 
+    <main id="main">
     <div class="login-gate" id="membersReactAuthGate"></div>
 
     <div class="members-content">
@@ -1997,6 +2000,7 @@
             <p>© 2026 Greenville Disc Golf Club | <a href="index.html">Return to Main Site</a></p>
         </footer>
     </div>
+    </main>
 
     <div id="membersReactDialogsApp"></div>
     <div id="crottsReactApp"></div>

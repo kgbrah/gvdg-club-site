@@ -224,9 +224,10 @@ function CasualRoundCard({ request: round, token, viewerSub, onReload }) {
 export function CasualRoundsSection({ token, requests, viewerSub, onReload }) {
   const [open, setOpen] = React.useState(false);
   const count = Array.isArray(requests) ? requests.length : 0;
-  return h("details", { className: "dash-collapse", key: "casual", onToggle: (event) => setOpen(Boolean(event.currentTarget.open)) }, [
-    h("summary", { className: "register-subhead dash-collapse-summary", key: "title" }, count ? `Casual rounds (${count})` : "Casual rounds"),
-    h(CasualRoundForm, { token, onReload, open, key: "form" }),
-    ...(Array.isArray(requests) ? requests : []).map((requestItem) => h(CasualRoundCard, { request: requestItem, token, viewerSub, onReload, key: `casual-${requestItem.id}` })),
-  ]);
+  return h("section", { className: "player-card", "aria-label": "Casual rounds", key: "casual" },
+    h("details", { className: "dash-collapse", onToggle: (event) => setOpen(Boolean(event.currentTarget.open)) }, [
+      h("summary", { className: "register-subhead dash-collapse-summary", key: "title" }, count ? `Casual rounds (${count})` : "Casual rounds"),
+      h(CasualRoundForm, { token, onReload, open, key: "form" }),
+      ...(Array.isArray(requests) ? requests : []).map((requestItem) => h(CasualRoundCard, { request: requestItem, token, viewerSub, onReload, key: `casual-${requestItem.id}` })),
+    ]));
 }

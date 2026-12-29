@@ -32,15 +32,22 @@ export async function photoDataUrl(file) {
 }
 
 function seekVideo(video, time) {
+  if (Math.abs((video.currentTime || 0) - time) < 0.01 && video.readyState >= 2) {
+    return Promise.resolve();
+  }
   return new Promise((resolve, reject) => {
-    const onSeeked = () => {
-      video.removeEventListener("error", onError);
-      resolve();
-    };
-    const onError = () => {
+    let settled = false;
+    const finish = (fn, arg) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
       video.removeEventListener("seeked", onSeeked);
-      reject(new Error("video"));
+      video.removeEventListener("error", onError);
+      fn(arg);
     };
+    const onSeeked = () => finish(resolve);
+    const onError = () => finish(reject, new Error("video"));
+    const timer = window.setTimeout(() => finish(resolve), 4000);
     video.addEventListener("seeked", onSeeked, { once: true });
     video.addEventListener("error", onError, { once: true });
     video.currentTime = time;

@@ -93,6 +93,7 @@ export function MemberTeeSignsPanel({ routeCourseId } = {}) {
 
   const [selectedHole, setSelectedHole] = React.useState("1");
   const [pending, setPending] = React.useState(null);
+  const [uploading, setUploading] = React.useState(false);
   const [message, setMessage] = React.useState({ text: "", tone: "" });
   const [version, setVersion] = React.useState(0);
 
@@ -148,23 +149,28 @@ export function MemberTeeSignsPanel({ routeCourseId } = {}) {
   }
 
   async function upload() {
-    if (!token || !pending) return;
+    if (!token || !pending || uploading) return;
     const courseId = Number(selectedCourse);
     const hole = Number(selectedHole);
     if (!courseId || !hole) {
       setMessage({ text: "Pick a course and hole first.", tone: "error" });
       return;
     }
+    setUploading(true);
     setMessage({ text: "Uploading tee sign…", tone: "" });
-    const response = await request("/tee-signs", { method: "POST", token, body: { courseId, hole, image: pending.image } }).catch(() => null);
-    if (response?.status === 201) {
-      setPending(null);
-      setMessage({ text: "Uploaded. Crotts is reading the sign.", tone: "success" });
-      setVersion((current) => current + 1);
-    } else if (response?.status === 429) {
-      setMessage({ text: "You're uploading a lot quickly. Please wait a minute and try again.", tone: "error" });
-    } else {
-      setMessage({ text: "Upload failed. Please check the course and hole, then try again.", tone: "error" });
+    try {
+      const response = await request("/tee-signs", { method: "POST", token, body: { courseId, hole, image: pending.image } }).catch(() => null);
+      if (response?.status === 201) {
+        setPending(null);
+        setMessage({ text: "Uploaded. Crotts is reading the sign.", tone: "success" });
+        setVersion((current) => current + 1);
+      } else if (response?.status === 429) {
+        setMessage({ text: "You're uploading a lot quickly. Please wait a minute and try again.", tone: "error" });
+      } else {
+        setMessage({ text: "Upload failed. Please check the course and hole, then try again.", tone: "error" });
+      }
+    } finally {
+      setUploading(false);
     }
   }
 
@@ -204,7 +210,7 @@ export function MemberTeeSignsPanel({ routeCourseId } = {}) {
       }),
     ]),
     pending ? h("img", { className: "ts-preview", src: pending.image, alt: "Tee-sign photo preview", style: { display: "block" }, key: "preview" }) : null,
-    h("div", { key: "upload" }, h("button", { type: "button", className: "passkey-btn", disabled: !pending || !state.courses.length, onClick: upload }, "Upload tee sign")),
+    h("div", { key: "upload" }, h("button", { type: "button", className: "passkey-btn", disabled: uploading || !pending || !state.courses.length, onClick: upload }, uploading ? "Uploading…" : "Upload tee sign")),
     h("div", { className: `ts-status${message.tone ? ` ${message.tone}` : ""}`, role: "status", "aria-live": "polite", key: "status" }, message.text),
     ]),
     h("section", { className: "player-card ts-mylist-card", "aria-label": "My captured signs", key: "mine" }, [
