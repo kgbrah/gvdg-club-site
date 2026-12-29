@@ -167,8 +167,13 @@ export function createSpectatorTransport({
       // Recover revisions sent before the upgrade completed.
       void refresh(run, false);
     });
+    let expectedOrigin = "";
+    if (typeof active.url === "string" && active.url) {
+      try { expectedOrigin = new URL(active.url).origin; } catch { expectedOrigin = ""; }
+    }
     active.addEventListener("message", (event) => {
       if (socket !== active || run !== generation) return;
+      if (expectedOrigin && event.origin && event.origin !== expectedOrigin) return;
       let message;
       try { message = JSON.parse(event.data); } catch { return; }
       if (!message || (message.type !== "snapshot" && message.type !== "pong")) return;

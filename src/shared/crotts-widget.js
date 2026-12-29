@@ -157,7 +157,10 @@ function useKeyboardViewport(open, threadRef) {
     let frame = 0;
     let focused = false;
     let guess = false;
-    const timers = [];
+    let burstTimerA = 0;
+    let burstTimerB = 0;
+    let guessTimer = 0;
+    let blurTimer = 0;
     const apply = () => {
       const inset = viewport
         ? visibleKeyboardInset(window.innerHeight, viewport.offsetTop, viewport.height)
@@ -174,7 +177,10 @@ function useKeyboardViewport(open, threadRef) {
     };
     const burst = () => {
       schedule();
-      timers.push(window.setTimeout(schedule, 60), window.setTimeout(schedule, 280));
+      window.clearTimeout(burstTimerA);
+      window.clearTimeout(burstTimerB);
+      burstTimerA = window.setTimeout(schedule, 60);
+      burstTimerB = window.setTimeout(schedule, 280);
     };
     const onFocus = (event) => {
       if (event.target?.id !== "crotts-input") return;
@@ -183,16 +189,18 @@ function useKeyboardViewport(open, threadRef) {
       // Last resort for browsers that report no keyboard geometry at all: on a touch screen, once the field
       // has focus and nothing has been measured, lift the panel into the top half where a keyboard can't reach.
       if (coarse && !vk) {
-        timers.push(window.setTimeout(() => {
+        window.clearTimeout(guessTimer);
+        guessTimer = window.setTimeout(() => {
           if (focused) { guess = true; schedule(); }
-        }, 450));
+        }, 450);
       }
     };
     const onBlur = (event) => {
       if (event.target?.id !== "crotts-input") return;
       focused = false;
       guess = false;
-      timers.push(window.setTimeout(schedule, 120));
+      window.clearTimeout(blurTimer);
+      blurTimer = window.setTimeout(schedule, 120);
     };
     apply();
     window.addEventListener("resize", schedule);
@@ -203,7 +211,10 @@ function useKeyboardViewport(open, threadRef) {
     document.addEventListener("focusout", onBlur);
     return () => {
       cancelAnimationFrame(frame);
-      timers.forEach((id) => window.clearTimeout(id));
+      window.clearTimeout(burstTimerA);
+      window.clearTimeout(burstTimerB);
+      window.clearTimeout(guessTimer);
+      window.clearTimeout(blurTimer);
       window.removeEventListener("resize", schedule);
       viewport?.removeEventListener("resize", schedule);
       viewport?.removeEventListener("scroll", schedule);

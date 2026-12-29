@@ -26,7 +26,7 @@ export function usePracticeWorkspace(token, open) {
   const owner = identity && identity.token === token ? identity.owner : null;
   const [state, setState] = React.useState(EMPTY_STATE);
   const activePage = React.useRef(open);
-  activePage.current = open;
+  React.useLayoutEffect(() => { activePage.current = open; }, [open]);
   const [credentialVersion, credentialChanged] = React.useReducer((version) => version + 1, 0);
   const verifiedRef = React.useRef("");
   React.useEffect(() => {

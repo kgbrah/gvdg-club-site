@@ -142,7 +142,7 @@ export function AdminWalletBalances() {
   const [adminReady, setAdminReady] = React.useState(() => currentAdminAuthGateState().status === "panel");
   const [activeTab, setActiveTab] = React.useState(() => currentAdminActiveTab());
   const activeTabRef = React.useRef(activeTab);
-  activeTabRef.current = activeTab;
+  React.useLayoutEffect(() => { activeTabRef.current = activeTab; }, [activeTab]);
   const dirtyRef = React.useRef(false);
   const load = React.useCallback(async (fresh = false) => {
     if (!adminReady) return;

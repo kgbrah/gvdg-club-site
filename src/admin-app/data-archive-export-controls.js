@@ -53,16 +53,17 @@ export function AdminDataArchiveExportControls() {
   const destinations = destinationsState.destinations;
 
   React.useEffect(() => {
+    const keepUserChoice = userSelectedDestination.current
+      && (form.destinationId === "" || destinations.some((destination) => destination.id === form.destinationId));
+    if (keepUserChoice) return;
+    userSelectedDestination.current = false;
+    const active = destinations.find((destination) => destination.isActive);
+    const destinationId = active ? active.id : "";
     setForm((current) => {
-      if (userSelectedDestination.current && (current.destinationId === "" || destinations.some((destination) => destination.id === current.destinationId))) {
-        return current;
-      }
-      userSelectedDestination.current = false;
-      const active = destinations.find((destination) => destination.isActive);
-      const destinationId = active ? active.id : "";
+      if (current.destinationId === "" && destinationId === "") return current;
       return current.destinationId === destinationId ? current : { ...current, destinationId };
     });
-  }, [destinations]);
+  }, [destinations, form.destinationId]);
 
   React.useEffect(() => {
     function updateRun(event) {

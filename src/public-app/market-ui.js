@@ -366,7 +366,7 @@ export function ReportControl({ kind, id, viewer, label = "Report" }) {
     });
   }
   const sendRef = React.useRef(send);
-  sendRef.current = send;
+  React.useLayoutEffect(() => { sendRef.current = send; });
 
   if (sent) return h(StatusLine, { message: action.message });
   if (!open) {

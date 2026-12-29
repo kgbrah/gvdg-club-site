@@ -120,11 +120,11 @@ function useAboveDock(active) {
     }
     place();
     window.addEventListener("resize", place);
-    const observer = dock && typeof ResizeObserver === "function" ? new ResizeObserver(place) : null;
-    if (observer) observer.observe(dock);
+    const resizeObserver = dock && typeof ResizeObserver === "function" ? new ResizeObserver(place) : null;
+    if (resizeObserver) resizeObserver.observe(dock);
     return () => {
       window.removeEventListener("resize", place);
-      if (observer) observer.disconnect();
+      resizeObserver?.disconnect();
     };
   }, [active]);
   return bottom;
@@ -165,7 +165,7 @@ export function RoundTalk({ inline, live, players, viewer, viewerName, karmaKeys
   const unseen = unseenRoundMessages(messages, seen, viewer);
   const latestUnseen = unseen.length ? unseen[unseen.length - 1] : null;
   const latestUnseenId = latestUnseen ? messageSortId(latestUnseen) : 0;
-  latestUnseenRef.current = latestUnseen;
+  React.useLayoutEffect(() => { latestUnseenRef.current = latestUnseen; }, [latestUnseen]);
 
   function markSeen(rows) {
     const last = (Array.isArray(rows) ? rows : []).reduce((max, message) => Math.max(max, messageSortId(message)), 0);

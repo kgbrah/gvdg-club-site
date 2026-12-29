@@ -122,7 +122,9 @@ export function DashboardThemeBuilder() {
   // Leaving Appearance must keep the member's saved theme on the rest of the app. The studio saves every
   // change as it is made, so the stored theme is the current one (and none after Reset → club default).
   const savedThemeKey = React.useRef({ token: null, memberId: null });
-  savedThemeKey.current = { token, memberId };
+  React.useLayoutEffect(() => {
+    savedThemeKey.current = { token, memberId };
+  }, [token, memberId]);
   React.useEffect(() => () => {
     window.clearTimeout(persistTimer.current);
     const { token: savedToken, memberId: savedMember } = savedThemeKey.current;

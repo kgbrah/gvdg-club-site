@@ -28,11 +28,13 @@ function useConnection() {
   React.useEffect(() => {
     function refresh() { setConnection({ account: offlineAccount(), online: navigator.onLine }); }
     const visibility = () => { if (!document.hidden) refresh(); };
-    for (const event of ["online", "offline", "storage", "focus", SCORE_AUTH_EVENT]) window.addEventListener(event, refresh);
-    document.addEventListener("visibilitychange", visibility);
+    const events = new AbortController();
+    for (const event of ["online", "offline", "storage", "focus", SCORE_AUTH_EVENT]) {
+      window.addEventListener(event, refresh, { signal: events.signal });
+    }
+    document.addEventListener("visibilitychange", visibility, { signal: events.signal });
     return () => {
-      for (const event of ["online", "offline", "storage", "focus", SCORE_AUTH_EVENT]) window.removeEventListener(event, refresh);
-      document.removeEventListener("visibilitychange", visibility);
+      events.abort();
     };
   }, []);
   const { account, online } = connection;

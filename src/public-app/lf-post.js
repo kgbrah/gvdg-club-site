@@ -47,7 +47,7 @@ function ClaimForm({ post, viewer, match }) {
   const action = useAction();
   const identity = useLfIdentityGate(viewer);
   const sendRef = React.useRef(null);
-  sendRef.current = async function send() {
+  async function send() {
     await action.run(async () => {
       const path = match ? `/lost-found/matches/${match.id}/mine` : `/lost-found/posts/${post.id}/claim`;
       const { ok, data } = await lfRequest(path, { body: { message: message.trim() }, method: "POST" });
@@ -56,7 +56,8 @@ function ClaimForm({ post, viewer, match }) {
         window.location.hash = claimHref(data.claim.id).slice(1);
       } else action.setMessage({ text: lfErrorMessage(data), tone: "error" });
     });
-  };
+  }
+  React.useLayoutEffect(() => { sendRef.current = send; });
   if (!open) return h("button", { className: "shop-btn market-buy", "data-lf-claim-open": "true", onClick: () => setOpen(true), type: "button" }, "This is mine");
   return h("div", { className: "market-trade-form lf-claim-form" }, [
     h("form", { className: "market-form", key: "form", noValidate: true,
