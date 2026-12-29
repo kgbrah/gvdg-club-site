@@ -100,6 +100,17 @@ function nwsUnitValue(value: unknown): number | null {
   return asNumber(value);
 }
 
+/** Convert an NWS wind observation to mph using its WMO unitCode (handles m/s, knots, km/h, mph). */
+function nwsWindToMph(value: unknown): number | null {
+  const num = nwsUnitValue(value);
+  if (num == null) return null;
+  const code = isRecord(value) ? (asString(value["unitCode"]) ?? "").toLowerCase() : "";
+  if (code.includes("m_s-1") || code.includes("m/s")) return num * 2.23694;
+  if (code.includes("kt") || code.includes("knot")) return num * 1.15078;
+  if (code.includes("mi_h-1") || code.includes("mph")) return num;
+  return kmhToMph(num);
+}
+
 function coordFrom(value: unknown): LatLng | null {
   if (!isRecord(value)) return null;
   const lat = asNumber(value["lat"]) ?? asNumber(value["latitude"]);
@@ -249,7 +260,7 @@ export function parseNwsObservation(payload: unknown, fetchedAt: string): Weathe
     observedAt: asString(props["timestamp"]) ?? fetchedAt,
     fetchedAt,
     temperatureF,
-    apparentTemperatureF: round1(cToF(nwsUnitValue(props["heatIndex"]))) ?? temperatureF,
+    apparentTemperatureF: round1(cToF(nwsUnitValue(props["heatIndex"]) ?? nwsUnitValue(props["windChill"]))) ?? temperatureF,
     relativeHumidity: round1(nwsUnitValue(props["relativeHumidity"])),
     precipitationIn: precipIn,
     rainIn,
@@ -257,9 +268,9 @@ export function parseNwsObservation(payload: unknown, fetchedAt: string): Weathe
     snowfallIn: 0,
     weatherCode: nwsWeatherCode(text),
     cloudCover: null,
-    windSpeedMph: round1(kmhToMph(nwsUnitValue(props["windSpeed"]))),
+    windSpeedMph: round1(nwsWindToMph(props["windSpeed"])),
     windDirectionDeg: round1(nwsUnitValue(props["windDirection"])),
-    windGustMph: round1(kmhToMph(nwsUnitValue(props["windGust"]))),
+    windGustMph: round1(nwsWindToMph(props["windGust"])),
     isDay: null,
   };
 }
@@ -305,21 +316,40 @@ async function fetchJson(
   }
 }
 
+const NWS_STATION_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const nwsStationCache = new Map<string, { stationId: string; expiresAt: number }>();
+
 async function fetchNwsWeather(
   location: WeatherLocation,
   doFetch: FetchLike,
   fetchedAt: string,
 ): Promise<WeatherCondition | null> {
   const headers = { Accept: "application/geo+json", "User-Agent": WEATHER_UA };
-  const pointsUrl = `https://api.weather.gov/points/${location.lat.toFixed(4)},${location.lng.toFixed(4)}`;
-  const points = await fetchJson(pointsUrl, doFetch, NWS_FETCH_TIMEOUT_MS, headers);
-  if (!isRecord(points) || !isRecord(points["properties"])) return null;
-  const stationsUrl = asString(points["properties"]["observationStations"]);
-  if (!stationsUrl) return null;
-  const stations = await fetchJson(stationsUrl, doFetch, NWS_FETCH_TIMEOUT_MS, headers);
-  if (!isRecord(stations) || !Array.isArray(stations["features"])) return null;
-  const stationId = nwsStationId(stations["features"][0]);
-  if (!stationId) return null;
+  const useCache = doFetch === fetch;
+  const cacheKey = `${location.lat.toFixed(2)},${location.lng.toFixed(2)}`;
+  let stationId: string | null = null;
+  if (useCache) {
+    const hit = nwsStationCache.get(cacheKey);
+    if (hit && hit.expiresAt > Date.now()) stationId = hit.stationId;
+  }
+  if (!stationId) {
+    const pointsUrl = `https://api.weather.gov/points/${location.lat.toFixed(4)},${location.lng.toFixed(4)}`;
+    const points = await fetchJson(pointsUrl, doFetch, NWS_FETCH_TIMEOUT_MS, headers);
+    if (!isRecord(points) || !isRecord(points["properties"])) return null;
+    const stationsUrl = asString(points["properties"]["observationStations"]);
+    if (!stationsUrl) return null;
+    const stations = await fetchJson(stationsUrl, doFetch, NWS_FETCH_TIMEOUT_MS, headers);
+    if (!isRecord(stations) || !Array.isArray(stations["features"])) return null;
+    stationId = nwsStationId(stations["features"][0]);
+    if (!stationId) return null;
+    if (useCache) {
+      if (nwsStationCache.size >= 64) {
+        const oldest = nwsStationCache.keys().next().value;
+        if (oldest) nwsStationCache.delete(oldest);
+      }
+      nwsStationCache.set(cacheKey, { stationId, expiresAt: Date.now() + NWS_STATION_CACHE_TTL_MS });
+    }
+  }
   const observation = await fetchJson(
     `https://api.weather.gov/stations/${stationId}/observations/latest`,
     doFetch,

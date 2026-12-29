@@ -3,8 +3,10 @@ import type { Env } from "./env.js";
 import {
   authenticationOptions,
   authenticationVerify,
+  getCredentials,
   registrationOptions,
   registrationVerify,
+  removeCredential,
 } from "./webauthn.js";
 import { signSession } from "./jwt.js";
 import { requireAuth, ttl } from "./authz.js";
@@ -20,6 +22,22 @@ export async function handleWebAuthnRoute(
   pathname: string,
   method: string,
 ): Promise<Response | null> {
+  if (pathname === "/me/passkeys" && method === "GET") {
+    const claims = await requireAuth(request, env);
+    if (!claims) return json({ error: "unauthorized" }, 401, origin);
+    const creds = await getCredentials(env.ROSTER, claims.sub);
+    return json({ passkeys: creds.map((c) => ({ id: c.id, transports: c.transports ?? [] })) }, 200, origin);
+  }
+  const delPasskey = /^\/me\/passkeys\/([^/]+)$/.exec(pathname);
+  if (delPasskey && method === "DELETE") {
+    const claims = await requireAuth(request, env);
+    if (!claims) return json({ error: "unauthorized" }, 401, origin);
+    let id = "";
+    try { id = decodeURIComponent(delPasskey[1]!); } catch { return json({ error: "invalid_id" }, 400, origin); }
+    const removed = await removeCredential(env.ROSTER, claims.sub, id);
+    if (!removed) return json({ error: "not_found" }, 404, origin);
+    return json({ ok: true, id }, 200, origin);
+  }
   if (pathname === "/webauthn/register/options" && method === "POST") {
     const claims = await requireAuth(request, env);
     if (!claims) return json({ error: "unauthorized" }, 401, origin);

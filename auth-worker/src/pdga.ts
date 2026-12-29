@@ -109,6 +109,7 @@ export interface PdgaStats {
   stats_version?: number;
   /** Official PDGA REST API + documented PDGA Live API. */
   source?: "pdga-api";
+  attribution?: string;
 }
 
 export const PDGA_STATS_VERSION = 7;
@@ -156,11 +157,13 @@ export function statsFromPlayer(pdga: string, player: PdgaPlayer | null): PdgaSt
     live_stats: null,
     stats_version: PDGA_STATS_VERSION,
     source: "pdga-api",
+    attribution: PDGA_ATTRIBUTION,
   };
 }
 
-/** The live QA drive's dashboard member: fixed numbers, zero PDGA network calls. */
-function qaStats(pdga: string): PdgaStats | null {
+/** The live QA drive's dashboard member: fixed numbers, zero PDGA network calls (can be disabled via DISABLE_QA_PDGA=1). */
+function qaStats(pdga: string, env?: Env): PdgaStats | null {
+  if ((env as (Env & { DISABLE_QA_PDGA?: string }) | undefined)?.DISABLE_QA_PDGA === "1") return null;
   if (pdga !== STAGING_QA_PDGA) return null;
   return {
     ...statsFromPlayer(pdga, null),
@@ -543,7 +546,7 @@ export async function handlePdgaStats(request: Request, env: Env, origin: string
   const raw = (params.get("pdga") ?? "").trim();
   const fresh = params.get("fresh") === "1";
   const headers = { "Cache-Control": fresh ? "private, no-store" : "private, max-age=300" };
-  const qa = qaStats(raw);
+  const qa = qaStats(raw, env);
   if (qa) return json(qa, 200, origin, headers);
   const pdga = normalPdgaNumber(raw);
   if (!pdga) return json({ error: "invalid_pdga" }, 400, origin);

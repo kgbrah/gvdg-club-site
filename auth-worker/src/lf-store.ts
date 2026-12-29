@@ -264,12 +264,14 @@ export async function celebrationCards(env: Env, rows: Row[], viewerId: string |
 /** Most karma first (using full karmaOf breakdown). Reversed returns drop out. */
 export async function topFinders(env: Env, limit = 5) {
   const max = Math.max(1, Math.min(20, limit));
+  const scanLimit = Math.max(max * 5, 50);
   const rows = (await env.DB.prepare(
     `SELECT person_id,
             SUM(CASE WHEN reason = 'return_confirmed' THEN 1 WHEN reason = 'admin_reversal' THEN -1 ELSE 0 END) AS returned
      FROM lf_karma GROUP BY person_id
-     HAVING SUM(CASE WHEN reason = 'return_confirmed' THEN 1 WHEN reason = 'admin_reversal' THEN -1 ELSE 0 END) > 0`,
-  ).all<{ person_id: string; returned: number }>()).results ?? [];
+     HAVING SUM(CASE WHEN reason = 'return_confirmed' THEN 1 WHEN reason = 'admin_reversal' THEN -1 ELSE 0 END) > 0
+     ORDER BY returned DESC LIMIT ?`,
+  ).bind(scanLimit).all<{ person_id: string; returned: number }>()).results ?? [];
   const ids = rows.map((row) => row.person_id);
   const [traders, karmaMap] = await Promise.all([tradersByOwner(env, ids), karmaOf(env, ids)]);
   return rows

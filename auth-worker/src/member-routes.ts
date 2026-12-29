@@ -233,6 +233,9 @@ export async function handleMyLiveRounds(request: Request, env: Env, origin: str
 export async function handleProfile(request: Request, env: Env, origin: string | null): Promise<Response> {
   const claims = await requireAuth(request, env);
   if (!claims) return json({ error: "unauthorized" }, 401, origin);
+  if (await kvRateLimited(env, "profile:" + claims.sub, 20, 600)) {
+    return json({ error: "rate_limited" }, 429, origin);
+  }
   const body = await readJson(request, PROFILE_BODY_BYTES);
   if (!body) return json({ error: "invalid_request" }, 400, origin);
 
@@ -290,10 +293,20 @@ export async function handleSetPin(request: Request, env: Env, origin: string | 
   // setting a new one, so a transiently-stolen 15-minute session token can't be turned into a
   // permanent account takeover. The forced-change flow has no current PIN to verify, so it is exempt.
   if (!claims.mustChangePin) {
+    const lockKey = "setpin:lock:" + claims.sub;
+    const now = Date.now();
+    const lock = await checkLockout(env.RATELIMIT, lockKey, now);
+    if (lock.locked) {
+      return json({ error: "locked_out", retryAfterSec: lock.retryAfterSec }, 423, origin, {
+        "Retry-After": String(lock.retryAfterSec),
+      });
+    }
     const currentPin = typeof body?.currentPin === "string" ? body.currentPin : "";
     if (!(await verifyPin(currentPin, member.pinHash, env.PIN_PEPPER))) {
+      await recordFailure(env.RATELIMIT, lockKey, now);
       return json({ error: "invalid_credentials" }, 401, origin);
     }
+    await clearAttempts(env.RATELIMIT, lockKey);
   }
 
   const newVer = await setPin(env.ROSTER, claims.sub, await hashPin(newPin, env.PIN_PEPPER));

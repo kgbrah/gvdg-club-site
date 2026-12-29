@@ -50,8 +50,9 @@ export async function handlePdgaPlayerLookup(request: Request, env: Env, origin:
   if (!number) return json({ error: "invalid_pdga_number" }, 400, origin);
   if (!pdgaApiConfigured(apiEnv(env))) return json({ error: "pdga_unavailable" }, 503, origin);
   if (await kvRateLimited(env, "pdgalookup:" + clientIp(request), 30, 60)) return json({ error: "rate_limited" }, 429, origin);
+  const refreshThrottled = await kvRateLimited(env, "pdga-refresh:" + clientIp(request) + ":" + number, 3, 300);
   try {
-    const player = await lookupPdgaPlayer(apiEnv(env), number, "lapsed");
+    const player = await lookupPdgaPlayer(apiEnv(env), number, refreshThrottled ? "none" : "lapsed");
     return json({ player: player ? playerView(player) : null, attribution: PDGA_ATTRIBUTION }, 200, origin);
   } catch (error) {
     return json({ error: error instanceof PdgaApiError && error.code === "rate_limited" ? "rate_limited" : "pdga_unavailable" }, 503, origin);

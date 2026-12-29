@@ -211,9 +211,15 @@ export async function sellerSettings(env: Env, memberId: string): Promise<Seller
   return row ? { paypalMe: row.paypal_me, cashtag: row.cashtag, zelle: row.zelle, notifyEmail: row.notify_email } : null;
 }
 
-export async function payInfo(env: Env, sellerId: string, amountCents: number | null): Promise<{ amountCents: number; methods: PayMethod[] } | null> {
+export async function payInfo(
+  env: Env,
+  sellerId: string,
+  amountCents: number | null,
+  cachedSettings?: Awaited<ReturnType<typeof sellerSettings>>,
+): Promise<{ amountCents: number; methods: PayMethod[] } | null> {
   if (amountCents == null || amountCents <= 0) return null;
-  return { amountCents, methods: payMethods(await sellerSettings(env, sellerId), amountCents) };
+  const settings = cachedSettings !== undefined ? cachedSettings : await sellerSettings(env, sellerId);
+  return { amountCents, methods: payMethods(settings, amountCents) };
 }
 
 // ---- Listings ----
@@ -307,18 +313,29 @@ async function offeredTitles(env: Env, ids: number[]): Promise<Array<{ id: numbe
   return ids.filter((id) => byId.has(id)).map((id) => ({ id, title: byId.get(id)! }));
 }
 
+async function offeredTitlesMap(env: Env, allIds: number[]): Promise<Map<number, string>> {
+  const unique = [...new Set(allIds.filter((id) => Number.isInteger(id) && id > 0))].slice(0, 80);
+  if (!unique.length) return new Map();
+  const rows = await env.DB.prepare(`SELECT id, brand, plastic, mold FROM market_listings WHERE id IN (${unique.map(() => "?").join(",")})`)
+    .bind(...unique).all<Row>();
+  return new Map((rows.results ?? []).map((row) => [num(row, "id"), listingTitle({ brand: str(row, "brand"), plastic: str(row, "plastic"), mold: str(row, "mold") })]));
+}
+
 export async function offerViews(env: Env, rows: Row[]) {
+  if (!rows.length) return [];
   const traders = await tradersByOwner(env, rows.map((row) => str(row, "buyer_id")));
-  return Promise.all(rows.map(async (row) => ({
+  const parsedIds = rows.map((row) => parseOffered(row.offered_ids));
+  const titleMap = await offeredTitlesMap(env, parsedIds.flat());
+  return rows.map((row, index) => ({
     id: num(row, "id"),
     listingId: num(row, "listing_id"),
     listingTitle: str(row, "listing_title") || listingTitle({ brand: str(row, "brand"), plastic: str(row, "plastic"), mold: str(row, "mold") }),
     status: str(row, "status"),
     text: str(row, "body"),
-    offered: await offeredTitles(env, parseOffered(row.offered_ids)),
+    offered: parsedIds[index]!.filter((id) => titleMap.has(id)).map((id) => ({ id, title: titleMap.get(id)! })),
     buyer: liteOf(traders, str(row, "buyer_id")),
     createdAt: str(row, "created_at"),
-  })));
+  }));
 }
 
 export const OFFER_COLUMNS = `o.id, o.listing_id, o.buyer_id, o.offered_ids, o.offered_text, o.body, o.status, o.created_at,
@@ -386,6 +403,25 @@ export async function dealViews(env: Env, rows: Row[], viewerId: string, viewerS
     byDeal.set(dealId, [...(byDeal.get(dealId) ?? []), view]);
   });
   const authors = new Map(feedback.map((row) => [num(row, "id"), str(row, "author_id")]));
+  // Batch trade offers and offered listing titles to avoid N+1 D1 queries.
+  const tradeOfferIds = [...new Set(rows.filter((r) => str(r, "kind") === "trade" && r.offer_id != null).map((r) => num(r, "offer_id")))];
+  const offersById = new Map<number, { body: string; offeredIds: number[] }>();
+  if (tradeOfferIds.length) {
+    const offerRows = (await env.DB.prepare(
+      `SELECT id, body, offered_ids FROM market_offers WHERE id IN (${tradeOfferIds.map(() => "?").join(",")})`,
+    ).bind(...tradeOfferIds).all<Row>()).results ?? [];
+    for (const offer of offerRows) {
+      offersById.set(num(offer, "id"), { body: str(offer, "body"), offeredIds: parseOffered(offer.offered_ids) });
+    }
+  }
+  const offeredTitleMap = await offeredTitlesMap(env, [...offersById.values()].flatMap((o) => o.offeredIds));
+  // Batch seller settings per unique pending seller where viewer is the buyer.
+  const pendingSellers = [...new Set(rows.filter((r) => str(r, "seller_id") !== viewerId && str(r, "status") === "pending").map((r) => str(r, "seller_id")))];
+  const sellerPayCache = new Map<string, Awaited<ReturnType<typeof sellerSettings>>>();
+  if (pendingSellers.length) {
+    const settingsList = await Promise.all(pendingSellers.map(async (sid) => [sid, await sellerSettings(env, sid)] as const));
+    for (const [sid, settings] of settingsList) sellerPayCache.set(sid, settings);
+  }
   return Promise.all(rows.map(async (row) => {
     const id = num(row, "id");
     const role = str(row, "seller_id") === viewerId ? "seller" : "buyer";
@@ -396,10 +432,14 @@ export async function dealViews(env: Env, rows: Row[], viewerId: string, viewerS
     let offerText: string | null = null;
     let offered: Array<{ id: number; title: string }> = [];
     if (str(row, "kind") === "trade" && row.offer_id != null) {
-      const offer = await env.DB.prepare("SELECT body, offered_ids FROM market_offers WHERE id = ?").bind(num(row, "offer_id")).first<Row>();
-      offerText = offer ? str(offer, "body") : null;
-      offered = offer ? await offeredTitles(env, parseOffered(offer.offered_ids)) : [];
+      const offer = offersById.get(num(row, "offer_id"));
+      offerText = offer ? offer.body : null;
+      offered = offer ? offer.offeredIds.filter((oid) => offeredTitleMap.has(oid)).map((oid) => ({ id: oid, title: offeredTitleMap.get(oid)! })) : [];
     }
+    const sellerId = str(row, "seller_id");
+    const pay = role === "buyer" && status === "pending"
+      ? await payInfo(env, sellerId, numOrNull(row, "price_cents"), sellerPayCache.get(sellerId))
+      : null;
     const open = feedbackOpen(row);
     return {
       id,
@@ -413,8 +453,8 @@ export async function dealViews(env: Env, rows: Row[], viewerId: string, viewerS
       completedAt: row.completed_at ? str(row, "completed_at") : null,
       role,
       buyer: liteOf(traders, str(row, "buyer_id")),
-      seller: liteOf(traders, str(row, "seller_id")),
-      pay: role === "buyer" && status === "pending" ? await payInfo(env, str(row, "seller_id"), numOrNull(row, "price_cents")) : null,
+      seller: liteOf(traders, sellerId),
+      pay,
       offerText,
       offered,
       feedback: {

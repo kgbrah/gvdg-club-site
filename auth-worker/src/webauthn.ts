@@ -35,6 +35,7 @@ export interface WebAuthnEnv {
 
 const CREDS = (m: string) => `wa:creds:${m}`;
 const CHAL = (k: string) => `wa:chal:${k}`;
+export const MAX_PASSKEYS_PER_MEMBER = 10;
 
 // --- storage helpers (pure KV logic, unit-tested) -----------------------------
 export async function getCredentials(kv: KVLike, memberId: string): Promise<StoredCredential[]> {
@@ -48,17 +49,28 @@ export async function getCredentials(kv: KVLike, memberId: string): Promise<Stor
   }
 }
 
-export async function addCredential(kv: KVLike, memberId: string, cred: StoredCredential): Promise<void> {
+export async function addCredential(kv: KVLike, memberId: string, cred: StoredCredential): Promise<{ ok: boolean; error?: string }> {
   const list = await getCredentials(kv, memberId);
-  if (list.some((c) => c.id === cred.id)) return; // never duplicate a credential id
+  if (list.some((c) => c.id === cred.id)) return { ok: true }; // never duplicate a credential id
+  if (list.length >= MAX_PASSKEYS_PER_MEMBER) return { ok: false, error: "too_many_passkeys" };
   list.push(cred);
   await kv.put(CREDS(memberId), JSON.stringify(list));
+  return { ok: true };
+}
+
+export async function removeCredential(kv: KVLike, memberId: string, id: string): Promise<boolean> {
+  const list = await getCredentials(kv, memberId);
+  const next = list.filter((c) => c.id !== id);
+  if (next.length === list.length) return false;
+  if (next.length === 0) await kv.delete(CREDS(memberId));
+  else await kv.put(CREDS(memberId), JSON.stringify(next));
+  return true;
 }
 
 export async function updateCredentialCounter(kv: KVLike, memberId: string, id: string, counter: number): Promise<void> {
   const list = await getCredentials(kv, memberId);
   const c = list.find((x) => x.id === id);
-  if (!c) return;
+  if (!c || c.counter === counter) return;
   c.counter = counter;
   await kv.put(CREDS(memberId), JSON.stringify(list));
 }
@@ -76,10 +88,14 @@ export async function takeChallenge(kv: KVLike, key: string): Promise<string | n
 
 // --- config -------------------------------------------------------------------
 function cfg(env: WebAuthnEnv) {
+  const rawOrigins = (env.EXPECTED_ORIGIN || "https://www.greenvillediscgolf.com")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
   return {
     rpID: env.RP_ID || "greenvillediscgolf.com",
-    rpName: env.RP_NAME || "Greenville Disc Golf Club",
-    origin: env.EXPECTED_ORIGIN || "https://www.greenvillediscgolf.com",
+    rpName: env.RP_NAME || "GVDG Club",
+    origins: rawOrigins.length === 1 ? rawOrigins[0]! : rawOrigins,
   };
 }
 
@@ -118,14 +134,14 @@ export async function registrationVerify(
   if (!member) return { status: 401, data: { error: "unauthorized" } };
   const expectedChallenge = await takeChallenge(env.RATELIMIT, `reg:${memberId}`);
   if (!expectedChallenge) return { status: 400, data: { error: "no_challenge" } };
-  const { rpID, origin } = cfg(env);
+  const { rpID, origins } = cfg(env);
 
   let verification;
   try {
     verification = await verifyRegistrationResponse({
       response: body,
       expectedChallenge,
-      expectedOrigin: origin,
+      expectedOrigin: origins,
       expectedRPID: rpID,
       requireUserVerification: false,
     });
@@ -136,12 +152,13 @@ export async function registrationVerify(
     return { status: 400, data: { verified: false } };
   }
   const { credential } = verification.registrationInfo;
-  await addCredential(env.ROSTER, memberId, {
+  const added = await addCredential(env.ROSTER, memberId, {
     id: credential.id,
     publicKey: isoBase64URL.fromBuffer(credential.publicKey),
     counter: credential.counter,
     transports: body.response.transports,
   });
+  if (!added.ok) return { status: 400, data: { error: added.error || "too_many_passkeys" } };
   return { status: 200, data: { verified: true } };
 }
 
@@ -181,13 +198,13 @@ export async function authenticationVerify(
   const stored = (await getCredentials(env.ROSTER, memberId)).find((c) => c.id === response.id);
   if (!stored) return { status: 401, data: { error: "unknown_credential" } };
 
-  const { rpID, origin } = cfg(env);
+  const { rpID, origins } = cfg(env);
   let verification;
   try {
     verification = await verifyAuthenticationResponse({
       response,
       expectedChallenge,
-      expectedOrigin: origin,
+      expectedOrigin: origins,
       expectedRPID: rpID,
       requireUserVerification: false,
       credential: {

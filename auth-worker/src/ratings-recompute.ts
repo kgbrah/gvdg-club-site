@@ -138,7 +138,13 @@ async function membersWithPdga(env: Env): Promise<{ member: Member; pdga: string
     if (listed.list_complete || !listed.cursor) break;
     cursor = listed.cursor;
   }
-  const members = await Promise.all(names.map((name) => getMember(env.ROSTER, name.slice("member:".length)).catch(() => null)));
+  const members: (Member | null)[] = [];
+  for (let i = 0; i < names.length; i += 25) {
+    const batch = await Promise.all(
+      names.slice(i, i + 25).map((name) => getMember(env.ROSTER, name.slice("member:".length)).catch(() => null)),
+    );
+    members.push(...batch);
+  }
   return members.flatMap((member) => {
     const pdga = member?.pdgaNo?.replace(/\D/g, "");
     return member && member.held !== true && pdga && /^[0-9]{1,8}$/.test(pdga) ? [{ member, pdga }] : [];

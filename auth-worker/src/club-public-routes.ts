@@ -16,6 +16,7 @@ import { publicFieldsByEvent } from "./event-field.js";
 import { COURSE_CATALOG_CACHE_NAME, courseCatalogCacheKey } from "./course-catalog-cache.js";
 import { getUdiscImportState } from "./db-udisc-layout-imports.js";
 import { listNearbyPdgaEvents, PDGA_EVENT_MILES } from "./pdga-events.js";
+import { PDGA_ATTRIBUTION } from "./pdga-api.js";
 import { handicapCutoffDate, handicapsFromRounds, type HandicapRound } from "./handicap.js";
 import { courseTrafficPayload } from "./course-traffic.js";
 
@@ -32,7 +33,6 @@ const CATALOG_KEEP_S = 86_400;
 
 async function cachedCourseCatalogJson(
   request: Request,
-  origin: string | null,
   load: () => Promise<{ payload: unknown; cacheable: boolean }>,
   ctx?: { waitUntil?: (promise: Promise<unknown>) => void },
 ): Promise<Response> {
@@ -48,7 +48,7 @@ async function cachedCourseCatalogJson(
   // last-good fallback; freshness is decided by the stamp above, and clients always get no-store.
   const store = async (payload: unknown, stamp: string) => {
     if (!cache || !cacheKey) return;
-    await cache.put(cacheKey, json(payload, 200, origin, { ...CATALOG_CORS, "Cache-Control": `public, max-age=${CATALOG_KEEP_S}`, [CATALOG_STAMP]: stamp }));
+    await cache.put(cacheKey, json(payload, 200, null, { ...CATALOG_CORS, "Cache-Control": `public, max-age=${CATALOG_KEEP_S}`, [CATALOG_STAMP]: stamp }));
   };
   // Older than a minute: answer with it now and rebuild it after the response, so no visitor waits the 1-3 s the
   // bulk read takes (an admin course or map change still drops the copy, so the next request rebuilds it first).
@@ -59,13 +59,13 @@ async function cachedCourseCatalogJson(
   const loaded = await load();
   if (loaded.cacheable) {
     const stamp = String(Date.now());
-    const response = json(loaded.payload, 200, origin, { ...CATALOG_CORS, "Cache-Control": "private, no-store", [CATALOG_STAMP]: stamp });
+    const response = json(loaded.payload, 200, null, { ...CATALOG_CORS, "Cache-Control": "private, no-store", [CATALOG_STAMP]: stamp });
     await store(loaded.payload, stamp);
     return response;
   }
   // D1 is degraded: a previous good catalog (even an older one) beats the built-in fallback.
   if (cached) return forClient(cached);
-  return json(loaded.payload, 200, origin, { ...CATALOG_CORS, "Cache-Control": "no-store" });
+  return json(loaded.payload, 200, null, { ...CATALOG_CORS, "Cache-Control": "no-store" });
 }
 
 /** A cached edge copy goes back to the browser as no-store, like a freshly built catalog. */
@@ -85,7 +85,7 @@ export async function handleClubPublic(
   ctx?: { waitUntil?: (promise: Promise<unknown>) => void },
 ): Promise<Response | null> {
   if (method === "GET" && pathname === "/courses") {
-    return cachedCourseCatalogJson(request, origin, async () => {
+    return cachedCourseCatalogJson(request, async () => {
       const listed = await db.listCoursesCatalog(env.DB);
       return { payload: { courses: listed.results }, cacheable: listed.cacheable };
     }, ctx);
@@ -195,6 +195,9 @@ export async function handleClubPublic(
     );
   }
   if (method === "GET" && pathname === "/pdga-events") {
+    if (await kvRateLimited(env, "pdga-events:" + clientIp(request), 30, 60)) {
+      return json({ error: "rate_limited" }, 429, origin);
+    }
     const url = new URL(request.url);
     // A missing parameter is not 0 (Number(null) is): without both, there's no location to search near.
     const rawLat = url.searchParams.get("lat");
@@ -206,9 +209,9 @@ export async function handleClubPublic(
     }
     try {
       const events = await listNearbyPdgaEvents(env, { lat, lng }, Date.now(), ctx);
-      return json({ events, miles: PDGA_EVENT_MILES }, 200, origin, { "Cache-Control": "private, max-age=300" });
+      return json({ events, miles: PDGA_EVENT_MILES, attribution: PDGA_ATTRIBUTION }, 200, origin, { "Cache-Control": "private, max-age=300" });
     } catch {
-      return json({ events: [], miles: PDGA_EVENT_MILES }, 200, origin, { "Cache-Control": "no-store" });
+      return json({ events: [], miles: PDGA_EVENT_MILES, attribution: PDGA_ATTRIBUTION }, 200, origin, { "Cache-Control": "no-store" });
     }
   }
   if (method === "GET" && pathname === "/leagues") return json({ leagues: await db.listLeagues(env.DB) }, 200, origin);
@@ -378,12 +381,12 @@ export async function handleClubPublic(
     const cid = asInt(seg[1]);
     if (cid == null) return json({ error: "not_found" }, 404, origin);
     if (seg[2] === "layouts") {
-      return cachedCourseCatalogJson(request, origin, async () => {
+      return cachedCourseCatalogJson(request, async () => {
         const listed = await db.listPublicLayoutsCatalog(env.DB, cid);
         return { payload: { layouts: listed.results }, cacheable: listed.cacheable };
       }, ctx);
     }
-    return cachedCourseCatalogJson(request, origin, async () => {
+    return cachedCourseCatalogJson(request, async () => {
       const listed = await db.listPositionsCatalog(env.DB, cid);
       return { payload: { positions: listed.results }, cacheable: listed.cacheable };
     }, ctx);

@@ -230,7 +230,10 @@ async function openRouter(env: VisionEnv, bytes: Uint8Array, contentType: string
   return data?.choices?.[0]?.message?.content ?? "";
 }
 
+const MAX_WORKERS_AI_IMAGE_BYTES = 1_000_000;
+
 async function workersAi(env: VisionEnv, bytes: Uint8Array): Promise<string> {
+  if (bytes.byteLength > MAX_WORKERS_AI_IMAGE_BYTES) throw new Error("workers_ai_image_too_large");
   const out = await Promise.race([
     env.AI!.run(env.VISION_MODEL || DEFAULT_WAI_VISION, { image: Array.from(bytes), prompt: LF_VISION_PROMPT, max_tokens: 900 }),
     new Promise<never>((_, reject) => setTimeout(() => reject(new Error("workers_ai_timeout")), TIMEOUT_MS)),

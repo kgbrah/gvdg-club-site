@@ -298,6 +298,9 @@ export async function handleAdminMembers(
     }
     if (await env.ROSTER.get(`wa:creds:${memberId}`)) await env.ROSTER.delete(`wa:creds:${memberId}`);
     try {
+      await env.DB.prepare("DELETE FROM member_preferences WHERE member_id = ?").bind(memberId).run();
+    } catch { /* optional in partial test schemas */ }
+    try {
       if (await env.ROSTER.get(`dashboard-theme:${memberId}`)) await env.ROSTER.delete(`dashboard-theme:${memberId}`);
       if (await env.ROSTER.get(`disc-color:${memberId}`)) await env.ROSTER.delete(`disc-color:${memberId}`);
     } catch { /* optional theme cleanup */ }
@@ -322,6 +325,17 @@ export async function handleAdminMembers(
       ).bind(memberId, memberId).run();
     } catch { /* bag-tag tables optional in partial test schemas */ }
     console.log(JSON.stringify({ evt: "member_removed", actor: adminId, target: memberId, at: Date.now() }));
+    return json({ ok: true, memberId }, 200, origin);
+  }
+
+  // DELETE /admin/members/:id/passkeys — clear all passkeys for a member (lost device / recovery)
+  if (method === "DELETE" && seg.length === 4 && seg[3] === "passkeys") {
+    const memberId = asStr(decodeURIComponent(seg[2] || ""), 80);
+    if (!memberId) return json({ error: "member_required" }, 400, origin);
+    const target = await getMember(env.ROSTER, memberId);
+    if (!target) return json({ error: "not_found" }, 404, origin);
+    if (await env.ROSTER.get(`wa:creds:${memberId}`)) await env.ROSTER.delete(`wa:creds:${memberId}`);
+    console.log(JSON.stringify({ evt: "member_passkeys_cleared", actor: adminId, target: memberId, at: Date.now() }));
     return json({ ok: true, memberId }, 200, origin);
   }
 

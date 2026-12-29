@@ -66,7 +66,7 @@ export async function createSeries(
         "INSERT INTO bag_tag_series (name, season, active, created_by) VALUES (?, ?, 1, ?) RETURNING id, name, season, active",
       ).bind(input.name, input.season, input.createdBy),
     ]);
-    return ((inserted?.results as BagSeriesRow[] | undefined)?.[0]) ?? null;
+    return ((inserted?.results as BagSeriesRow[] | undefined)?.[0]) ?? await activeSeries(db);
   }
   await db.prepare("UPDATE bag_tag_series SET active = 0 WHERE active = 1").run();
   return db.prepare(

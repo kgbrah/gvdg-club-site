@@ -149,18 +149,28 @@ export async function batchUpdateRegistrations(
   updates: readonly { id: number; starting_hole?: number | null; team?: string | null }[],
 ): Promise<void> {
   if (!updates.length) return;
-  const stmts = updates.map((u) =>
-    db.prepare(
-      "UPDATE registrations SET starting_hole=CASE WHEN ? THEN ? ELSE starting_hole END, team=CASE WHEN ? THEN ? ELSE team END WHERE id=?",
-    ).bind(
-      u.starting_hole !== undefined ? 1 : 0, u.starting_hole ?? null,
-      u.team !== undefined ? 1 : 0, u.team ?? null,
-      u.id,
-    ),
-  );
-  for (let i = 0; i < stmts.length; i += 45) {
-    const chunk = stmts.slice(i, i + 45);
-    if (typeof db.batch === "function") await db.batch(chunk);
-    else for (const stmt of chunk) await stmt.run();
+  // Pack up to 20 updates into a single multi-row CASE UPDATE statement so shuffling a 72-player
+  // tournament takes 4 D1 queries instead of 72 (well under Workers Free's 50-query limit).
+  for (let i = 0; i < updates.length; i += 20) {
+    const chunk = updates.slice(i, i + 20);
+    const setClauses: string[] = [];
+    const binds: unknown[] = [];
+    const holeRows = chunk.filter((u) => u.starting_hole !== undefined);
+    if (holeRows.length) {
+      setClauses.push(`starting_hole = CASE id ${holeRows.map(() => "WHEN ? THEN ?").join(" ")} ELSE starting_hole END`);
+      for (const u of holeRows) binds.push(u.id, u.starting_hole ?? null);
+    }
+    const teamRows = chunk.filter((u) => u.team !== undefined);
+    if (teamRows.length) {
+      setClauses.push(`team = CASE id ${teamRows.map(() => "WHEN ? THEN ?").join(" ")} ELSE team END`);
+      for (const u of teamRows) binds.push(u.id, u.team ?? null);
+    }
+    if (!setClauses.length) continue;
+    const ids = chunk.map((u) => u.id);
+    binds.push(...ids);
+    await db
+      .prepare(`UPDATE registrations SET ${setClauses.join(", ")} WHERE id IN (${ids.map(() => "?").join(", ")})`)
+      .bind(...binds)
+      .run();
   }
 }

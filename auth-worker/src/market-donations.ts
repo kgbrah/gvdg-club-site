@@ -7,6 +7,7 @@
 //   POST /market/deals/:id/donation            (the seller) { amountCents } -> { donation }
 //   POST /admin/market/donations/:id/review    (admin) { decision: "received" | "not_received", reason? } -> { ok }
 import { notifyAdmins } from "./admin-push.js";
+import { bustKarmaCache } from "./karma-directory.js";
 import type { Env } from "./env.js";
 import { readJson } from "./http.js";
 import { dollars } from "./market-input.js";
@@ -157,6 +158,7 @@ export async function reviewDonation(c: MarketCtx, adminId: string, id: number, 
      WHERE id = ? AND status = 'sent'`,
   ).bind(decision === "received" ? "confirmed" : "not_received", karma, adminId, note, id).run();
   if (!Number(result.meta?.changes)) return fail(c, 409, "not_open");
+  if (decision === "received" && karma > 0) await bustKarmaCache(c.request);
   await logModeration(c.env, adminId, decision === "received" ? "donation_confirmed" : "donation_not_received", "donation", id,
     note || `$${dollars(amount)} received`);
   const title = str(row, "listing_title");

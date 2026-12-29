@@ -42,7 +42,7 @@ export const RATING_SOURCE_ROWS = {
     FROM results res JOIN events e ON e.id = res.event_id
     LEFT JOIN event_config ec ON ec.event_id = e.id
     LEFT JOIN courses c ON c.id = e.course_id LEFT JOIN course_layouts l ON l.id = e.layout_id
-    LEFT JOIN round_ratings rr ON rr.event_id = e.id AND rr.member_id = res.member_id
+    LEFT JOIN round_ratings rr ON rr.event_id = e.id AND rr.member_id = res.member_id AND rr.stream = 'competition'
     WHERE e.id = ? AND e.status = 'final' AND res.member_id IS NOT NULL
     ORDER BY res.id LIMIT ?`,
   casual: `SELECT res.id, res.member_id, res.name, res.place, res.total, res.to_par, res.scorecard,
@@ -50,7 +50,7 @@ export const RATING_SOURCE_ROWS = {
       r.holes AS layout_holes, r.scoring_config, c.id AS course_id, l.id AS layout_id, rr.wind_gust_mph
     FROM casual_results res JOIN casual_rounds r ON r.id = res.casual_round_id
     LEFT JOIN courses c ON c.id = r.course_id LEFT JOIN course_layouts l ON l.id = r.layout_id
-    LEFT JOIN round_ratings rr ON rr.casual_round_code = r.round_code AND rr.member_id = res.member_id
+    LEFT JOIN round_ratings rr ON rr.casual_round_code = r.round_code AND rr.member_id = res.member_id AND rr.stream = 'casual'
     WHERE r.id = ? AND res.member_id IS NOT NULL
     ORDER BY res.id LIMIT ?`,
 } as const;

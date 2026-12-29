@@ -94,12 +94,12 @@ export function roundRatingForScoreWithWeather(input: WeatherAdjustedRatingInput
   };
 }
 
-export function solveSsa(propagators: readonly Propagator[]): SsaSolve | null {
+export function solveSsa(propagators: readonly Propagator[], holeCount = 18): SsaSolve | null {
   let active = propagators.filter((p) => Number.isFinite(p.score) && Number.isFinite(p.rating) && p.rating >= MIN_PROPAGATOR_RATING);
   let droppedCount = 0;
   for (let pass = 0; pass < 8; pass++) {
     if (active.length < MIN_PROPAGATORS) return null;
-    const estimate = estimateSsa(active);
+    const estimate = estimateSsa(active, holeCount);
     if (!Number.isFinite(estimate.ssa) || estimate.ssa <= 0 || !Number.isFinite(estimate.ppt) || estimate.ppt <= 0) return null;
     const kept = active.filter((p) => roundRatingForScore(p.score, estimate.ssa, estimate.ppt) >= p.rating - LOW_PROPAGATOR_ROUND_GAP);
     const newlyDropped = active.length - kept.length;
@@ -144,12 +144,12 @@ export function aggregatePlayerRating(input: { readonly rounds: readonly RatingR
   };
 }
 
-function estimateSsa(propagators: readonly Propagator[]): Pick<SsaSolve, "ssa" | "ppt"> {
+function estimateSsa(propagators: readonly Propagator[], holeCount = 18): Pick<SsaSolve, "ssa" | "ppt"> {
   const averageScore = mean(propagators.map((p) => p.score));
   const averageRating = mean(propagators.map((p) => p.rating));
   let ssa = averageScore;
   for (let i = 0; i < 20; i++) {
-    const ppt = pointsPerThrow(ssa);
+    const ppt = pointsPerThrow(ssa, holeCount);
     if (!Number.isFinite(ppt) || ppt <= 0) break;
     const nextSsa = averageScore + (averageRating - 1000) / ppt;
     if (Math.abs(nextSsa - ssa) < 0.0001) {
@@ -158,7 +158,7 @@ function estimateSsa(propagators: readonly Propagator[]): Pick<SsaSolve, "ssa" |
     }
     ssa = nextSsa;
   }
-  return { ssa, ppt: pointsPerThrow(ssa) };
+  return { ssa, ppt: pointsPerThrow(ssa, holeCount) };
 }
 
 function mean(values: readonly number[]): number {

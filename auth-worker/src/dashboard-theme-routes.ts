@@ -161,6 +161,49 @@ function sanitizeTheme(raw: unknown): DashboardTheme | null {
   };
 }
 
+const PREF_KIND = "dashboard-theme";
+
+async function readThemeRaw(env: Env, memberId: string): Promise<string | null> {
+  if (env.DB) {
+    try {
+      const row = await env.DB.prepare("SELECT value FROM member_preferences WHERE member_id = ? AND kind = ?")
+        .bind(memberId, PREF_KIND)
+        .first<{ value?: string }>();
+      if (row && typeof row.value === "string") return row.value;
+    } catch {
+      /* partial test schemas without member_preferences fall back to KV */
+    }
+  }
+  return await env.ROSTER.get(THEME_KEY(memberId));
+}
+
+async function writeThemeRaw(env: Env, memberId: string, serialized: string): Promise<void> {
+  if (env.DB) {
+    try {
+      const row = await env.DB.prepare(
+        "INSERT INTO member_preferences (member_id, kind, value, updated_at) VALUES (?, ?, ?, datetime('now')) ON CONFLICT(member_id, kind) DO UPDATE SET value = excluded.value, updated_at = datetime('now') RETURNING member_id",
+      ).bind(memberId, PREF_KIND, serialized).first<{ member_id?: string }>();
+      if (row?.member_id === memberId) return;
+    } catch {
+      /* partial test schemas without member_preferences fall back to KV */
+    }
+  }
+  await env.ROSTER.put(THEME_KEY(memberId), serialized);
+}
+
+async function deleteThemeRaw(env: Env, memberId: string): Promise<void> {
+  if (env.DB) {
+    try {
+      await env.DB.prepare("DELETE FROM member_preferences WHERE member_id = ? AND kind = ?")
+        .bind(memberId, PREF_KIND).run();
+    } catch {
+      /* optional in partial test schemas */
+    }
+  }
+  const key = THEME_KEY(memberId);
+  if ((await env.ROSTER.get(key)) !== null) await env.ROSTER.delete(key);
+}
+
 export async function handleDashboardTheme(
   request: Request,
   env: Env,
@@ -169,10 +212,9 @@ export async function handleDashboardTheme(
 ): Promise<Response> {
   const claims = await requireAuth(request, env);
   if (!claims) return json({ error: "unauthorized" }, 401, origin);
-  const key = THEME_KEY(claims.sub);
 
   if (method === "GET") {
-    const raw = await env.ROSTER.get(key);
+    const raw = await readThemeRaw(env, claims.sub);
     if (!raw) return json({ theme: null }, 200, origin);
     try {
       return json({ theme: sanitizeTheme(JSON.parse(raw)) }, 200, origin);
@@ -182,7 +224,7 @@ export async function handleDashboardTheme(
   }
 
   if (method === "DELETE") {
-    await env.ROSTER.delete(key);
+    await deleteThemeRaw(env, claims.sub);
     return json({ theme: null }, 200, origin);
   }
 
@@ -190,7 +232,7 @@ export async function handleDashboardTheme(
     const body = await readJson(request, THEME_BODY_BYTES);
     const theme = sanitizeTheme(body?.theme ?? body);
     if (!theme) return json({ error: "invalid_theme" }, 400, origin);
-    await env.ROSTER.put(key, JSON.stringify(theme));
+    await writeThemeRaw(env, claims.sub, JSON.stringify(theme));
     return json({ theme }, 200, origin);
   }
 

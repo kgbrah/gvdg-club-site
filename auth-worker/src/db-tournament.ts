@@ -284,7 +284,13 @@ export type TournamentSettings = {
 export async function saveTournamentSettings(db: D1Like, eventId: number, settings: TournamentSettings) {
   return db.prepare(`INSERT INTO event_config (event_id, pdga_event_id, pdga_event, pdga_rules, player_cap, paypal_fee_passthrough, zelle_to, zelle_name, td_email)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(event_id) DO UPDATE SET pdga_event_id = excluded.pdga_event_id, pdga_event = excluded.pdga_event,
+      ON CONFLICT(event_id) DO UPDATE SET pdga_event_id = excluded.pdga_event_id,
+        pdga_event = CASE
+          WHEN excluded.pdga_event_id IS NULL THEN NULL
+          WHEN excluded.pdga_event IS NOT NULL THEN excluded.pdga_event
+          WHEN excluded.pdga_event_id = event_config.pdga_event_id THEN event_config.pdga_event
+          ELSE NULL
+        END,
         pdga_rules = excluded.pdga_rules, player_cap = excluded.player_cap, paypal_fee_passthrough = excluded.paypal_fee_passthrough,
         zelle_to = excluded.zelle_to, zelle_name = excluded.zelle_name, td_email = excluded.td_email
       RETURNING *`)

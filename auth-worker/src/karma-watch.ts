@@ -9,7 +9,8 @@
 //   POST /admin/lost-found/karma-flags/:id/penalize  { reason }
 //   POST /admin/lost-found/karma-flags/:id/undo      { reason }   (a penalty: gives it all back)
 import { notifyAdmins } from "./admin-push.js";
-import { IMPORTED_RESULT_SOURCES } from "./karma-directory.js";
+import { bustKarmaCache, IMPORTED_RESULT_SOURCES } from "./karma-directory.js";
+import { runBatch } from "./db-results.js";
 import type { Env } from "./env.js";
 import { notifyPerson } from "./lf-notify.js";
 import { fail, ok, type MarketCtx } from "./market-http.js";
@@ -96,6 +97,21 @@ export async function runKarmaWatch(env: Env, now = Date.now(), ctx: { waitUntil
           url: "/admin.html#lost-found",
           tag: "karma-flag:" + reopened.id,
         });
+      } else {
+        // Also alert admins if an already-penalized member continues farming rounds on the same day.
+        const repeatPenalized = await env.DB.prepare(
+          `UPDATE karma_flags SET rounds = ? WHERE member_id = ? AND day = ? AND status = 'penalized' AND rounds < ? RETURNING id`,
+        ).bind(entry.rounds, entry.memberId, entry.day, entry.rounds).first<{ id: number }>();
+        if (repeatPenalized) {
+          flagged += 1;
+          const member = await getMember(env.ROSTER, entry.memberId).catch(() => null);
+          notifyAdmins(ctx ?? {}, env, {
+            title: "Repeat unusual karma",
+            body: `${member?.name || "A member"} logged ${entry.rounds} rounds on ${dayLabel(entry.day)} after an earlier penalty.`,
+            url: "/admin.html#lost-found",
+            tag: "karma-flag-repeat:" + repeatPenalized.id + ":" + entry.rounds,
+          });
+        }
       }
       continue;
     }
@@ -151,13 +167,20 @@ export async function undoKarmaPenalty(c: MarketCtx, adminId: string, id: number
   if (!flag) return fail(c, 409, "not_penalized");
   const taken = Number((await c.env.DB.prepare("SELECT -SUM(delta) AS taken FROM karma_adjustments WHERE flag_id = ?").bind(id)
     .first<{ taken: number }>())?.taken) || 0;
-  const result = await c.env.DB.prepare(
-    "UPDATE karma_flags SET status = 'undone', reviewed_at = datetime('now'), reviewed_by = ?, review_note = ? WHERE id = ? AND status = 'penalized'",
-  ).bind(adminId, reason.slice(0, 200), id).run();
-  if (!Number(result.meta?.changes)) return fail(c, 409, "not_penalized");
+  const stmts = [
+    c.env.DB.prepare(
+      "UPDATE karma_flags SET status = 'undone', reviewed_at = datetime('now'), reviewed_by = ?, review_note = ? WHERE id = ? AND status = 'penalized'",
+    ).bind(adminId, reason.slice(0, 200), id),
+  ];
   if (taken > 0) {
-    await c.env.DB.prepare("INSERT INTO karma_adjustments (member_id, delta, reason, flag_id, admin_id, note) VALUES (?, ?, 'penalty_undone', ?, ?, ?)")
-      .bind(flag.member_id, taken, id, adminId, reason.slice(0, 200)).run();
+    stmts.push(
+      c.env.DB.prepare("INSERT INTO karma_adjustments (member_id, delta, reason, flag_id, admin_id, note) VALUES (?, ?, 'penalty_undone', ?, ?, ?)")
+        .bind(flag.member_id, taken, id, adminId, reason.slice(0, 200)),
+    );
+  }
+  await runBatch(c.env.DB, stmts);
+  await bustKarmaCache(c.request);
+  if (taken > 0) {
     notifyPerson(c.env, c.ctx, flag.member_id, {
       title: "Karma restored",
       body: `A club admin took another look at your rounds on ${dayLabel(flag.day)} and gave back the ${taken} karma that was removed. Sorry about that!`,
@@ -186,21 +209,28 @@ export async function reviewKarmaFlag(c: MarketCtx, adminId: string, id: number,
       .filter((row) => clubDayOf(row.at) === flag.day).length;
     rounds = Math.max(flag.rounds, dayRounds);
   }
-  const result = await c.env.DB.prepare(
-    "UPDATE karma_flags SET status = ?, rounds = ?, reviewed_at = datetime('now'), reviewed_by = ?, review_note = ? WHERE id = ? AND status = 'open'",
-  ).bind(decision === "penalize" ? "penalized" : "cleared", rounds, adminId, reason.slice(0, 200), id).run();
-  if (!Number(result.meta?.changes)) return fail(c, 409, "not_open");
   if (decision === "penalize") {
     const penalty = rounds * PENALTY_MULTIPLIER;
-    await c.env.DB.prepare(
-      `INSERT INTO karma_adjustments (member_id, delta, reason, flag_id, admin_id, note) VALUES
-       (?, ?, 'rounds_removed', ?, ?, ?), (?, ?, 'gaming_penalty', ?, ?, ?)`,
-    ).bind(flag.member_id, -rounds, id, adminId, reason.slice(0, 200), flag.member_id, -penalty, id, adminId, reason.slice(0, 200)).run();
+    await runBatch(c.env.DB, [
+      c.env.DB.prepare(
+        "UPDATE karma_flags SET status = 'penalized', rounds = ?, reviewed_at = datetime('now'), reviewed_by = ?, review_note = ? WHERE id = ? AND status = 'open'",
+      ).bind(rounds, adminId, reason.slice(0, 200), id),
+      c.env.DB.prepare(
+        `INSERT INTO karma_adjustments (member_id, delta, reason, flag_id, admin_id, note) VALUES
+         (?, ?, 'rounds_removed', ?, ?, ?), (?, ?, 'gaming_penalty', ?, ?, ?)`,
+      ).bind(flag.member_id, -rounds, id, adminId, reason.slice(0, 200), flag.member_id, -penalty, id, adminId, reason.slice(0, 200)),
+    ]);
+    await bustKarmaCache(c.request);
     notifyPerson(c.env, c.ctx, flag.member_id, {
       title: "Karma adjusted",
       body: `A club admin reviewed your ${rounds} rounds on ${dayLabel(flag.day)} and took back their ${rounds} karma, plus a ${penalty} karma penalty for gaming the system. Contact a club admin if this is a mistake.`,
       refKey: "karma-flag:" + id + ":penalized", hash: "mine", memberHref: "/gvdg-members.html#account",
     });
+  } else {
+    const result = await c.env.DB.prepare(
+      "UPDATE karma_flags SET status = 'cleared', rounds = ?, reviewed_at = datetime('now'), reviewed_by = ?, review_note = ? WHERE id = ? AND status = 'open'",
+    ).bind(rounds, adminId, reason.slice(0, 200), id).run();
+    if (!Number(result.meta?.changes)) return fail(c, 409, "not_open");
   }
   return ok(c, { ok: true, removed: decision === "penalize" ? rounds : 0, penalty: decision === "penalize" ? rounds * PENALTY_MULTIPLIER : 0 });
 }

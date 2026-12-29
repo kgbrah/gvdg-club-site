@@ -68,7 +68,7 @@ function cartItems(body: Record<string, unknown> | null): CartItem[] | null {
     if (productId == null || quantity == null || quantity < 1 || quantity > 20) return null;
     merged.set(productId, (merged.get(productId) ?? 0) + quantity);
   }
-  if (merged.size > 50) return null; // bound the cart so a huge id list can't overflow the SQL IN(...) params
+  if (merged.size > 18) return null; // bound cart lines so checkout stays safely under D1's per-request query cap
   const items = Array.from(merged.entries()).map(([productId, quantity]) => ({ productId, quantity }));
   return items.length ? items : null;
 }
