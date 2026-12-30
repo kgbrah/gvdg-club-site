@@ -36,7 +36,7 @@ export default defineConfig({
       input: resolve(root, "src/public-app/main.js"),
       output: {
         entryFileNames: "public-app.js",
-        chunkFileNames: "chunks/[name]-[hash].js",
+        chunkFileNames: "chunks/[name]-[hash]-v2.js",
         assetFileNames: "assets/[name]-[hash][extname]",
       },
     },

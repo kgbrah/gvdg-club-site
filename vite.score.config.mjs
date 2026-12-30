@@ -137,7 +137,7 @@ export default defineConfig({
       input: resolve(root, "src/score-app/main.js"),
       output: {
         entryFileNames: "score-app.js",
-        chunkFileNames: (chunk) => FIXED_CHUNKS.get(chunk.name) || "chunks/[name]-[hash].js",
+        chunkFileNames: (chunk) => FIXED_CHUNKS.get(chunk.name) || "chunks/[name]-[hash]-v2.js",
         assetFileNames: "assets/[name]-[hash][extname]",
         codeSplitting: { groups: [{ name: "score-app", tags: ["$initial"] }] },
       },

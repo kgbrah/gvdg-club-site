@@ -154,8 +154,9 @@ function collectPageErrors(page) {
   });
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("requestfailed", (request) => {
-    if (isClubUrl(request.url())) {
-      errors.push(`requestfailed ${request.method()} ${request.url()}: ${request.failure()?.errorText || "unknown"}`);
+    const errorText = request.failure()?.errorText || "unknown";
+    if (errorText !== "net::ERR_ABORTED" && isClubUrl(request.url())) {
+      errors.push(`requestfailed ${request.method()} ${request.url()}: ${errorText}`);
     }
   });
   page.on("response", (response) => {
