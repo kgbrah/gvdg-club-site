@@ -46,6 +46,9 @@ async function qaToken() {
 const token = await qaToken();
 const me = await api("/me", { token });
 if (me.isAdmin !== true) throw new Error("The QA member must be an admin to drive the admin app.");
+const passkeyPayload = await api("/me/passkeys", { token });
+if (!Array.isArray(passkeyPayload?.passkeys)) throw new Error("Expected GET /me/passkeys to return a passkeys array.");
+const savedPasskeysCount = passkeyPayload.passkeys.length;
 
 // Real ids for the admin's event- and course-scoped tools.
 const events = (await api("/events").catch(() => ({ events: [] }))).events || [];
@@ -141,14 +144,20 @@ async function drive(role, file, items, variant) {
       if (layout.overflow > 1) issues.push("h-overflow " + layout.overflow + "px " + layout.wide.join(" "));
       if (layout.clipped.length) issues.push("clipped: " + layout.clipped.join(" | "));
       if (role === "member" && item.key === "account") {
-        const list = page.locator('[data-react-passkey-list="ready"]');
+        const tools = page.locator('[data-react-account-tools="ready"]');
         try {
-          await list.waitFor({ state: "visible", timeout: 10_000 });
-          const text = (await list.textContent()) || "";
-          if (!/Saved passkeys \(\d+\)/.test(text)) issues.push("passkeys: missing Saved passkeys heading");
-          if (await list.locator('[role="alert"]').count()) issues.push("passkeys: alert visible");
+          await tools.waitFor({ state: "visible", timeout: 10_000 });
+          if (await tools.locator('[role="alert"]').count()) issues.push("passkeys: alert visible");
+          const list = page.locator('[data-react-passkey-list="ready"]');
+          if (savedPasskeysCount > 0) {
+            await list.waitFor({ state: "visible", timeout: 10_000 });
+            const text = (await list.textContent()) || "";
+            if (!/Saved passkeys \(\d+\)/.test(text)) issues.push("passkeys: missing Saved passkeys heading");
+          } else if (await list.count()) {
+            issues.push("passkeys: unexpected list rendered for 0 saved passkeys");
+          }
         } catch {
-          issues.push("passkeys: Saved passkeys list did not load");
+          issues.push(savedPasskeysCount > 0 ? "passkeys: Saved passkeys list did not load" : "passkeys: Account tools did not load");
         }
       }
       if (role === "admin" && item.key === "data-archive") {
