@@ -18,6 +18,7 @@ import {
 import { HoleMap } from "../shared/hole-map.js";
 import { safeExternalUrl } from "../shared/safe-url.js";
 import { resolveApiBase } from "../shared/api-base.js";
+import { fetchRecentCourseConditions, matchCourseCondition } from "../shared/course-conditions-model.js";
 import { courseTrafficMatch, trafficHoleLine, trafficSummary } from "../shared/course-traffic.js";
 import { COVERAGE_LABELS, courseCoverage, layoutQuality, mapCoordinates } from "../shared/course-quality.js";
 import { coursePackKey } from "../shared/course-packs.js";
@@ -55,10 +56,16 @@ function MapBadge({ coverage, course }) {
   }, label);
 }
 
-function CourseMeta({ text, coverage, course, lastPlayed, traffic }) {
+function CourseMeta({ text, coverage, course, lastPlayed, traffic, condition }) {
   return h("div", { className: "sub-row", key: "meta" }, [
     text ? h("div", { className: "sub", key: "sub" }, text) : null,
     traffic ? h("div", { className: "sub course-traffic-sub", key: "traffic" }, traffic) : null,
+    condition ? h("span", {
+      className: "course-condition-chip " + condition.status,
+      "data-course-condition": condition.status,
+      key: "condition",
+      title: [condition.label, condition.stamp, condition.note].filter(Boolean).join(" · "),
+    }, condition.label + (condition.when ? " · " + condition.when : "")) : null,
     lastPlayed ? h("span", { className: "course-map-badge last", key: "last" }, "Last played") : null,
     h(MapBadge, { key: "map", coverage, course }),
   ]);
@@ -312,6 +319,31 @@ function useCourseTraffic() {
   return courses;
 }
 
+function useCourseConditions(online) {
+  const [reports, setReports] = React.useState([]);
+  React.useEffect(() => {
+    if (!online) return undefined;
+    const base = resolveApiBase({ datasetKeys: ["apiBase"] });
+    let controller = null;
+    function load() {
+      controller?.abort();
+      controller = new AbortController();
+      fetchRecentCourseConditions(base, { signal: controller.signal })
+        .then((rows) => {
+          if (!controller.signal.aborted) setReports(rows);
+        })
+        .catch(() => {});
+    }
+    load();
+    window.addEventListener("gvdg:course-condition-reported", load);
+    return () => {
+      window.removeEventListener("gvdg:course-condition-reported", load);
+      controller?.abort();
+    };
+  }, [online]);
+  return reports;
+}
+
 function CoursePickView({ courses, initialOrigin, onOriginChange, onBack, onSelect }) {
   const [query, setQuery] = React.useState("");
   const [range, setRange] = React.useState(COURSE_RANGE_DEFAULT);
@@ -327,6 +359,7 @@ function CoursePickView({ courses, initialOrigin, onOriginChange, onBack, onSele
   const [showSaved, setShowSaved] = React.useState(false);
   const lastPlayed = React.useMemo(() => readLastCourse(), []);
   const traffic = useCourseTraffic();
+  const conditions = useCourseConditions(online);
   const savedIds = new Set(packs.map((pack) => String(pack.course.id)));
   const browsing = !query.trim();
   const sortOrigin = device.origin || CLUB_ORIGIN;
@@ -451,6 +484,7 @@ function CoursePickView({ courses, initialOrigin, onOriginChange, onBack, onSele
           const favorite = !isExternal && favoriteState.favorites.has(String(course.id));
           const last = !isExternal && lastPlayed && String(lastPlayed.id) === String(course.id);
           const live = !isExternal ? courseTrafficMatch(traffic, course) : null;
+          const condition = !isExternal ? matchCourseCondition(course, conditions) : null;
           const updated = !isExternal && Array.isArray(course.layouts) ? coursePackDate(course.layouts.map((layout) => layout.updated_at).filter(Boolean).sort().at(-1)) : "";
           const metaText = isExternal
             ? [courseSub(course, sortOrigin), course.holes ? course.holes + " holes" : ""].filter(Boolean).join(" · ")
@@ -466,7 +500,7 @@ function CoursePickView({ courses, initialOrigin, onOriginChange, onBack, onSele
                   h("div", { className: "grow", key: "content" }, [
                     h("div", { className: "title", key: "title" }, course.name),
                     h(CourseMeta, { text: metaText,
-                      coverage: level, course: true, lastPlayed: last, traffic: live ? trafficSummary(live) : "", key: "meta" }),
+                      coverage: level, course: true, lastPlayed: last, traffic: live ? trafficSummary(live) : "", condition, key: "meta" }),
                   ]),
                   h("div", { className: "chev", key: "chev" }, icon(ChevronRight)),
                 ],

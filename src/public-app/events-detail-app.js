@@ -28,6 +28,7 @@ import { SIGNUP_LINK } from "../shared/outside-link.js";
 import { DonateDollar } from "../shared/donate-prompt.js";
 import { PdgaCredit, PdgaLink, pdgaEventHref } from "../shared/pdga-credit.js";
 import { PdgaLivePanel } from "./pdga-live-panel.js";
+import { buildEventJsonLd, serializeJsonLd, syncEventJsonLd } from "../shared/seo-jsonld.js";
 
 const h = React.createElement;
 
@@ -416,6 +417,13 @@ function PlayerRoster({ event }) {
 
 export function EventsEventDetailApp() {
   const data = useEventsEventDetail();
+  const detailEvent = data?.event || null;
+  const detailCourse = data?.course || null;
+  const jsonLdText = React.useMemo(() => {
+    const payload = buildEventJsonLd(detailEvent, detailCourse);
+    return payload ? serializeJsonLd(payload) : "";
+  }, [detailEvent, detailCourse]);
+  React.useEffect(() => syncEventJsonLd(jsonLdText), [jsonLdText]);
   if (!data) return null;
   const event = data.event || {};
   const course = data.course || null;
