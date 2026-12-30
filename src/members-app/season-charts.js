@@ -182,21 +182,23 @@ export function MetricBar({ pct }) {
 
 export function JumpBar({ sections }) {
   const present = sections;
-  const [active, setActive] = React.useState(present[0]?.[0]);
+  const firstId = present[0]?.[0];
+  const sectionIdsKey = present.map(([id]) => id).join("|");
+  const [active, setActive] = React.useState(firstId);
   React.useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return undefined;
     const observer = new IntersectionObserver((entries) => {
       const hit = entries.filter((entry) => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
       if (hit) setActive(hit.target.id);
     }, { rootMargin: "-130px 0px -60% 0px" });
-    for (const [id] of present) { const node = document.getElementById(id); if (node) observer.observe(node); }
+    for (const id of (sectionIdsKey ? sectionIdsKey.split("|") : [])) { const node = document.getElementById(id); if (node) observer.observe(node); }
     return () => observer.disconnect();
-  }, [present.length]);
+  }, [sectionIdsKey]);
   React.useEffect(() => {
-    const onScroll = () => { if (window.scrollY < 80) setActive(present[0]?.[0]); };
+    const onScroll = () => { if (window.scrollY < 80) setActive(firstId); };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, [present.length]);
+  }, [firstId]);
   const bar = React.useRef(null);
   const settled = React.useRef(false);
   React.useEffect(() => {

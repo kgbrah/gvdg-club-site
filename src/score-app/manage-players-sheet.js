@@ -13,10 +13,6 @@ function playerLabel(player) {
 function PairEditor({ players, onSavePairs }) {
   const [labels, setLabels] = React.useState(() => pairLabels(players));
 
-  React.useEffect(() => {
-    setLabels(pairLabels(players));
-  }, [(Array.isArray(players) ? players : []).map((p) => `${p?.index ?? ""}:${p?.team ?? ""}`).join("|")]);
-
   return h("div", { className: "card stack manage-pairs" }, [
     h("label", { className: "lbl", key: "label" }, "Doubles pairs"),
     h(
@@ -75,6 +71,7 @@ function PlayerRow({ onRemove, player }) {
 
 function ManagePlayersSheet(props) {
   const players = props.players || [];
+  const pairsKey = (Array.isArray(players) ? players : []).map((p) => `${p?.index ?? ""}:${p?.team ?? ""}`).join("|");
   const dialog = useAccessibleDialog({
     open: true,
     onClose: props.onClose,
@@ -100,7 +97,7 @@ function ManagePlayersSheet(props) {
           { className: "muted", key: "copy" },
           "Remove a player who registered by accident, had to leave, or did not show. Their scores are cleared.",
         ),
-        props.isDoubles ? h(PairEditor, { key: "pairs", onSavePairs: props.onSavePairs, players }) : null,
+        props.isDoubles ? h(PairEditor, { key: `pairs-${pairsKey}`, onSavePairs: props.onSavePairs, players }) : null,
         players.map((player) => h(PlayerRow, { key: "player-" + player.index, onRemove: props.onRemove, player })),
         h("button", { className: "btn secondary sheet-close", key: "close", type: "button", onClick: props.onClose }, "Close"),
       ]),

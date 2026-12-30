@@ -86,10 +86,11 @@ export function AdminDialogs() {
     return () => subscribers.delete(setDialog);
   }, []);
 
+  const dialogId = dialog?.id ?? null;
   React.useEffect(() => {
     setCopyState("");
     setShareNote("");
-  }, [dialog && dialog.id]);
+  }, [dialogId]);
 
   const confirmClass = dialog ? `admin-btn admin-dialog-btn${dialog.danger ? " danger-strong" : ""}` : "admin-btn admin-dialog-btn";
   const canShare = Boolean(dialog && dialog.share && typeof navigator !== "undefined" && typeof navigator.share === "function");

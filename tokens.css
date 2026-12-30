@@ -42,6 +42,8 @@
   /* Text in the brand orange and green that stays readable in both themes (the fills above don't change). */
   --primary-text: #C8410F;
   --green-text: #2D5016;
+  --on-primary-ink: #1a120c;
+  --media-frame-bg: #0b0c0e;
   --dark: #1A1A2E;
   --light: #F4F4F9;
 

@@ -47,10 +47,6 @@ function field(label, element, props) {
 function ProfilePreview({ profile }) {
   const [pdgaState, setPdgaState] = React.useState({ status: "idle", stats: null });
 
-  React.useEffect(() => {
-    setPdgaState({ status: "idle", stats: null });
-  }, [profile.key, profile.pdgaNo]);
-
   async function loadPdga() {
     if (!profile.pdgaNo || pdgaState.status === "loading") return;
     setPdgaState({ status: "loading", stats: null });
@@ -140,7 +136,7 @@ export function PublicCommunityProfile({ profileKey }) {
   }, [profileKey]);
   return h("section", { className: "login-gate", "aria-label": "Shared member profile" },
     h("div", { className: "login-card community-shared-profile" }, [
-      state.profile ? h(ProfilePreview, { profile: state.profile, key: "preview" }) : h("h1", { className: "login-title", key: "title" }, state.pending ? "Loading profile…" : "Profile unavailable"),
+      state.profile ? h(ProfilePreview, { profile: state.profile, key: `preview-${state.profile.key || ""}-${state.profile.pdgaNo || ""}` }) : h("h1", { className: "login-title", key: "title" }, state.pending ? "Loading profile…" : "Profile unavailable"),
       h("a", { className: "dashboard-action", href: "gvdg-members.html#community", key: "members" }, "Open the member app"),
     ]));
 }
@@ -299,8 +295,8 @@ export function MemberCommunityPage({ token }) {
     const controller = new AbortController();
     setState(null);
     communityRequest("/me/community", { token, signal: controller.signal })
-      .then((data) => { if (!controller.signal.aborted && valid()) setState(data); })
-      .catch(() => { if (!controller.signal.aborted && valid()) setError("Community settings couldn’t load."); });
+      .then((data) => { if (!controller.signal.aborted && token === readMemberToken()) setState(data); })
+      .catch(() => { if (!controller.signal.aborted && token === readMemberToken()) setError("Community settings couldn’t load."); });
     return () => controller.abort();
   }, [token]);
 
@@ -313,8 +309,8 @@ export function MemberCommunityPage({ token }) {
     const params = new URLSearchParams({ q: query, offset: "0" });
     setPage((current) => ({ ...current, status: "loading" }));
     communityRequest("/community/directory?" + params, { token, signal: controller.signal })
-      .then((data) => { if (!controller.signal.aborted && valid()) setPage({ ...data, offset: 0, status: "ready" }); })
-      .catch(() => { if (!controller.signal.aborted && valid()) setPage({ profiles: [], more: false, offset: 0, status: "error" }); });
+      .then((data) => { if (!controller.signal.aborted && token === readMemberToken()) setPage({ ...data, offset: 0, status: "ready" }); })
+      .catch(() => { if (!controller.signal.aborted && token === readMemberToken()) setPage({ profiles: [], more: false, offset: 0, status: "error" }); });
     return () => controller.abort();
   }, [token, query, version]);
 

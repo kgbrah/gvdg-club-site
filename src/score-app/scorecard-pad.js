@@ -253,16 +253,16 @@ export function ScorecardBox(props) {
 export function HoleGrid(props) {
   const holes = Array.isArray(props.holes) ? props.holes : [];
   const scroller = React.useRef(null);
-  const current = holes.find((hole) => hole.current);
+  const currentHole = holes.find((hole) => hole.current)?.hole ?? null;
   React.useEffect(() => {
     const root = scroller.current;
-    if (!root || !current) return;
+    if (!root || currentHole == null) return;
     const button = root.querySelector(".cur");
     if (button && root.scrollWidth > root.clientWidth) {
       const offset = button.getBoundingClientRect().left - root.getBoundingClientRect().left;
       root.scrollLeft += offset - (root.clientWidth - button.offsetWidth) / 2;
     }
-  }, [current && current.hole]);
+  }, [currentHole]);
   if (!holes.length) return null;
   return h("div", { className: "score-holestrip", key: "strip" }, h(
     "div",

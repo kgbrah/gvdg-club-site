@@ -11,16 +11,15 @@ function dispatchRequest(name, detail) {
 }
 
 function ScoreInput({ hole, max = 30, min = 1, readOnly, row, score }) {
-  const [value, setValue] = React.useState(score == null ? "" : String(score));
-  const focused = React.useRef(false);
+  const initial = score == null ? "" : String(score);
+  const [focused, setFocused] = React.useState(false);
+  const [edited, setEdited] = React.useState(null);
+  const value = focused
+    ? (edited ? edited.text : initial)
+    : (edited && edited.base === initial ? edited.text : initial);
 
-  React.useEffect(() => {
-    if (!focused.current) setValue(score == null ? "" : String(score));
-  }, [score]);
-
-  function commit() {
-    const trimmed = value.trim();
-    const initial = score == null ? "" : String(score);
+  function commit(nextValue) {
+    const trimmed = nextValue.trim();
     if (readOnly || !trimmed || trimmed === initial) return;
     dispatchRequest("gvdg:admin-scoring-score-request", { hole, row, value: trimmed });
   }
@@ -32,11 +31,14 @@ function ScoreInput({ hole, max = 30, min = 1, readOnly, row, score }) {
     max: String(max),
     min: String(min),
     onBlur: () => {
-      focused.current = false;
-      commit();
+      setFocused(false);
+      commit(value);
     },
-    onChange: (event) => setValue(event.target.value),
-    onFocus: () => { focused.current = true; },
+    onChange: (event) => setEdited({ base: initial, text: event.target.value }),
+    onFocus: () => {
+      setFocused(true);
+      setEdited({ base: initial, text: value });
+    },
     onKeyDown: (event) => {
       if (event.key === "Enter") {
         event.currentTarget.blur();
@@ -57,21 +59,16 @@ export function AdminScoringScorecard({ snapshot }) {
   const holes = Array.isArray(snap.holes) ? snap.holes : [];
   const rows = scoreRows(snap);
   const rowHead = [isDoubles(snap) ? "Pair" : "Player", isDoubles(snap) ? "Members" : "Div", "Start"];
-  const seeded = React.useRef(false);
-  const [holeIndex, setHoleIndex] = React.useState(0);
-
-  React.useEffect(() => {
-    if (!holes.length) return;
-    if (!seeded.current) {
-      seeded.current = true;
-      setHoleIndex(clampHoleIndex(fieldActiveHoleIndex({
-        holes,
-        players: Array.isArray(snap.players) ? snap.players : [],
-      }), holes.length));
-      return;
-    }
-    setHoleIndex((current) => clampHoleIndex(current, holes.length));
-  }, [holes.length]);
+  const defaultHoleIndex = holes.length
+    ? clampHoleIndex(fieldActiveHoleIndex({
+      holes,
+      players: Array.isArray(snap.players) ? snap.players : [],
+    }), holes.length)
+    : 0;
+  const [pickedHoleIndex, setPickedHoleIndex] = React.useState(() => (holes.length ? defaultHoleIndex : null));
+  const holeIndex = holes.length
+    ? clampHoleIndex(pickedHoleIndex == null ? defaultHoleIndex : pickedHoleIndex, holes.length)
+    : 0;
 
   const putting = isPutting(snap);
   const weighted = putting && puttingWeighted(holes);
@@ -123,7 +120,7 @@ export function AdminScoringScorecard({ snapshot }) {
         className: "admin-btn secondary sc-hole-pager-btn",
         disabled: holeIndex === 0,
         key: "prev",
-        onClick: () => setHoleIndex((current) => Math.max(0, current - 1)),
+        onClick: () => setPickedHoleIndex(Math.max(0, holeIndex - 1)),
         type: "button",
       }, "Prev"),
       h("div", { "aria-live": "polite", className: "sc-hole-pager-label", key: "label" }, [
@@ -135,7 +132,7 @@ export function AdminScoringScorecard({ snapshot }) {
         className: "admin-btn secondary sc-hole-pager-btn",
         disabled: holeIndex >= holes.length - 1,
         key: "next",
-        onClick: () => setHoleIndex((current) => Math.min(holes.length - 1, current + 1)),
+        onClick: () => setPickedHoleIndex(Math.min(holes.length - 1, holeIndex + 1)),
         type: "button",
       }, "Next"),
     ]),
@@ -203,15 +200,12 @@ export function AdminScoringLeaderboard({ snapshot }) {
 
 export function AdminScoringOverride({ canOverride, snapshot }) {
   const holes = Array.isArray(snapshot?.holes) ? snapshot.holes : [];
-  const [hole, setHole] = React.useState("");
+  const [selectedHole, setSelectedHole] = React.useState("");
   const [par, setPar] = React.useState("");
   const [distance, setDistance] = React.useState("");
-
-  React.useEffect(() => {
-    if (!holes.some((candidate) => String(candidate.hole) === String(hole))) {
-      setHole(holes[0]?.hole == null ? "" : String(holes[0].hole));
-    }
-  }, [holes, hole]);
+  const hole = holes.some((candidate) => String(candidate.hole) === String(selectedHole))
+    ? selectedHole
+    : (holes[0]?.hole == null ? "" : String(holes[0].hole));
 
   function request(clear) {
     dispatchRequest("gvdg:admin-scoring-override-request", {
@@ -232,7 +226,7 @@ export function AdminScoringOverride({ canOverride, snapshot }) {
     h("div", { className: "al-row", id: "scOverride", key: "controls", style: { alignItems: "flex-end", flexWrap: "wrap", marginTop: "0.75rem" } }, [
       h("div", { key: "hole" }, [
         h("label", { htmlFor: "scOvHole", key: "label" }, "Temporary hole override"),
-        h("select", { id: "scOvHole", key: "select", onChange: (event) => setHole(event.target.value), value: hole }, holes.map((candidate) => (
+        h("select", { id: "scOvHole", key: "select", onChange: (event) => setSelectedHole(event.target.value), value: hole }, holes.map((candidate) => (
           h("option", { key: candidate.hole, value: String(candidate.hole) }, `Hole ${candidate.hole}${candidate.overridden ? " temp" : ""}`)
         ))),
       ]),

@@ -156,28 +156,35 @@ function WatchReplayBar({ caption, playing, onPlay, onPrevHole, onPrevThrow, onN
 
 function WatchHoles(props) {
   const replay = props.status === "final";
-  const holes = Array.isArray(props.holes) ? props.holes : [];
+  const holes = React.useMemo(() => (Array.isArray(props.holes) ? props.holes : []), [props.holes]);
   const liveIndex = holes.length
     ? Math.min(Math.max(0, Number(props.activeHoleIndex) || 0), holes.length - 1)
     : 0;
   const [index, setIndex] = React.useState(replay ? 0 : liveIndex);
   const [followLive, setFollowLive] = React.useState(!replay);
+  const lastFocusKeyRef = React.useRef(null);
+  const focusKey = props.focus
+    ? (props.focus.token ?? `${props.focus.hole ?? ""}:${props.focus.playerIndex ?? ""}`)
+    : null;
+  const focusHole = props.focus?.hole ?? null;
+  const focusPlayerIndex = props.focus?.playerIndex ?? null;
   React.useEffect(() => {
     if (followLive) setIndex(liveIndex);
   }, [followLive, liveIndex]);
   const safeIndex = holes.length ? Math.min(Math.max(0, index), holes.length - 1) : 0;
   React.useEffect(() => {
-    const focus = props.focus;
-    if (!focus || focus.hole == null) return;
-    const next = holes.findIndex((hole) => hole && hole.hole === focus.hole);
+    if (focusKey == null || focusKey === lastFocusKeyRef.current) return;
+    lastFocusKeyRef.current = focusKey;
+    if (focusHole == null) return;
+    const next = holes.findIndex((hole) => hole && hole.hole === focusHole);
     if (next >= 0) {
       setFollowLive(false);
       setIndex(next);
       setStep(0);
       setPlaying(false);
     }
-    if (focus.playerIndex != null) setPinned(focus.playerIndex);
-  }, [props.focus && props.focus.token]);
+    if (focusPlayerIndex != null) setPinned(focusPlayerIndex);
+  }, [focusKey, focusHole, focusPlayerIndex, holes]);
   const selected = holes[safeIndex] || null;
   const replayRoster = replay ? watchReplayPlayers(props.scorePlayers) : [];
   const [pinned, setPinned] = React.useState(replay && replayRoster[0] ? replayRoster[0].index : null);
@@ -202,11 +209,13 @@ function WatchHoles(props) {
     ? watchReplayVisibleThrows(plan, safeStep)
     : (follow && selected ? watchHoleThrows(follow, selected.hole) : []);
   const scoreSig = selected ? watchScoreSignature(follow, selected.hole) : "";
+  const followIndex = follow?.index ?? null;
+  const selectedHole = selected?.hole ?? null;
   React.useEffect(() => {
     scoreSigRef.current = "";
     setScoreFlight(0);
     setStep(0);
-  }, [follow && follow.index, selected && selected.hole]);
+  }, [followIndex, selectedHole]);
   React.useEffect(() => {
     if (replay) return;
     const prev = scoreSigRef.current;
@@ -220,9 +229,10 @@ function WatchHoles(props) {
   React.useEffect(() => {
     if (!replay || !scoreStep) return;
     setScoreFlight((value) => value + 1);
-  }, [replay, scoreStep, follow && follow.index, selected && selected.hole]);
+  }, [replay, scoreStep, followIndex, selectedHole]);
+  const planDelay = replay && playing && plan ? watchReplayDelayMs(plan, safeStep) : null;
   React.useEffect(() => {
-    if (!replay || !playing || !plan) return;
+    if (planDelay == null) return;
     const id = setTimeout(() => {
       if (safeStep < stepMax - 1) {
         setStep(safeStep + 1);
@@ -235,9 +245,9 @@ function WatchHoles(props) {
         return;
       }
       setPlaying(false);
-    }, watchReplayDelayMs(plan, safeStep));
+    }, planDelay);
     return () => clearTimeout(id);
-  }, [replay, playing, safeStep, stepMax, safeIndex, holes.length, plan && plan.hole, plan && plan.throwCount, plan && plan.strokes]);
+  }, [planDelay, safeStep, stepMax, safeIndex, holes.length]);
   React.useEffect(() => {
     if (props.isPutting) return undefined;
     preloadRoundMaps(holes, {

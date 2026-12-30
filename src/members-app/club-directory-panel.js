@@ -108,7 +108,7 @@ export function MemberDirectoryPanel({ data }) {
   const [loadingBatch, setLoadingBatch] = React.useState(false);
   const [loadingSingle, setLoadingSingle] = React.useState("");
   const [ratingError, setRatingError] = React.useState("");
-  const members = data?.members || [];
+  const members = React.useMemo(() => data?.members || [], [data?.members]);
   const yearData = data?.yearData || {};
   const token = storageGet(TOKEN_KEY);
 

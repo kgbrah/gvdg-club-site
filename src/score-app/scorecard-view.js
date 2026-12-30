@@ -106,11 +106,27 @@ export function ScorecardView(props) {
   const clipDrafts = useClipRecovery(props.clipRecovery);
   const scoreRegionRef = React.useRef(null);
   const clearUndoRef = React.useRef(null);
-  const [padRow, setPadRow] = React.useState(null);
-  const [measure, setMeasure] = React.useState(null);
+  const [padRowState, setPadRowState] = React.useState({ scope: "", value: null });
+  const [measureState, setMeasureState] = React.useState({ scope: "", value: null });
   const holeNumber = props.hole && props.hole.hole;
+  const uiScope = `${holeNumber}:${props.scorerIndex}:${props.clipRecovery?.scopeKey || ""}`;
   const throws = props.throwsByHole?.[holeNumber] || [];
-  const [pinnedFocus, setPinnedFocus] = React.useState(null);
+  const [pinnedFocusState, setPinnedFocusState] = React.useState({ scope: "", value: null });
+  const padRow = padRowState.scope === uiScope ? padRowState.value : null;
+  const measure = measureState.scope === uiScope ? measureState.value : null;
+  const pinnedFocus = pinnedFocusState.scope === uiScope ? pinnedFocusState.value : null;
+  const setPadRow = (next) => setPadRowState((prev) => ({
+    scope: uiScope,
+    value: typeof next === "function" ? next(prev.scope === uiScope ? prev.value : null) : next,
+  }));
+  const setMeasure = (next) => setMeasureState((prev) => ({
+    scope: uiScope,
+    value: typeof next === "function" ? next(prev.scope === uiScope ? prev.value : null) : next,
+  }));
+  const setPinnedFocus = (next) => setPinnedFocusState((prev) => ({
+    scope: uiScope,
+    value: typeof next === "function" ? next(prev.scope === uiScope ? prev.value : null) : next,
+  }));
   const [scoreFlight, setScoreFlight] = React.useState(0);
   const gps = useDeviceFix();
   const [wrist, setWrist] = React.useState(false);
@@ -143,21 +159,23 @@ export function ScorecardView(props) {
     par: props.hole && props.hole.par,
     courseName: props.courseName,
   });
-  const rangeNoteKey = rangeNote ? rangeNote.title + "|" + rangeNote.body : "";
+  const rangeNoteTitle = rangeNote ? rangeNote.title : "";
+  const rangeNoteBody = rangeNote ? rangeNote.body : "";
   React.useEffect(() => {
+    const note = rangeNoteTitle || rangeNoteBody ? { title: rangeNoteTitle, body: rangeNoteBody } : null;
     if (!rangeLockOn) {
       void closeRangeLock();
       return undefined;
     }
-    if (!rangeNote) {
+    if (!note) {
       void closeRangeLock();
       return undefined;
     }
-    if (!rangeLockChanged(rangePosted.current, rangeNote)) return undefined;
-    rangePosted.current = rangeNote;
-    void postRangeLock(rangeNote).catch(() => {});
+    if (!rangeLockChanged(rangePosted.current, note)) return undefined;
+    rangePosted.current = note;
+    void postRangeLock(note).catch(() => {});
     return undefined;
-  }, [rangeLockOn, rangeNoteKey]);
+  }, [rangeLockOn, rangeNoteTitle, rangeNoteBody]);
   React.useEffect(() => () => { void closeRangeLock(); }, []);
   async function onToggleLock() {
     if (rangeLockOn) {
@@ -180,11 +198,6 @@ export function ScorecardView(props) {
     rangePosted.current = null;
     setRangeLockOn(true);
   }
-  React.useEffect(() => {
-    setMeasure(null);
-    setPinnedFocus(null);
-    setPadRow(null);
-  }, [holeNumber, props.scorerIndex, props.clipRecovery?.scopeKey]);
 
   function persistThrows(edit) {
     if (typeof props.onThrows === "function") props.onThrows(holeNumber, edit, props.scorerIndex);

@@ -263,11 +263,9 @@ function OwnedArchive({ token }) {
       if (controller.signal.aborted) return;
       const parts = restoreParts(parsed.entries);
       if (!parts.length) { setStatus("This backup has no records."); return; }
-      for (const entries of parts) {
-        await archiveRequest("/restore", { token, signal: controller.signal, method: "POST", body: {
-          schemaVersion: MEMBER_ARCHIVE_SCHEMA, memberId: parsed.memberId, entries, mode: "preview",
-        } });
-      }
+      await Promise.all(parts.map((entries) => archiveRequest("/restore", { token, signal: controller.signal, method: "POST", body: {
+        schemaVersion: MEMBER_ARCHIVE_SCHEMA, memberId: parsed.memberId, entries, mode: "preview",
+      } })));
       if (!controller.signal.aborted) {
         setBackup({ memberId: parsed.memberId, parts, counts: parsed.counts });
         setStatus("");

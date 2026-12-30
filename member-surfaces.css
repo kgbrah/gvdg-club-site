@@ -831,7 +831,7 @@ body #crottsReactApp :is(button,textarea,a):focus-visible { outline: 2px solid c
 #members .course-chip.level-intermediate { color: var(--primary-strong); background: color-mix(in srgb, var(--accent) 26%, transparent); }
 #members .course-chip.level-advanced { color: var(--over); background: var(--over-soft); }
 [data-theme="dark"] #members .course-chip.level-intermediate { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
-#members .member-discovery-filters .dashboard-actions .dashboard-action.primary { background: var(--primary-strong); border-color: var(--primary-strong); color: #fff; }
+#members .member-discovery-filters .dashboard-actions .dashboard-action.primary { background: var(--primary-strong); border-color: var(--primary-strong); color: white; }
 #members .member-discovery-filters .dashboard-actions .dashboard-action:not(.primary) { background: transparent; border-color: var(--member-line); color: var(--text-primary); }
 
 /* ===== Bag tags: ladder, incoming callout, challenge form ===== */
@@ -995,7 +995,7 @@ body:has(.stats-jump), #members:has(.stats-jump) { overflow-x: clip; }
   transition: transform .15s ease, background-color .15s ease;
 }
 #members .member-switch.is-on { background: var(--primary-strong); border-color: var(--primary-strong); }
-#members .member-switch.is-on .member-switch-knob { background: #fff; transform: translateX(1.1rem); }
+#members .member-switch.is-on .member-switch-knob { background: white; transform: translateX(1.1rem); }
 @media (prefers-reduced-motion: reduce) {
   #members .member-switch, #members .member-switch-knob { transition: none; }
 }
@@ -1009,7 +1009,7 @@ body:has(.stats-jump), #members:has(.stats-jump) { overflow-x: clip; }
   padding: 0 .28rem;
   border-radius: 999px;
   background: var(--primary);
-  color: #1a120c;
+  color: var(--on-primary-ink);
   font: 750 .62rem/1 Archivo, system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
 }

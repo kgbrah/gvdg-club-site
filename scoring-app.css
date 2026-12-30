@@ -99,7 +99,7 @@ h1 span { color: var(--primary); }
 .theme-gallery { padding-block: 72px 64px; }
 .theme-gallery-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; align-items: start; }
 .theme-shot { margin: 0; min-width: 0; }
-.theme-shot img { width: 100%; height: auto; display: block; border-radius: 22px; border: 1px solid var(--border-color); background: #0b0c0e; box-shadow: 0 18px 40px rgba(0,0,0,.16); }
+.theme-shot img { width: 100%; height: auto; display: block; border-radius: 22px; border: 1px solid var(--border-color); background: var(--media-frame-bg); box-shadow: 0 18px 40px rgba(0,0,0,.16); }
 .theme-shot figcaption { padding-top: 16px; }
 .theme-shot h3 { font-size: 1.85rem; margin: 8px 0; }
 .theme-shot figcaption p:last-child { margin: 0; font-size: .84rem; color: var(--text-secondary); }

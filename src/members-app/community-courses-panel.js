@@ -117,14 +117,10 @@ function CourseReviews({ courseId, token, favorite, toggleFavorite }) {
   const [message, setMessage] = React.useState("");
   const valid = () => readMemberToken() === token;
   React.useEffect(() => {
-    setOffset(0);
-    setLoadingMore(false);
-  }, [courseId, token]);
-  React.useEffect(() => {
     const controller = new AbortController();
     communityRequest(`/community/courses/${courseId}/reviews?offset=${offset}`, { token, signal: controller.signal })
       .then((rows) => {
-        if (controller.signal.aborted || !valid()) return;
+        if (controller.signal.aborted || readMemberToken() !== token) return;
         setData((prior) => offset && prior ? { ...rows, reviews: [...prior.reviews, ...rows.reviews.filter((row) => !prior.reviews.some((previous) => previous.id === row.id))] } : rows);
       })
       .catch(() => { if (!controller.signal.aborted) setMessage("Course details couldn’t load."); })
@@ -178,6 +174,14 @@ function CourseReviews({ courseId, token, favorite, toggleFavorite }) {
   ]);
 }
 
+function buildCoursesQuery(applied, offset) {
+  const params = new URLSearchParams({ q: applied.q, offset: String(offset) });
+  if (applied.difficulty) params.set("difficulty", applied.difficulty);
+  if (applied.favorites) params.set("favorites", "1");
+  for (const [key] of COURSE_AMENITIES) if (applied.amenities[key]) params.set(key, applied.amenities[key]);
+  return params;
+}
+
 export function MemberCourseDiscovery({ courseId, token }) {
   const [filter, setFilter] = React.useState(EMPTY_FILTER);
   const [applied, apply] = React.useState(EMPTY_FILTER);
@@ -211,18 +215,10 @@ export function MemberCourseDiscovery({ courseId, token }) {
   React.useEffect(() => {
     const controller = new AbortController();
     communityRequest("/me/course-favorites", { token, signal: controller.signal })
-      .then((data) => { if (!controller.signal.aborted && valid()) setFavorites(data.courseIds || []); })
+      .then((data) => { if (!controller.signal.aborted && token === readMemberToken()) setFavorites(data.courseIds || []); })
       .catch(() => {});
     return () => controller.abort();
   }, [token]);
-
-  function query(offset) {
-    const params = new URLSearchParams({ q: applied.q, offset: String(offset) });
-    if (applied.difficulty) params.set("difficulty", applied.difficulty);
-    if (applied.favorites) params.set("favorites", "1");
-    for (const [key] of COURSE_AMENITIES) if (applied.amenities[key]) params.set(key, applied.amenities[key]);
-    return params;
-  }
 
   React.useEffect(() => {
     moreControllerRef.current?.abort();
@@ -232,10 +228,10 @@ export function MemberCourseDiscovery({ courseId, token }) {
     if (courseId) return undefined;
     const controller = new AbortController();
     setPage((current) => ({ ...current, loading: true }));
-    communityRequest("/community/courses?" + query(0), { token, signal: controller.signal })
-      .then((data) => { if (!controller.signal.aborted && valid()) setPage({ ...data, offset: 0, loading: false }); })
+    communityRequest("/community/courses?" + buildCoursesQuery(applied, 0), { token, signal: controller.signal })
+      .then((data) => { if (!controller.signal.aborted && token === readMemberToken()) setPage({ ...data, offset: 0, loading: false }); })
       .catch(() => {
-        if (controller.signal.aborted || !valid()) return;
+        if (controller.signal.aborted || token !== readMemberToken()) return;
         setPage({ courses: [], more: false, offset: 0, loading: false, error: true });
       });
     return () => controller.abort();
@@ -265,7 +261,7 @@ export function MemberCourseDiscovery({ courseId, token }) {
     setLoadingMoreId(requestId);
     try {
       const offset = page.offset + 25;
-      const result = await communityRequest("/community/courses?" + query(offset), { token, signal: controller.signal });
+      const result = await communityRequest("/community/courses?" + buildCoursesQuery(applied, offset), { token, signal: controller.signal });
       if (controller.signal.aborted || !valid()) return;
       setPage((current) => {
         const seen = new Set(current.courses.map((course) => course.id));
@@ -282,7 +278,7 @@ export function MemberCourseDiscovery({ courseId, token }) {
 
   if (!valid()) return null;
   if (courseId) return h(React.Fragment, null, [
-    h(CourseReviews, { key: courseId, courseId, token, favorite: favorites.includes(Number(courseId)), toggleFavorite }),
+    h(CourseReviews, { key: `${courseId}:${token || ""}`, courseId, token, favorite: favorites.includes(Number(courseId)), toggleFavorite }),
     status(message),
   ]);
   const favoriteSet = new Set(favorites);

@@ -227,21 +227,23 @@ export function useShowRecoveryStatus(props) {
 }
 
 export function RecoveryStatus(props) {
+  if (!hasRecoveryStatus(props)) return null;
+  return h(RecoveryStatusInner, props);
+}
+
+function RecoveryStatusInner(props) {
   const items = props.recoveryItems || [];
-  const active = hasRecoveryStatus(props);
   const [open, setOpen] = React.useState(false);
   const titleId = React.useId();
   const triggerRef = React.useRef(null);
   const dialog = useAccessibleDialog({
-    open: open && active, onClose: () => setOpen(false), labelledBy: titleId,
+    open, onClose: () => setOpen(false), labelledBy: titleId,
     returnFocus: () => triggerRef.current || props.scoreRegionRef?.current,
   });
-  React.useEffect(() => { if (!active) setOpen(false); }, [active]);
   const failed = items.filter((item) => item.state === "error" || item.state === "auth");
   const selectedHole = props.hole?.hole;
   const marks = items.filter((item) => item.kind === "throws" && item.body.scorerIndex === props.scorerIndex && item.body.hole === selectedHole);
   const mark = marks[marks.length - 1];
-  if (!active) return null;
 
   const names = new Map((props.choices || []).map((row) => [row.index, row.name]));
   const failureLabel = failed.length + (failed.length === 1 ? " change needs attention" : " changes need attention");

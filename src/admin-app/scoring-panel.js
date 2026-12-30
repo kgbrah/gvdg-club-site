@@ -68,13 +68,10 @@ function presetLabel(option, suffix) {
 function PresetOrCustom({ label, max, min, onChange, options, suffix, value }) {
   const numeric = Number(value);
   const listed = Number.isInteger(numeric) && options.includes(numeric);
-  const [custom, setCustom] = React.useState(!listed);
-  const [draft, setDraft] = React.useState(Number.isInteger(numeric) ? String(numeric) : "");
-
-  React.useEffect(() => {
-    if (!(Number.isInteger(numeric) && options.includes(numeric))) setCustom(true);
-    setDraft(Number.isInteger(numeric) ? String(numeric) : "");
-  }, [numeric, options]);
+  const [forcedCustom, setForcedCustom] = React.useState(false);
+  const [editingDraft, setEditingDraft] = React.useState(null);
+  const custom = forcedCustom || !listed;
+  const draft = editingDraft !== null ? editingDraft : (Number.isInteger(numeric) ? String(numeric) : "");
 
   function commitDraft(nextDraft) {
     const next = Number(nextDraft);
@@ -88,11 +85,12 @@ function PresetOrCustom({ label, max, min, onChange, options, suffix, value }) {
       key: "select",
       onChange: (event) => {
         if (event.target.value === "custom") {
-          setCustom(true);
-          setDraft(Number.isInteger(numeric) ? String(numeric) : "");
+          setForcedCustom(true);
+          setEditingDraft(null);
           return;
         }
-        setCustom(false);
+        setForcedCustom(false);
+        setEditingDraft(null);
         onChange(Number(event.target.value));
       },
       value: custom ? "custom" : String(numeric),
@@ -107,13 +105,10 @@ function PresetOrCustom({ label, max, min, onChange, options, suffix, value }) {
       max: String(max),
       min: String(min),
       onBlur: () => {
-        const next = Number(draft);
-        if (!(Number.isInteger(next) && next >= min && next <= max)) {
-          setDraft(Number.isInteger(numeric) ? String(numeric) : "");
-        }
+        setEditingDraft(null);
       },
       onChange: (event) => {
-        setDraft(event.target.value);
+        setEditingDraft(event.target.value);
         commitDraft(event.target.value);
       },
       placeholder: `${min}-${max}`,
@@ -214,14 +209,11 @@ function StartControls({ state }) {
   const [config, setConfig] = React.useState(initialConfig);
   const [layoutId, setLayoutId] = React.useState(state.layoutId == null ? "" : String(state.layoutId));
   const [pending, setPending] = React.useState(false);
-  const [validation, setValidation] = React.useState(state.validation || "");
-
-  React.useEffect(() => {
-    setConfig(normalizeConfig(state.config || eventConfig(state.event || {})));
-    setLayoutId(state.layoutId == null ? "" : String(state.layoutId));
-    setValidation(state.validation || "");
-    setPending(false);
-  }, [state.eventId, state.config, state.layoutId, state.validation]);
+  const propValidation = state.validation || "";
+  const [validationOverride, setValidationOverride] = React.useState(null);
+  const validation = validationOverride && validationOverride.forProp === propValidation
+    ? validationOverride.text
+    : propValidation;
 
   React.useEffect(() => {
     function finish(event) {
@@ -233,13 +225,13 @@ function StartControls({ state }) {
 
   function updateConfig(patch) {
     setConfig((current) => ({ ...current, ...patch }));
-    setValidation("");
+    setValidationOverride({ forProp: propValidation, text: "" });
   }
 
   function start() {
     const liveScoringConfig = normalizeConfig(config);
     if (liveScoringConfig.scoringStyle === "matchplay") {
-      setValidation("Match play requires exactly two score targets per card; start will be blocked if the roster/pairs do not satisfy that.");
+      setValidationOverride({ forProp: propValidation, text: "Match play requires exactly two score targets per card; start will be blocked if the roster/pairs do not satisfy that." });
     }
     setPending(true);
     dispatchRequest("gvdg:admin-scoring-start-request", {
@@ -438,7 +430,7 @@ export function AdminScoringPanel() {
     h("div", { className: "admin-scoring-card-block", key: "events" }, h(EventSelector, { eventsState: eventsView, selectedId: state.eventId })),
     state.status === "loading" ? h("p", { className: "al-note", key: "loading", role: "status" }, "Loading live scoring…") : null,
     state.status === "error" ? h("p", { className: "al-note err", key: "error", role: "alert" }, state.message || "Unable to load live scoring.") : null,
-    state.status === "start" ? h("div", { className: "admin-scoring-card-block", key: `start-${state.eventId}` }, h(StartControls, { state })) : null,
+    state.status === "start" ? h("div", { className: "admin-scoring-card-block", key: `start-${state.eventId}` }, h(StartControls, { key: JSON.stringify([state.eventId, state.layoutId ?? "", state.config ?? null]), state })) : null,
     (state.status === "live" || state.status === "final") && state.snap
       ? h(React.Suspense, { fallback: h("p", { className: "al-note", role: "status" }, "Loading live scorecard…"), key: `live-${state.eventId}` }, h(LiveControls, { state }))
       : null,

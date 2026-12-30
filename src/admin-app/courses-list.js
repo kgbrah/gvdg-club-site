@@ -39,13 +39,6 @@ function CourseRow({ course }) {
   const [udiscUrl, setUdiscUrl] = React.useState(course.udiscUrl);
   const [busy, setBusy] = React.useState(false);
 
-  React.useEffect(() => {
-    setName(course.name);
-    setLocation(course.location);
-    setUdiscUrl(course.udiscUrl);
-    setBusy(false);
-  }, [course.id, course.name, course.location, course.udiscUrl]);
-
   function save(event) {
     event.preventDefault();
     if (busy || !name.trim() || !course.id) return;
@@ -111,6 +104,6 @@ export function AdminCoursesList() {
   }
 
   return h("div", { "data-react-admin-courses-list": "ready" }, state.courses.map((course, index) => (
-    h(CourseRow, { course, key: course.id || `${course.label}-${index}` })
+    h(CourseRow, { course, key: `${course.id || index}:${course.name}:${course.location}:${course.udiscUrl}` })
   )));
 }

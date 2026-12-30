@@ -43,8 +43,9 @@ function imagePlacement(bounds, viewport) {
  */
 function SatelliteLayer({ url, bounds, width, height, cachedHole, focus, lazy = false }) {
   const href = safeExternalUrl(url);
-  const [attempt, setAttempt] = React.useState(0);
-  const [tileFailed, setTileFailed] = React.useState(false);
+  const [retryState, setRetryState] = React.useState({ href: "", attempt: 0, tileFailed: false });
+  const attempt = retryState.href === href ? retryState.attempt : 0;
+  const tileFailed = retryState.href === href ? retryState.tileFailed : false;
   const [backup, setBackup] = React.useState(null);
   const failed = attempt > 0;
   const holeRef = React.useRef(cachedHole);
@@ -63,10 +64,6 @@ function SatelliteLayer({ url, bounds, width, height, cachedHole, focus, lazy = 
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [failed, focus]);
-  React.useEffect(() => {
-    setAttempt(0);
-    setTileFailed(false);
-  }, [href]);
   const tiles = satelliteTileLayers(bounds, width, height);
   // The export only when a tile failed (or there are no tiles): normally no export request at all.
   const showPhoto = Boolean(href) && (tileFailed || !tiles.length) && attempt <= 2;
@@ -88,7 +85,10 @@ function SatelliteLayer({ url, bounds, width, height, cachedHole, focus, lazy = 
           draggable: false,
           ...imgPriority,
           key: tile.url,
-          onError: (event) => { event.currentTarget.style.visibility = "hidden"; setTileFailed(true); },
+          onError: (event) => {
+            event.currentTarget.style.visibility = "hidden";
+            setRetryState((cur) => (cur.href === href ? { ...cur, tileFailed: true } : { href, attempt: 0, tileFailed: true }));
+          },
           src: tile.url,
           style: {
             left: tile.left + "%",
@@ -107,7 +107,7 @@ function SatelliteLayer({ url, bounds, width, height, cachedHole, focus, lazy = 
         draggable: false,
         ...imgPriority,
         key: "photo",
-        onError: () => setAttempt((current) => current + 1),
+        onError: () => setRetryState((cur) => (cur.href === href ? { ...cur, attempt: cur.attempt + 1 } : { href, attempt: 1, tileFailed: true })),
         src: attempt ? href + (href.includes("?") ? "&" : "?") + "retry=" + attempt : href,
       })
       : null,
@@ -267,26 +267,30 @@ function DiscPlastic({ plate, pattern }) {
 
 function FlyingDisc(props) {
   const flight = props.flight;
+  const flightId = flight?.id ?? null;
+  const flightMs = Math.max(Number(flight?.ms) || 2800, 1);
+  const onDoneRef = React.useRef(props.onDone);
+  React.useLayoutEffect(() => { onDoneRef.current = props.onDone; }, [props.onDone]);
   const clipId = "gvdg-disc-plate-clip-" + React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const [progress, setProgress] = React.useState(0);
   React.useEffect(() => {
-    if (!flight) return undefined;
+    if (!flightId) return undefined;
     let start = 0;
     let raf = 0;
     const tick = (ts) => {
       if (!start) start = ts;
-      const next = Math.min(1, (ts - start) / Math.max(Number(flight.ms) || 2800, 1));
+      const next = Math.min(1, (ts - start) / flightMs);
       setProgress(next);
       if (next < 1) {
         raf = requestAnimationFrame(tick);
         return;
       }
-      if (typeof props.onDone === "function") props.onDone();
+      if (typeof onDoneRef.current === "function") onDoneRef.current();
     };
     setProgress(0);
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [flight && flight.id]);
+  }, [flightId, flightMs]);
   if (!flight) return null;
   const pt = flightPoint(flight, easeFlight(progress));
   if (!pt) return null;

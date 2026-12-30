@@ -89,6 +89,9 @@ function CourseSearch() {
     return () => controller.abort();
   }, [open, result.courses, retry]);
 
+  const coursesRef = React.useRef(result.courses);
+  React.useLayoutEffect(() => { coursesRef.current = result.courses; }, [result.courses]);
+
   React.useEffect(() => {
     if (!open || !loc.origin) {
       setNearby({ status: "idle", courses: [], miles: 0 });
@@ -114,7 +117,7 @@ function CourseSearch() {
           if (controller.signal.aborted) return;
           fetched = Array.isArray(data?.courses) ? data.courses : [];
           usedMiles = radius;
-          const catalogHits = (result.courses || []).some((row) => distanceMeters(here, row) <= radius * 1609.344);
+          const catalogHits = (coursesRef.current || []).some((row) => distanceMeters(here, row) <= radius * 1609.344);
           if (fetched.length > 0 || catalogHits) break;
         }
         if (cancelled) return;
