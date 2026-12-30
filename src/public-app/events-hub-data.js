@@ -492,13 +492,9 @@ export function installEventsHubController() {
 }
 
 export function useEventsHub() {
-  const [hub, setHub] = React.useState(state.hub);
-  React.useEffect(() => subscribeHub(setHub), []);
-  return hub;
+  return React.useSyncExternalStore(subscribeHub, () => state.hub, () => EMPTY_HUB);
 }
 
 export function useEventsPreviousResults() {
-  const [results, setResults] = React.useState(state.previousResults);
-  React.useEffect(() => subscribePreviousResults(setResults), []);
-  return results;
+  return React.useSyncExternalStore(subscribePreviousResults, () => state.previousResults, () => []);
 }

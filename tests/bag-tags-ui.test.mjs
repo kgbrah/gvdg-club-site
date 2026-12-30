@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 test("bag tags show on the events hub, member home, and admin club tools", () => {
-  const events = readFileSync("events.html", "utf8");
-  const publicMain = readFileSync("src/public-app/main.js", "utf8");
+  const events = `${readFileSync("events.html", "utf8")}\n${readFileSync("events-page.css", "utf8")}`;
+  const publicMain = `${readFileSync("src/public-app/main.js", "utf8")}\n${readFileSync("src/public-app/events-page-entry.js", "utf8")}`;
   const board = readFileSync("src/public-app/events-bag-tags-app.js", "utf8");
   const members = readFileSync("src/members-app/overview-dashboard.js", "utf8");
   const panel = readFileSync("src/members-app/bag-tag-panel.js", "utf8");

@@ -567,7 +567,7 @@ export function HomeCoursesApp() {
   React.useEffect(() => {
     const ac = new AbortController();
     fetch(`${resolveApiBase()}/course-conditions`, {
-      cache: "no-store",
+      cache: "default",
       headers: { Accept: "application/json" },
       signal: ac.signal,
     })

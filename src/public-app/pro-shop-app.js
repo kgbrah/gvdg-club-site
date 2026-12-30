@@ -173,9 +173,10 @@ function requestJson(base, path, { method = "GET", token, body } = {}) {
   const headers = {};
   if (body) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = "Bearer " + token;
+  const cache = method === "GET" && !token && /^\/shop\/products(?:\?.*)?$/.test(path) ? "default" : "no-store";
   return fetch(base + path, {
     body: body ? JSON.stringify(body) : undefined,
-    cache: "no-store",
+    cache,
     headers,
     method,
   });

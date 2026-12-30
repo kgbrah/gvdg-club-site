@@ -11,8 +11,16 @@ export function publicApiBase() {
   return resolveApiBase({ datasetKeys: ["apiBase"] });
 }
 
-function isPublicCourseCatalogPath(path) {
-  return path === "/courses" || /^\/courses\/[^/?]+\/(layouts|positions)$/.test(path);
+function isPublicCacheablePath(path) {
+  return path === "/courses"
+    || /^\/courses\/[^/?]+\/(layouts|positions|conditions)(?:\?.*)?$/.test(path)
+    || /^\/course-conditions(?:\?.*)?$/.test(path)
+    || /^\/club-feed(?:\?.*)?$/.test(path)
+    || /^\/leagues(?:\/(?:schedule|current|active|\d+))?(?:\?.*)?$/.test(path)
+    || /^\/fundraisers(?:\/\d+)?(?:\?.*)?$/.test(path)
+    || /^\/meetings(?:\/\d+)?(?:\?.*)?$/.test(path)
+    || /^\/events(?:\/\d+(?:\/results)?)?(?:\?.*)?$/.test(path)
+    || /^\/shop\/products(?:\?.*)?$/.test(path);
 }
 
 function ttlForPublicPath(path) {
@@ -43,7 +51,7 @@ export async function fetchPublicJson(base, path, { fresh = false } = {}) {
   }
   if (!fresh && publicInFlight.has(url)) return publicInFlight.get(url);
   const pending = fetch(url, {
-    cache: !fresh && isPublicCourseCatalogPath(path) ? "default" : "no-store",
+    cache: !fresh && isPublicCacheablePath(path) ? "default" : "no-store",
     headers: { Accept: "application/json" },
   }).then(async (response) => {
     if (!response.ok) throw new Error(`Request failed (${response.status})`);

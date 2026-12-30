@@ -49,7 +49,7 @@ export async function handleCourseConditions(
 ): Promise<Response | null> {
   if (method === "GET" && pathname === "/course-conditions") {
     const rows = await db.listLatestCourseConditions(env.DB);
-    return json({ reports: publicReports(rows) }, 200, origin);
+    return json({ reports: publicReports(rows) }, 200, origin, { "Cache-Control": "public, max-age=30, stale-while-revalidate=120" });
   }
 
   if (seg[0] === "courses" && seg.length === 3 && seg[2] === "conditions") {
@@ -62,7 +62,7 @@ export async function handleCourseConditions(
       const requested = asInt(new URL(request.url).searchParams.get("limit"));
       const limit = Math.min(HISTORY_MAX, requested && requested > 0 ? requested : HISTORY_DEFAULT);
       const rows = await db.listCourseConditions(env.DB, courseId, limit);
-      return json({ reports: publicReports(rows) }, 200, origin);
+      return json({ reports: publicReports(rows) }, 200, origin, { "Cache-Control": "public, max-age=30, stale-while-revalidate=120" });
     }
 
     if (method === "POST") {
