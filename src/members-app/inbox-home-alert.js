@@ -1,5 +1,5 @@
 import React from "react";
-import { HandHeart, Mail, Tag } from "lucide-react";
+import { Bell, HandHeart, Mail, Tag } from "lucide-react";
 
 import { selectDashboardTab } from "./dashboard-shell.js";
 import { plural } from "./format.js";
@@ -39,21 +39,37 @@ export function InboxHomeAlert() {
     ]),
   ]) : null;
   const extras = market || lostFound ? [market, lostFound].filter(Boolean) : null;
-  if (!inbox.total) return extras ? h(React.Fragment, null, extras) : null;
-  const parts = [];
-  if (inbox.unread) parts.push(`${inbox.unread} ${plural(inbox.unread, "new message", "new messages")}`);
-  if (inbox.unseen) parts.push(`${inbox.unseen} ${plural(inbox.unseen, "club update", "club updates")}`);
-  const messages = h("button", {
-    type: "button",
-    className: "member-inbox-alert",
-    onClick: () => selectDashboardTab("messages"),
-    key: "messages",
-  }, [
-    h(Mail, { size: 20, "aria-hidden": true, key: "icon" }),
-    h("span", { className: "member-inbox-alert-copy", key: "copy" }, [
-      h("strong", { key: "title" }, "You have something new"),
-      h("small", { key: "detail" }, parts.join(" · ")),
-    ]),
-  ]);
-  return extras ? h(React.Fragment, null, [...extras, messages]) : messages;
+  const alerts = extras ? [...extras] : [];
+  if (inbox.unread > 0) {
+    alerts.push(h("button", {
+      type: "button",
+      className: "member-inbox-alert",
+      "data-member-messages-alert": String(inbox.unread),
+      onClick: () => selectDashboardTab("messages"),
+      key: "messages",
+    }, [
+      h(Mail, { size: 20, "aria-hidden": true, key: "icon" }),
+      h("span", { className: "member-inbox-alert-copy", key: "copy" }, [
+        h("strong", { key: "title" }, "New direct messages"),
+        h("small", { key: "detail" }, `${inbox.unread} ${plural(inbox.unread, "unread message", "unread messages")}`),
+      ]),
+    ]));
+  }
+  if (inbox.unseen > 0) {
+    alerts.push(h("button", {
+      type: "button",
+      className: "member-inbox-alert",
+      "data-member-notices-alert": String(inbox.unseen),
+      onClick: () => selectDashboardTab("notices"),
+      key: "notices",
+    }, [
+      h(Bell, { size: 20, "aria-hidden": true, key: "icon" }),
+      h("span", { className: "member-inbox-alert-copy", key: "copy" }, [
+        h("strong", { key: "title" }, "Club updates"),
+        h("small", { key: "detail" }, `${inbox.unseen} ${plural(inbox.unseen, "new notification", "new notifications")}`),
+      ]),
+    ]));
+  }
+  if (!alerts.length) return null;
+  return h(React.Fragment, null, alerts);
 }

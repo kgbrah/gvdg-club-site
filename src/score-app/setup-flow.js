@@ -23,6 +23,7 @@ import { COVERAGE_LABELS, courseCoverage, layoutQuality, mapCoordinates } from "
 import { coursePackKey } from "../shared/course-packs.js";
 import { ApplyForClubLogin } from "./auth-flow.js";
 import { useCourseFavorites } from "./course-favorites.js";
+import { PreRoundPackCard } from "./pre-round-pack.js";
 import { coursePackDate, PackLayoutActions, SavedCoursesView, SavedLayoutPreview, useCoursePacks } from "./saved-courses-view.js";
 import { AutocompleteInput } from "../shared/autocomplete.js";
 
@@ -588,9 +589,14 @@ const OPTION_GROUPS = [
   },
 ];
 
-function SetupPickView({ layout, defaultConfig, notice, onBack, onCreate }) {
+function SetupPickView({ course, layout, defaultConfig, notice, onBack, onCreate }) {
   const [selected, setSelected] = React.useState(defaultConfig);
   const [code, setCode] = React.useState("");
+  const { packs, refresh } = useCoursePacks();
+  const online = useOnlineStatus();
+  const savedPack = course && layout
+    ? packs.find((row) => row.key === coursePackKey(course.id, layout.id))
+    : null;
 
   return h("div", { className: "stack" }, [
     h(BackButton, { onBack, key: "back" }),
@@ -675,6 +681,9 @@ function SetupPickView({ layout, defaultConfig, notice, onBack, onCreate }) {
       h("p", { className: "muted", key: "hint" }, "Leave it blank and we'll make one. 4–12 letters or numbers. New rounds start as Card only. Use Round tools to share a watch link."),
       notice ? h("p", { className: "muted", key: "notice", role: "alert" }, notice) : null,
     ]),
+    course && layout
+      ? h(PreRoundPackCard, { key: "offline-pack", course, layout, pack: savedPack, online, onSaved: refresh })
+      : null,
     h(
       "button",
       {

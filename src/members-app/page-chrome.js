@@ -68,7 +68,7 @@ export function MemberPageChrome({ showInstall = true } = {}) {
         }) : null,
         signedIn ? h(HeaderIcon, {
           key: "notices", name: "notices", label: "Notifications", count: inbox.unseen, icon: Bell,
-          onClick: () => selectDashboardTab("messages"),
+          onClick: () => selectDashboardTab("notices"),
         }) : null,
       ]),
     ])),

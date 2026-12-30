@@ -307,6 +307,9 @@ async function serveFixture(path, query, request, ref, reply) {
     claims: [{ id: 5, status: "returned", role: "owner", found: { id: 8, brand: "Discraft", plastic: "ESP", mold: "Buzzz" },
       finder: { key: "t_f", name: "Casey Guest-Longname", kind: "guest" }, owner: { key: "t_me", name: member.name, kind: "member" } }],
   });
+  else if (path === "/me/notices") reply({ notices: empty ? [] : [{ id: 101, kind: "announcement", title: "Winter league schedule posted", body: "Check upcoming Sunday rounds.", href: "/gvdg-members.html#events", at: now, seen: false }] });
+  else if (path === "/me/notices/seen" && request.method === "POST") reply({ ok: true, unread: 0, unseen: 0 });
+  else if (path === "/me/messages") reply({ threads: [] });
   else if (path === "/assistant") { fixture.asks += 1; reply({ reply: "Check the club schedule for the next round." }); }
   else reply({});
 }
@@ -422,6 +425,7 @@ const readiness = {
   tags: "[data-react-bag-tags]", account: "[data-member-account-devices]", appearance: ".member-appearance", wallet: "[data-react-wallet='ready']",
   imports: "[data-react-udisc-history='ready']", practice: "[data-member-practice]", "my-bag": "[data-member-bag]",
   marketplace: "[data-member-marketplace='ready']",
+  notices: "[data-member-notices='ready']",
   "lost-found": "[data-member-lost-found='ready']",
 };
 

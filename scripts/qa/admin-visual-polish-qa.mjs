@@ -698,6 +698,7 @@ async function verifyRoutes(variant) {
     assert.match(await mail.getAttribute("href"), /gvdg-members\.html#messages$/);
     await mail.locator(".admin-header-badge", { hasText: "3" }).waitFor();
     assert.equal(await page.locator("[data-admin-header='notices']").getAttribute("aria-label"), "Notifications, 1 new");
+    assert.match(await page.locator("[data-admin-header='notices']").getAttribute("href"), /gvdg-members\.html#notices$/);
     // Light/dark in the top bar (owner: "a light/dark theme control wired into top bar for admin like member site"),
     // fitting beside everything else even on the narrowest phone, and switching the whole page both ways.
     const themeButton = page.locator(".admin-app-header .theme-toggle");

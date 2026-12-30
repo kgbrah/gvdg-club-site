@@ -8,6 +8,7 @@ import { PlayerThemeToggle } from "../shared/player-theme-chrome.js";
 
 const h = React.createElement;
 const MESSAGES_HREF = "gvdg-members.html" + appHref("member", "messages");
+const NOTICES_HREF = "gvdg-members.html" + appHref("member", "notices");
 const REFRESH_MS = 60_000;
 const FOCUS_COOLDOWN_MS = 20_000;
 
@@ -42,12 +43,12 @@ function useAdminInbox() {
   return inbox;
 }
 
-function HeaderIcon({ name, label, count, icon: Icon }) {
+function HeaderIcon({ name, label, count, icon: Icon, href = MESSAGES_HREF }) {
   const badge = count > 9 ? "9+" : count > 0 ? String(count) : "";
   return h("a", {
     className: "admin-header-icon",
     "data-admin-header": name,
-    href: MESSAGES_HREF,
+    href,
     "aria-label": badge ? `${label}, ${badge} new` : label,
   }, [
     h(Icon, { "aria-hidden": true, size: 20, key: "icon" }),
@@ -75,8 +76,8 @@ export function AdminPageChrome() {
         h(CircleHelp, { className: "admin-header-glyph", "aria-hidden": true, size: 20, key: "icon" }),
         h("span", { className: "admin-header-help-text", key: "text" }, "Help"),
       ]),
-      h(HeaderIcon, { key: "messages", name: "messages", label: "Messages", count: inbox.unread, icon: Mail }),
-      h(HeaderIcon, { key: "notices", name: "notices", label: "Notifications", count: inbox.unseen, icon: Bell }),
+      h(HeaderIcon, { key: "messages", name: "messages", label: "Messages", count: inbox.unread, icon: Mail, href: MESSAGES_HREF }),
+      h(HeaderIcon, { key: "notices", name: "notices", label: "Notifications", count: inbox.unseen, icon: Bell, href: NOTICES_HREF }),
     ]),
   ]));
 }
