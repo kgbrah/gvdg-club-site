@@ -14,7 +14,7 @@ test("Admin Workdays navigation, needs badge, and HTML pane are wired", () => {
   assert.equal(workdayNav.group, "events");
   assert.equal(workdayNav.label, "Workdays");
 
-  const adminHtml = readFileSync(resolve(root, "admin.html"), "utf8");
+  const adminHtml = `${readFileSync(resolve(root, "admin.html"), "utf8")}\n${readFileSync(resolve(root, "admin-page.css"), "utf8")}`;
   assert.match(adminHtml, /id="apane-workdays"/);
   assert.match(adminHtml, /id="adminWorkdaysReactApp"/);
   assert.match(adminHtml, /data-admin-tab="workdays"/);

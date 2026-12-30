@@ -8,7 +8,7 @@ test("bag tags show on the events hub, member home, and admin club tools", () =>
   const board = readFileSync("src/public-app/events-bag-tags-app.js", "utf8");
   const members = readFileSync("src/members-app/overview-dashboard.js", "utf8");
   const panel = readFileSync("src/members-app/bag-tag-panel.js", "utf8");
-  const admin = readFileSync("admin.html", "utf8");
+  const admin = `${readFileSync("admin.html", "utf8")}\n${readFileSync("admin-page.css", "utf8")}`;
   const nav = readFileSync("src/shared/app-navigation.js", "utf8");
   const adminPanel = readFileSync("src/admin-app/bag-tags-panel.js", "utf8");
 

@@ -138,7 +138,7 @@ function scoreControllerHoleSource() {
 
 test('score app imports the controller without a score-legacy shim', () => {
   const main = scoreMainSource();
-  const html = readFileSync('score.html', 'utf8');
+  const html = `${readFileSync('score.html', 'utf8')}\n${readFileSync('score-page.css', 'utf8')}`;
   const controller = readFileSync('src/score-app/score-controller.js', 'utf8');
   assert.match(main, /import\("\.\/score-controller\.js"\)/);
   assert.equal(existsSync('src/score-app/score-controller.js'), true);
@@ -172,7 +172,7 @@ test('casual round course pick searches and sorts mapped courses first', () => {
   const setup = scoreSetupSource();
   const pick = readFileSync('src/score-app/course-pick.js', 'utf8');
   const controller = scoreControllerSource();
-  const html = readFileSync('score.html', 'utf8');
+  const html = `${readFileSync('score.html', 'utf8')}\n${readFileSync('score-page.css', 'utf8')}`;
   assert.match(setup, /function CoursePickView/);
   assert.match(setup, /filterCoursesForPick/);
   assert.match(setup, /mergeDiscoveredCourses/);
@@ -326,7 +326,7 @@ test('score status screens are React-owned without legacy message DOM fallbacks'
 });
 
 test('score notifications are React-owned without legacy body DOM fallbacks', () => {
-  const html = readFileSync('score.html', 'utf8');
+  const html = `${readFileSync('score.html', 'utf8')}\n${readFileSync('score-page.css', 'utf8')}`;
   const notifications = scoreNotificationsSource();
   const legacy = scoreControllerNotificationSource();
   const controller = scoreControllerSource();
@@ -348,7 +348,7 @@ test('score notifications are React-owned without legacy body DOM fallbacks', ()
 });
 
 test('score dialogs replace native score prompts and confirms', () => {
-  const html = readFileSync('score.html', 'utf8');
+  const html = `${readFileSync('score.html', 'utf8')}\n${readFileSync('score-page.css', 'utf8')}`;
   const dialogs = scoreDialogsSource();
   const controller = scoreControllerSource();
   assert.match(html, /id="scoreReactDialogsApp"/);
@@ -720,7 +720,7 @@ test('player leaderboard sheet is React-owned without legacy overlay DOM constru
   const leaderboard = scoreLeaderboardSource();
   const sharedUdisc = scoreUdiscExportSource();
   const controller = scoreControllerSource();
-  const html = readFileSync('score.html', 'utf8');
+  const html = `${readFileSync('score.html', 'utf8')}\n${readFileSync('score-page.css', 'utf8')}`;
   assert.match(html, /id="scoreReactLeaderboardSheetApp"/);
   assert.match(legacy, /createLeaderboardSheetRenderer\(\)/);
   assert.match(legacy, /leaderboardSheet\.render\(\{/);
@@ -747,7 +747,7 @@ test('player leaderboard sheet is React-owned without legacy overlay DOM constru
 });
 
 test('manage players sheet is React-owned without legacy overlay DOM construction', () => {
-  const html = readFileSync('score.html', 'utf8');
+  const html = `${readFileSync('score.html', 'utf8')}\n${readFileSync('score-page.css', 'utf8')}`;
   const legacy = scoreControllerManagePlayersSource();
   const manage = scoreManagePlayersSource();
   assert.match(html, /id="scoreReactManagePlayersSheetApp"/);
@@ -842,7 +842,7 @@ test('scorecard view is React-owned without legacy hole DOM construction', () =>
   assert.match(scorecard, /your-turn-hint/);
   const holeMap = readFileSync('src/shared/hole-map.js', 'utf8');
   const holeMapModel = readFileSync('src/shared/hole-map-model.js', 'utf8');
-  const html = readFileSync('score.html', 'utf8');
+  const html = `${readFileSync('score.html', 'utf8')}\n${readFileSync('score-page.css', 'utf8')}`;
   assert.match(holeMap, /hole-map-satellite/);
   assert.match(holeMap, /SATELLITE_CREDIT/);
   assert.match(holeMap, /safeExternalUrl/);
@@ -1185,7 +1185,7 @@ test('live CTP and ace pot strip uses public event reads without scoring writes'
   const watch = readFileSync('src/score-app/watch-view.js', 'utf8');
   const pots = readFileSync('src/score-app/pots-strip.js', 'utf8');
   const model = readFileSync('src/shared/live-pots-model.js', 'utf8');
-  const html = readFileSync('score.html', 'utf8');
+  const html = `${readFileSync('score.html', 'utf8')}\n${readFileSync('score-page.css', 'utf8')}`;
   assert.match(controller, /\/events\/' \+ EVENT_ID \+ '\/ctps'/);
   assert.match(controller, /\/events\/' \+ EVENT_ID \+ '\/ace-pot'/);
   assert.match(controller, /LIVE \+ '\/ctp'/);
@@ -1240,7 +1240,7 @@ test('spectator watch mode loads the public snapshot and never joins the card', 
   assert.match(controller, /function watchHoleViews\(\)/);
   assert.match(controller, /holes: snap \? watchHoleViews\(\) : \[\]/);
   assert.match(controller, /players: Array.isArray\(snap\?\.players\)/);
-  const html = readFileSync('score.html', 'utf8');
+  const html = `${readFileSync('score.html', 'utf8')}\n${readFileSync('score-page.css', 'utf8')}`;
   assert.match(html, /\.hole-map-score-chip/);
   assert.match(html, /\.watch-match-card/);
   assert.match(html, /\.watch-stroke-strip/);
@@ -1276,7 +1276,7 @@ test("live scoring lets members mark tee pads and baskets for the club map", () 
   const controller = scoreControllerSource();
   const scorecard = readFileSync('src/score-app/scorecard-view.js', 'utf8');
   const holeMap = readFileSync('src/shared/hole-map.js', 'utf8');
-  const html = readFileSync('score.html', 'utf8');
+  const html = `${readFileSync('score.html', 'utf8')}\n${readFileSync('score-page.css', 'utf8')}`;
   assert.match(controller, /LIVE \+ '\/map-mark'/);
   assert.match(controller, /function postMapMark/);
   assert.match(controller, /onMapMark: memberToken\(\)/);
@@ -1291,7 +1291,7 @@ test("live scoring lets members mark tee pads and baskets for the club map", () 
 test("hole maps overlay a landing-zone heatmap of saved marked lies", () => {
   const holeMap = readFileSync("src/shared/hole-map.js", "utf8");
   const heatmap = readFileSync("src/shared/hole-heatmap.js", "utf8");
-  const html = readFileSync("score.html", "utf8");
+  const html = `${readFileSync("score.html", "utf8")}\n${readFileSync("score-page.css", "utf8")}`;
   const scorecard = scorecardViewSource();
   const watch = readFileSync("src/score-app/watch-view.js", "utf8");
   const controller = scoreControllerSource();
@@ -1324,7 +1324,7 @@ test("watch follow prefers the most recently marked player on the hole", async (
 });
 
 test('live scoring paints the signed-in player dashboard theme onto the score page', () => {
-  const html = readFileSync('score.html', 'utf8');
+  const html = `${readFileSync('score.html', 'utf8')}\n${readFileSync('score-page.css', 'utf8')}`;
   const main = scoreMainSource();
   const controller = scoreControllerSource();
   const session = readFileSync('src/shared/player-theme-session.js', 'utf8');
@@ -1342,7 +1342,7 @@ test('live scoring paints the signed-in player dashboard theme onto the score pa
 });
 
 test('live scoring disc uses the member plastic from profile prefs', () => {
-  const html = readFileSync('score.html', 'utf8');
+  const html = `${readFileSync('score.html', 'utf8')}\n${readFileSync('score-page.css', 'utf8')}`;
   const main = scoreMainSource();
   const more = readFileSync('src/members-app/more-page.js', 'utf8');
   const picker = readFileSync('src/members-app/disc-color-picker.js', 'utf8');

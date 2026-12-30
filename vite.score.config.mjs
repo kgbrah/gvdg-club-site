@@ -128,7 +128,7 @@ export default defineConfig({
   build: {
     outDir,
     emptyOutDir: true,
-    sourcemap: true,
+    sourcemap: process.env.GVDG_SOURCEMAPS === "1",
     modulePreload: {
       polyfill: false,
       resolveDependencies: (_filename, deps) => deps.filter((dep) => dep !== "score-app.js"),

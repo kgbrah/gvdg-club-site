@@ -97,9 +97,9 @@ describe("public course catalog cache", () => {
     expect(afterFirst).toBe(3);
     expect(courses.calls()).toBe(afterFirst);
     expect(second.headers.get("Access-Control-Allow-Origin")).toBe("*");
-    // Browsers never hold the catalog, even when the edge served it from cache.
-    expect(first.headers.get("Cache-Control")).toBe("private, no-store");
-    expect(second.headers.get("Cache-Control")).toBe("private, no-store");
+    // Valid catalog responses permit brief browser caching with stale-while-revalidate.
+    expect(first.headers.get("Cache-Control")).toBe("public, max-age=60, stale-while-revalidate=300");
+    expect(second.headers.get("Cache-Control")).toBe("public, max-age=60, stale-while-revalidate=300");
     expect(second.headers.get("X-Gvdg-Catalog-At")).toBe(first.headers.get("X-Gvdg-Catalog-At"));
     expect((await first.json() as { courses: unknown[] }).courses).toHaveLength(2);
     expect((await second.json() as { courses: unknown[] }).courses).toHaveLength(2);

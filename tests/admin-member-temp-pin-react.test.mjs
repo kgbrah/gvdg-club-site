@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 test('admin member temporary PIN display is rendered by React from direct create/reset events', () => {
-  const html = `${readFileSync('admin.html', 'utf8')}\n${readFileSync('src/admin-app/admin-controller.js', 'utf8')}`;
+  const html = `${readFileSync('admin.html', 'utf8')}\n${readFileSync('admin-page.css', 'utf8')}\n${readFileSync('src/admin-app/admin-controller.js', 'utf8')}`;
   const membersController = readFileSync('src/admin-app/members-controller.js', 'utf8');
   const main = readFileSync('src/admin-app/main.js', 'utf8');
   const membersList = readFileSync('src/admin-app/members-list.js', 'utf8');

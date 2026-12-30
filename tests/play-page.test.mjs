@@ -66,7 +66,7 @@ test("round ratings ride on casual cards, event results, and not on doubles or m
   const overview = readFileSync("src/members-app/overview-dashboard.js", "utf8");
   const play = readFileSync("src/members-app/play-page.js", "utf8");
   const season = readFileSync("src/members-app/season-page.js", "utf8");
-  const html = readFileSync("gvdg-members.html", "utf8");
+  const html = `${readFileSync("gvdg-members.html", "utf8")}\n${readFileSync("members-base.css", "utf8")}\n${readFileSync("members-sections.css", "utf8")}`;
   assert.match(overview, /Round rating/);
   assert.match(play, /Round rating/);
   assert.match(season, /roundRatingOf/);
@@ -83,7 +83,7 @@ test("publicCasualRound skips empty codes and paints relative colors", () => {
 
 test("Play tab mounts a recent-rounds panel that watches finished cards", () => {
   const playPage = readFileSync("src/members-app/play-page.js", "utf8");
-  const html = readFileSync("gvdg-members.html", "utf8");
+  const html = `${readFileSync("gvdg-members.html", "utf8")}\n${readFileSync("members-base.css", "utf8")}\n${readFileSync("members-sections.css", "utf8")}`;
   assert.match(playPage, /data-react-play-recent/);
   assert.match(playPage, /Recent rounds/);
   assert.match(playPage, /Replay/);
@@ -99,7 +99,7 @@ test("Play tab mounts a recent-rounds panel that watches finished cards", () => 
 
 test("Play tab imports UDisc history without feeding the club handicap", () => {
   const playPage = readFileSync("src/members-app/play-page.js", "utf8");
-  const html = readFileSync("gvdg-members.html", "utf8");
+  const html = `${readFileSync("gvdg-members.html", "utf8")}\n${readFileSync("members-base.css", "utf8")}\n${readFileSync("members-sections.css", "utf8")}`;
   assert.equal(formatUdiscWhen("2024-03-15T10:14:00"), "Fri, Mar 15, 2024 · 10:14 AM");
   assert.equal(formatUdiscWhen("2024-03-15T00:00:00"), "Fri, Mar 15, 2024");
   assert.match(playPage, /data-react-udisc-history/);

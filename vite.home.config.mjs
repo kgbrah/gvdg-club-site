@@ -10,7 +10,7 @@ export default defineConfig({
   build: {
     outDir: "home-app",
     emptyOutDir: true,
-    sourcemap: true,
+    sourcemap: process.env.GVDG_SOURCEMAPS === "1",
     modulePreload: false,
     rolldownOptions: {
       input: resolve(root, "src/home-app/main.js"),

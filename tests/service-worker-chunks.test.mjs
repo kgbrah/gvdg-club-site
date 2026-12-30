@@ -236,3 +236,38 @@ test("the score and admin builds emit valid sw-chunks manifests and versioned en
   assert.deepEqual(adminListed, adminFiles);
   assert.ok(adminFiles.length > 0);
 });
+
+test("admin chunks are cached lazily on visit rather than eagerly on install and pruned after two releases", async () => {
+  const caches = fakeCaches();
+  const adminChunk = (name) => `admin-app/chunks/${name}.js`;
+  const network = {
+    online: true,
+    files: new Map([
+      [url(adminChunk("ops-A1")), "admin A1"],
+      [url(adminChunk("ops-B1")), "admin B1"],
+      [url(adminChunk("ops-C1")), "admin C1"],
+    ]),
+  };
+  const a = worker(caches, [], { network, now: 1000, adminChunks: [adminChunk("ops-A1")] });
+  await a.install();
+  await a.activate();
+  assert.deepEqual(a.fetched.filter((href) => href.includes("/admin-app/chunks/")), []);
+  assert.equal(await (await a.get(adminChunk("ops-A1"))).text(), "admin A1");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  const b = worker(caches, [], { network, now: 2000, adminChunks: [adminChunk("ops-B1")] });
+  await b.install();
+  await b.activate();
+  assert.deepEqual(b.fetched.filter((href) => href.includes("/admin-app/chunks/")), []);
+  assert.equal(await (await b.get(adminChunk("ops-B1"))).text(), "admin B1");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const saved = () => [...caches.stores.get("gvdg-admin-chunks").keys()].filter((key) => key.includes("/chunks/")).sort();
+  assert.deepEqual(saved(), [url(adminChunk("ops-A1")), url(adminChunk("ops-B1"))]);
+
+  const c = worker(caches, [], { network, now: 3000, adminChunks: [adminChunk("ops-C1")] });
+  await c.install();
+  await c.activate();
+  assert.equal(await (await c.get(adminChunk("ops-C1"))).text(), "admin C1");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(saved(), [url(adminChunk("ops-B1")), url(adminChunk("ops-C1"))]);
+});

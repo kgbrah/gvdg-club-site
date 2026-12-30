@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 test('homepage feeds are rendered by the home React bundle', () => {
-  const html = readFileSync('index.html', 'utf8');
+  const html = `${readFileSync('index.html', 'utf8')}\n${readFileSync('index-page.css', 'utf8')}`;
   const packageJson = readFileSync('package.json', 'utf8');
 
   assert.match(packageJson, /"build:home": "vite build --config vite\.home\.config\.mjs"/);
@@ -44,7 +44,7 @@ test('home React feed components own events and tournaments without DOM fallback
 });
 
 test('home React bundle owns the course modal instead of inline DOM injection', () => {
-  const html = readFileSync('index.html', 'utf8');
+  const html = `${readFileSync('index.html', 'utf8')}\n${readFileSync('index-page.css', 'utf8')}`;
   const main = readFileSync('src/home-app/main.js', 'utf8');
   const courseModal = readFileSync('src/home-app/course-modal.js', 'utf8');
 
@@ -65,7 +65,7 @@ test('home React bundle owns the course modal instead of inline DOM injection', 
 });
 
 test('home React bundle owns the course carousel cards', () => {
-  const html = readFileSync('index.html', 'utf8');
+  const html = `${readFileSync('index.html', 'utf8')}\n${readFileSync('index-page.css', 'utf8')}`;
   const main = readFileSync('src/home-app/main.js', 'utf8');
   const courses = readFileSync('src/home-app/courses-app.js', 'utf8');
   const courseModal = readFileSync('src/home-app/course-modal.js', 'utf8');
@@ -96,7 +96,7 @@ test('home React bundle owns the course carousel cards', () => {
 });
 
 test('home React bundle owns membership contact and footer sections', () => {
-  const html = readFileSync('index.html', 'utf8');
+  const html = `${readFileSync('index.html', 'utf8')}\n${readFileSync('index-page.css', 'utf8')}`;
   const main = readFileSync('src/home-app/main.js', 'utf8');
   const community = readFileSync('src/home-app/community-sections.js', 'utf8');
 
@@ -138,10 +138,11 @@ test('home React bundle owns membership contact and footer sections', () => {
 });
 
 test('home React bundle owns hero and about sections', () => {
-  const html = readFileSync('index.html', 'utf8');
+  const rawHtml = readFileSync('index.html', 'utf8');
+  const html = `${rawHtml}\n${readFileSync('index-page.css', 'utf8')}`;
   const main = readFileSync('src/home-app/main.js', 'utf8');
   const heroAbout = readFileSync('src/home-app/hero-about-app.js', 'utf8');
-  const bodyMarkup = html.slice(html.indexOf('<body'));
+  const bodyMarkup = rawHtml.slice(rawHtml.indexOf('<body'));
 
   assert.match(html, /id="homeReactHeroApp"/);
   assert.match(html, /<section id="about">[\s\S]*id="homeReactAboutApp"[\s\S]*<\/section>/);
@@ -192,7 +193,7 @@ test('home React bundle owns hero and about sections', () => {
 });
 
 test('home React bundle owns theme and back-to-top controls', () => {
-  const html = readFileSync('index.html', 'utf8');
+  const html = `${readFileSync('index.html', 'utf8')}\n${readFileSync('index-page.css', 'utf8')}`;
   const main = readFileSync('src/home-app/main.js', 'utf8');
   const controls = readFileSync('src/home-app/page-controls.js', 'utf8');
 
@@ -214,7 +215,7 @@ test('home React bundle owns theme and back-to-top controls', () => {
 });
 
 test('home React bundle owns page chrome menu and header scroll state', () => {
-  const html = readFileSync('index.html', 'utf8');
+  const html = `${readFileSync('index.html', 'utf8')}\n${readFileSync('index-page.css', 'utf8')}`;
   const main = readFileSync('src/home-app/main.js', 'utf8');
   const chrome = readFileSync('src/home-app/page-chrome.js', 'utf8');
 
@@ -239,7 +240,7 @@ test('home React bundle owns page chrome menu and header scroll state', () => {
 });
 
 test('home React components own remaining homepage interactions without a selector controller', () => {
-  const html = readFileSync('index.html', 'utf8');
+  const html = `${readFileSync('index.html', 'utf8')}\n${readFileSync('index-page.css', 'utf8')}`;
   const main = readFileSync('src/home-app/main.js', 'utf8');
   const heroAbout = readFileSync('src/home-app/hero-about-app.js', 'utf8');
   const courses = readFileSync('src/home-app/courses-app.js', 'utf8');

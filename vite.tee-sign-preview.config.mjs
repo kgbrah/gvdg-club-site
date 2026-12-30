@@ -10,7 +10,7 @@ export default defineConfig({
   build: {
     outDir: "tee-sign-preview-app",
     emptyOutDir: true,
-    sourcemap: true,
+    sourcemap: process.env.GVDG_SOURCEMAPS === "1",
     modulePreload: false,
     rolldownOptions: {
       input: resolve(root, "src/tee-sign-preview-app/main.js"),

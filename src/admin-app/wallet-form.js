@@ -64,7 +64,7 @@ export function AdminWalletAdjustmentForm() {
       if (!event.detail?.memberId) return;
       idempotencyKeyRef.current = "";
       setForm({ ...EMPTY_FORM, memberId: event.detail.memberId });
-      window.requestAnimationFrame(() => document.getElementById("waAmount")?.focus());
+      document.getElementById("waAmount")?.focus({ preventScroll: true });
     }
     window.addEventListener("gvdg:admin-active-tab", selectMember);
     window.addEventListener("gvdg:admin-wallet-member", adjustMember);

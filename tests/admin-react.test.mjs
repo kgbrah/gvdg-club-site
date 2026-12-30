@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 function adminHtmlSource() {
-  return readFileSync('admin.html', 'utf8');
+  return `${readFileSync('admin.html', 'utf8')}\n${readFileSync('admin-page.css', 'utf8')}`;
 }
 
 function adminControllerSource() {
@@ -20,6 +20,7 @@ test('admin controller bridge is bundled instead of inline in admin.html', () =>
   const main = readFileSync('src/admin-app/main.js', 'utf8');
 
   assert.match(html, /id="crottsReactApp"/);
+  assert.match(html, /<link rel="stylesheet" href="admin-page\.css">/);
   assert.match(html, /<script type="module" src="admin-app\/admin-app\.js"><\/script>/);
   assert.doesNotMatch(html, /function api\(|function initAdmin\(|checkAdminSession\(\)/);
   assert.doesNotMatch(html, /<script>\s*\/\/ ============================================================/);

@@ -288,7 +288,7 @@ test("watch view uses overlay chips for stroke and match cards for matchplay", (
   assert.match(map, /function ScoreChips/);
   assert.match(map, /if \(compact\) return null/);
   assert.match(map, /scoreChipAnchor/);
-  const html = readFileSync("score.html", "utf8");
+  const html = `${readFileSync("score.html", "utf8")}\n${readFileSync("score-page.css", "utf8")}`;
   assert.match(html, /chip-left\.chip-above/);
   assert.match(html, /chip-right\.chip-below/);
   assert.match(html, /\.watch-holes \.hole-map-frame/);

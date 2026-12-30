@@ -128,7 +128,11 @@ export function startScoreApp(options) {
         const abort = opts.timeout ? new AbortController() : null;
         const timer = abort ? setTimeout(() => abort.abort(), opts.timeout) : null;
         try {
-            const response = await fetch(API_BASE + url, { method: opts.method || 'GET', headers, body, cache: 'no-store', signal: abort?.signal });
+            const method = opts.method || 'GET';
+            const cache = method === 'GET' && opts.auth === false && !opts.fresh && !guest && /^\/courses(?:\/[^/?]+\/(?:layouts|positions))?$/.test(url)
+                ? 'default'
+                : 'no-store';
+            const response = await fetch(API_BASE + url, { method, headers, body, cache, signal: abort?.signal });
             const retryAfter = response.headers.get('Retry-After');
             if (!response.ok) {
                 const errData = await response.json().catch(() => null);

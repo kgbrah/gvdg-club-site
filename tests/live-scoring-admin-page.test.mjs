@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 function adminPageAndControllerSource() {
-  return `${readFileSync('admin.html', 'utf8')}\n${readFileSync('src/admin-app/admin-controller.js', 'utf8')}\n${readFileSync('src/admin-app/scoring-controller.js', 'utf8')}`;
+  return `${readFileSync('admin.html', 'utf8')}\n${readFileSync('admin-page.css', 'utf8')}\n${readFileSync('src/admin-app/admin-controller.js', 'utf8')}\n${readFileSync('src/admin-app/scoring-controller.js', 'utf8')}`;
 }
 
 test('admin live start area sends normalized scoring config', () => {
@@ -87,7 +87,7 @@ test('admin live grid uses pair target rows and target-id score posts', () => {
 });
 
 test('admin scoring tee-sign strip overlays satellite hole maps', () => {
-  const html = readFileSync('admin.html', 'utf8');
+  const html = `${readFileSync('admin.html', 'utf8')}\n${readFileSync('admin-page.css', 'utf8')}`;
   const strip = readFileSync('src/admin-app/scoring-tee-signs.js', 'utf8');
   assert.match(strip, /import \{ HoleMap \} from "\.\.\/shared\/hole-map\.js"/);
   assert.match(strip, /compact: true/);

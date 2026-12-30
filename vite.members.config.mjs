@@ -127,7 +127,7 @@ export default defineConfig({
   build: {
     outDir,
     emptyOutDir: true,
-    sourcemap: true,
+    sourcemap: process.env.GVDG_SOURCEMAPS === "1",
     // A screen's code and the shared pieces it imports download together (one round, not two) when it opens.
     // The entry module is already loaded with its ?v= query, so chunks must never preload an unversioned copy.
     modulePreload: {

@@ -52,7 +52,7 @@ test("the calendar keeps campaigns and minutes beside rounds", () => {
 });
 
 test("admin today, more, and player theme are wired into the admin shell", () => {
-  const html = readFileSync("admin.html", "utf8");
+  const html = `${readFileSync("admin.html", "utf8")}\n${readFileSync("admin-page.css", "utf8")}`;
   const main = readFileSync("src/admin-app/main.js", "utf8");
   const chrome = readFileSync("src/admin-app/page-chrome.js", "utf8");
   const today = readFileSync("src/admin-app/today-dashboard.js", "utf8");
