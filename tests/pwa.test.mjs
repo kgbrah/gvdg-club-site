@@ -57,8 +57,10 @@ test('app entry pages link manifest, touch icon, theme color, and pwa registrar'
 
 test('live scoring links back to the members dashboard', () => {
   const html = readFileSync('score.html', 'utf8');
+  const css = readFileSync('score-page.css', 'utf8');
   const shellSource = readFileSync('src/score-app/main.js', 'utf8');
   const authSource = readFileSync('src/score-app/auth-flow.js', 'utf8');
+  assert.match(html, /<link rel="stylesheet" href="score-page\.css">/);
   assert.match(html, /<script type="module" src="score-app\/score-app\.js\?v=259"><\/script>/);
   assert.match(shellSource, /href: "gvdg-members\.html"/);
   assert.match(shellSource, /"aria-label": "Return to members"/);
@@ -66,7 +68,7 @@ test('live scoring links back to the members dashboard', () => {
   assert.match(shellSource, /No club login yet\?/);
   assert.match(authSource, /Return to members/);
   assert.match(authSource, /href: props\.membersHref \|\| "gvdg-members\.html"/);
-  assert.match(html, /\.iconbtn\[hidden\] \{ display: none; \}/);
+  assert.match(css, /\.iconbtn\[hidden\] \{ display: none; \}/);
 });
 
 test('shared service worker caches app install assets and member fallback', () => {
@@ -88,11 +90,10 @@ test('shared service worker caches app install assets and member fallback', () =
   for (const asset of [
     'site.webmanifest',
     'pwa.js',
-    'home-app/home-app.js',
-    'admin-app/admin-app.js',
+    'members-base.css',
+    'members-sections.css',
+    'score-page.css',
     'members-app/members-app.js',
-    'public-app/public-app.js',
-    'tee-sign-preview-app/tee-sign-preview-app.js',
     'score-app/score-app.js',
     'img/icons/app-icon-192.png',
     'img/icons/app-icon-512.png',
@@ -100,6 +101,15 @@ test('shared service worker caches app install assets and member fallback', () =
     'img/icons/apple-touch-icon.png',
   ]) {
     assert.ok(sw.includes(`"${asset}"`), asset);
+  }
+  const assetsList = sw.slice(sw.indexOf('const ASSETS = ['), sw.indexOf('];', sw.indexOf('const ASSETS = [')));
+  for (const lazyAsset of [
+    'home-app/home-app.js',
+    'admin-app/admin-app.js',
+    'public-app/public-app.js',
+    'tee-sign-preview-app/tee-sign-preview-app.js',
+  ]) {
+    assert.ok(!assetsList.includes(`"${lazyAsset}"`), `${lazyAsset} should be cached lazily, not precached on install`);
   }
   assert.doesNotMatch(sw, /"nav\.js"/);
   assert.doesNotMatch(sw, /"crotts\.js"/);

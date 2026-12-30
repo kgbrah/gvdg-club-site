@@ -1,4 +1,4 @@
-const CACHE = "gvdg-club-v382";
+const CACHE = "gvdg-club-v383";
 // Member, public, scorer, and admin screens past initial load are content-hashed chunks. They live in their own cache,
 // which keeps the chunks of this version and the one before it, so a page that was open across an update
 // can still open its screens (online or offline) after their files are gone from the server.
@@ -39,29 +39,22 @@ const ADMIN_CHUNK_LIST_ID = chunkListId(ADMIN_CHUNKS);
 const OFFLINE_PAGE = "gvdg-members.html";
 const ASSETS = [
   "tokens.css",
-  "public-polish.css",
   "camera.css",
   "img/fonts/archivo.woff2",
   "img/fonts/archivo-latin-2.woff2",
   "img/fonts/bebas-neue.woff2",
   "watch-pairing.css",
   "phone-activity.css",
-  "score-polish.css",
+  "members-base.css",
+  "members-sections.css",
   "member-surfaces.css",
   "member-archive.css",
-  "admin-polish.css",
-  "homepage-polish.css",
-  "home-polish-sections.css",
-  "scoring-app.html",
-  "scoring-app.css",
+  "score-page.css",
+  "score-polish.css",
   "field-test.css",
   "site.webmanifest",
   "pwa.js",
   "boot-rescue.js",
-  "admin-app/admin-app.js",
-  "home-app/home-app.js",
-  "public-app/public-app.js",
-  "tee-sign-preview-app/tee-sign-preview-app.js",
   "img/logo-mark-234.png",
   "img/logo-small.png",
   "img/icons/app-icon-192.png",
@@ -150,13 +143,20 @@ self.addEventListener("install", (event) => {
     }
     await Promise.all([
       precacheChunks(CHUNK_CACHE, CHUNK_MANIFEST, CHUNK_LIST_ID, MEMBER_CHUNKS),
-      precacheChunks(PUBLIC_CHUNK_CACHE, PUBLIC_CHUNK_MANIFEST, PUBLIC_CHUNK_LIST_ID, PUBLIC_CHUNKS),
+      recordChunkManifest(PUBLIC_CHUNK_CACHE, PUBLIC_CHUNK_MANIFEST, PUBLIC_CHUNK_LIST_ID, PUBLIC_CHUNKS),
       precacheChunks(SCORE_CHUNK_CACHE, SCORE_CHUNK_MANIFEST, SCORE_CHUNK_LIST_ID, SCORE_CHUNKS),
-      precacheChunks(ADMIN_CHUNK_CACHE, ADMIN_CHUNK_MANIFEST, ADMIN_CHUNK_LIST_ID, ADMIN_CHUNKS),
+      recordChunkManifest(ADMIN_CHUNK_CACHE, ADMIN_CHUNK_MANIFEST, ADMIN_CHUNK_LIST_ID, ADMIN_CHUNKS),
     ]);
     await self.skipWaiting();
   })());
 });
+
+async function recordChunkManifest(cacheName, manifestPrefix, listId, chunks) {
+  const cache = await caches.open(cacheName);
+  await cache.put(manifestPrefix + listId, new Response(JSON.stringify({ chunks, at: Date.now() }), {
+    headers: { "Content-Type": "application/json" },
+  }));
+}
 
 async function precacheChunks(cacheName, manifestPrefix, listId, chunks) {
   const cache = await caches.open(cacheName);
@@ -171,9 +171,7 @@ async function precacheChunks(cacheName, manifestPrefix, listId, chunks) {
     } catch {
     }
   }));
-  await cache.put(manifestPrefix + listId, new Response(JSON.stringify({ chunks, at: Date.now() }), {
-    headers: { "Content-Type": "application/json" },
-  }));
+  await recordChunkManifest(cacheName, manifestPrefix, listId, chunks);
 }
 
 // Keep the chunks this version and the previous one list; drop the rest.

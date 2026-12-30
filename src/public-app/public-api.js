@@ -11,6 +11,10 @@ export function publicApiBase() {
   return resolveApiBase({ datasetKeys: ["apiBase"] });
 }
 
+function isPublicCourseCatalogPath(path) {
+  return path === "/courses" || /^\/courses\/[^/?]+\/(layouts|positions)$/.test(path);
+}
+
 function ttlForPublicPath(path) {
   if (path === "/courses" || path.startsWith("/courses?")) return COURSES_CACHE_TTL_MS;
   if (/^\/events\/[^/]+\/live\b/.test(path)) return 0;
@@ -39,7 +43,7 @@ export async function fetchPublicJson(base, path, { fresh = false } = {}) {
   }
   if (!fresh && publicInFlight.has(url)) return publicInFlight.get(url);
   const pending = fetch(url, {
-    cache: "no-store",
+    cache: !fresh && isPublicCourseCatalogPath(path) ? "default" : "no-store",
     headers: { Accept: "application/json" },
   }).then(async (response) => {
     if (!response.ok) throw new Error(`Request failed (${response.status})`);

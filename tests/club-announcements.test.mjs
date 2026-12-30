@@ -12,7 +12,7 @@ test("Admin Announcements navigation and HTML pane are wired", () => {
   assert.equal(nav.group, "members");
   assert.equal(nav.label, "Announcements");
 
-  const adminHtml = readFileSync(resolve(root, "admin.html"), "utf8");
+  const adminHtml = `${readFileSync(resolve(root, "admin.html"), "utf8")}\n${readFileSync(resolve(root, "admin-page.css"), "utf8")}`;
   assert.match(adminHtml, /data-admin-tab="announcements"/);
   assert.match(adminHtml, /id="apane-announcements"/);
   assert.match(adminHtml, /id="adminAnnouncementsReactApp"/);

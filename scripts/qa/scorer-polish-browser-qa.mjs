@@ -49,7 +49,7 @@ const server = createServer(async (request, response) => {
           JSON.stringify(session.appearance === "light" ? "light" : "dark") + ');</script></head>');
       return response.end(seeded);
     }
-    const localAsset = /^(?:\/(?:img|src\/shared)\/|\/(?:tokens|watch-pairing|score-polish)\.css$)/.test(path);
+    const localAsset = /^(?:\/(?:img|src\/shared)\/|\/(?:tokens|watch-pairing|phone-activity|score-page|score-polish)\.css$)/.test(path);
     if (path !== "/score.html" && !bundles.has(path) && !localAsset) return response.writeHead(404).end();
     const body = path === "/score.html" ? html : bundles.get(path) ??
       await readFile(fontDir && path === "/img/fonts/archivo.woff2" ? join(fontDir, "archivo.woff2") : "." + path);

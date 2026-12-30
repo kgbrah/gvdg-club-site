@@ -12,15 +12,25 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const BASELINE = join(ROOT, "hex-baseline.json");
 const HEX = /#[0-9a-fA-F]{3,8}\b/g;
 
-// Count raw hex inside <style>…</style> of each page (tokens.css is the sanctioned home for hex, skip it).
-function countHex(html) {
+// Count raw hex inside <style>…</style> of each HTML page and full text of root *.css files
+// (tokens.css is the sanctioned home for hex, skip it).
+function countHexInHtml(html) {
   let n = 0;
   for (const m of html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)) n += (m[1].match(HEX) || []).length;
   return n;
 }
 
-const files = readdirSync(ROOT).filter((f) => f.endsWith(".html")).sort();
-const counts = Object.fromEntries(files.map((f) => [f, countHex(readFileSync(join(ROOT, f), "utf8"))]));
+function countHexInCss(css) {
+  return (css.match(HEX) || []).length;
+}
+
+const rootEntries = readdirSync(ROOT).sort();
+const htmlFiles = rootEntries.filter((f) => f.endsWith(".html"));
+const cssFiles = rootEntries.filter((f) => f.endsWith(".css") && f !== "tokens.css");
+const counts = Object.fromEntries([
+  ...htmlFiles.map((f) => [f, countHexInHtml(readFileSync(join(ROOT, f), "utf8"))]),
+  ...cssFiles.map((f) => [f, countHexInCss(readFileSync(join(ROOT, f), "utf8"))]),
+]);
 
 if (process.argv.includes("--update")) {
   writeFileSync(BASELINE, JSON.stringify(counts, null, 2) + "\n");
@@ -34,7 +44,10 @@ try { baseline = JSON.parse(readFileSync(BASELINE, "utf8")); } catch { /* first 
 const regressions = [];
 for (const [f, n] of Object.entries(counts)) {
   const max = baseline[f] ?? 0;
-  if (n > max) regressions.push(`  ${f}: ${n} raw hex in <style> (baseline ${max}) — move new colors into tokens.css`);
+  if (n > max) {
+    const scope = f.endsWith(".css") ? "raw hex" : "raw hex in <style>";
+    regressions.push(`  ${f}: ${n} ${scope} (baseline ${max}) — move new colors into tokens.css`);
+  }
 }
 const total = Object.values(counts).reduce((a, b) => a + b, 0);
 if (regressions.length) {

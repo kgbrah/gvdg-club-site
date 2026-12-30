@@ -93,6 +93,10 @@ function isStaticPath(path) {
     || path.startsWith("/pdga-events");
 }
 
+function isPublicCourseCatalogPath(path) {
+  return path === "/courses" || /^\/courses\/[^/?]+\/(layouts|positions)$/.test(path);
+}
+
 export function invalidateMemberApiCache(prefix = "") {
   if (!prefix) {
     responseCache.clear();
@@ -190,7 +194,10 @@ export async function request(path, { signal, token = null, method = "GET", body
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
   const url = `${authBase()}${path}`;
-  if (method === "GET" && body === undefined) return sharedGet(url, path, { cache: "no-store", headers, method }, signal, fresh);
+  if (method === "GET" && body === undefined) {
+    const cache = !fresh && !token && isPublicCourseCatalogPath(path) ? "default" : "no-store";
+    return sharedGet(url, path, { cache, headers, method }, signal, fresh);
+  }
   const res = await fetch(url, {
     cache: "no-store",
     headers,

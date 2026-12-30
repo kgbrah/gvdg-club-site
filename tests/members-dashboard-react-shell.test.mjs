@@ -47,7 +47,9 @@ function assertNoLegacyMemberFallbacks(html) {
 }
 
 test('member dashboard mounts a React-owned dashboard app without legacy fallbacks', () => {
-  const html = readFileSync('gvdg-members.html', 'utf8');
+  const html = `${readFileSync('gvdg-members.html', 'utf8')}\n${readFileSync('members-base.css', 'utf8')}\n${readFileSync('members-sections.css', 'utf8')}`;
+  assert.match(html, /<link rel="stylesheet" href="members-base\.css">/);
+  assert.match(html, /<link rel="stylesheet" href="members-sections\.css">/);
   const app = readFileSync('src/members-app/main.js', 'utf8');
   const api = readFileSync('src/members-app/api.js', 'utf8');
   const authGate = readFileSync('src/members-app/auth-gate.js', 'utf8');

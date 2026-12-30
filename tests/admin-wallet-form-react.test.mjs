@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 test('admin wallet adjustment form is rendered by React from request events', () => {
-  const html = `${readFileSync('admin.html', 'utf8')}\n${readFileSync('src/admin-app/admin-controller.js', 'utf8')}`;
+  const html = `${readFileSync('admin.html', 'utf8')}\n${readFileSync('admin-page.css', 'utf8')}\n${readFileSync('src/admin-app/admin-controller.js', 'utf8')}`;
   const shopController = readFileSync('src/admin-app/shop-controller.js', 'utf8');
   const main = readFileSync('src/admin-app/main.js', 'utf8');
   const walletForm = readFileSync('src/admin-app/wallet-form.js', 'utf8');

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 test('admin data archive destination form is rendered by React from request events', () => {
-  const html = `${readFileSync('admin.html', 'utf8')}\n${readFileSync('src/admin-app/admin-controller.js', 'utf8')}`;
+  const html = `${readFileSync('admin.html', 'utf8')}\n${readFileSync('admin-page.css', 'utf8')}\n${readFileSync('src/admin-app/admin-controller.js', 'utf8')}`;
   const dataArchiveController = readFileSync('src/admin-app/data-archive-controller.js', 'utf8');
   const main = readFileSync('src/admin-app/main.js', 'utf8');
   const destinationForm = readFileSync('src/admin-app/data-archive-destination-form.js', 'utf8');

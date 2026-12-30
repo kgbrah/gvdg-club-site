@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 test("admin phone chrome hides the public hamburger and stacks the dock above Crotts", () => {
-  const html = readFileSync("admin.html", "utf8");
+  const html = `${readFileSync("admin.html", "utf8")}\n${readFileSync("admin-page.css", "utf8")}`;
   const chrome = readFileSync("src/admin-app/page-chrome.js", "utf8");
   const nav = readFileSync("src/admin-app/navigation.js", "utf8");
   const more = readFileSync("src/admin-app/more-page.js", "utf8");

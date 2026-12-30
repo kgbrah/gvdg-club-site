@@ -75,6 +75,7 @@ function bootWorker(caches, {
   openWindow = async () => null,
 } = {}) {
   const handlers = new Map();
+  const fetched = [];
   const self = {
     location: { origin: ORIGIN, href: ORIGIN + "/sw.js" },
     addEventListener: (name, fn) => handlers.set(name, fn),
@@ -102,8 +103,9 @@ function bootWorker(caches, {
       if (scriptPath === "public-app/sw-chunks.js") self.GVDG_PUBLIC_CHUNKS = publicChunks;
     },
     fetch: async (req) => {
-      if (!online) throw new TypeError("Offline");
       const url = new URL(typeof req === "string" ? req : req.url, ORIGIN + "/").href;
+      fetched.push(url);
+      if (!online) throw new TypeError("Offline");
       if (!files.has(url)) return fakeResponse("Not found", { status: 404, type: "text/html" });
       const spec = files.get(url);
       if (typeof spec === "function") return spec(url);
@@ -111,6 +113,7 @@ function bootWorker(caches, {
     },
   });
   return {
+    fetched,
     async trigger(name, extra = {}) {
       let pending;
       handlers.get(name)({
@@ -181,37 +184,51 @@ test("sw.js code assets reject HTML fallback and 5xx responses when a valid cach
   assert.equal(uncachedChunkHtml.type, "error");
 });
 
-test("sw.js precaches public-app/chunks and retains previous public chunks across two releases", async () => {
+test("sw.js lazily caches visited public-app/chunks without eager install fetches and retains previous release chunks", async () => {
   const caches = new MemoryCaches();
   const files = new Map([
     [ORIGIN + "/public-app/chunks/events-aaa.js", { status: 200, type: "application/javascript", body: "export const a=1;" }],
     [ORIGIN + "/public-app/chunks/events-bbb.js", { status: 200, type: "application/javascript", body: "export const b=2;" }],
     [ORIGIN + "/public-app/chunks/events-ccc.js", { status: 200, type: "application/javascript", body: "export const c=3;" }],
   ]);
-  for (const [now, publicChunks] of [
-    [1000, ["public-app/chunks/events-aaa.js"]],
-    [2000, ["public-app/chunks/events-bbb.js"]],
-  ]) {
-    const w = bootWorker(caches, { publicChunks, files, now });
-    await w.trigger("install");
-    await w.trigger("activate");
+
+  const w1 = bootWorker(caches, { publicChunks: ["public-app/chunks/events-aaa.js"], files, now: 1000 });
+  await w1.trigger("install");
+  await w1.trigger("activate");
+  assert.deepEqual(w1.fetched.filter((href) => href.includes("/public-app/chunks/")), []);
+  assert.equal(await (await w1.respondFetch("/public-app/chunks/events-aaa.js")).text(), "export const a=1;");
+  for (let i = 0; i < 20 && !(await caches.stores.get("gvdg-public-chunks")?.has(ORIGIN + "/public-app/chunks/events-aaa.js")); i += 1) {
+    await new Promise((r) => setImmediate(r));
   }
 
-  // Deploy 2 keeps aaa and bbb in gvdg-public-chunks without polluting gvdg-member-chunks.
+  const w2 = bootWorker(caches, { publicChunks: ["public-app/chunks/events-bbb.js"], files, now: 2000 });
+  await w2.trigger("install");
+  await w2.trigger("activate");
+  assert.deepEqual(w2.fetched.filter((href) => href.includes("/public-app/chunks/")), []);
+  assert.equal(await (await w2.respondFetch("/public-app/chunks/events-bbb.js")).text(), "export const b=2;");
+  for (let i = 0; i < 20 && !(await caches.stores.get("gvdg-public-chunks")?.has(ORIGIN + "/public-app/chunks/events-bbb.js")); i += 1) {
+    await new Promise((r) => setImmediate(r));
+  }
+
+  // Deploy 2 keeps visited aaa and bbb in gvdg-public-chunks without polluting gvdg-member-chunks.
   const storeAfter2 = caches.stores.get("gvdg-public-chunks");
   assert.ok(storeAfter2.has(ORIGIN + "/public-app/chunks/events-aaa.js"));
   assert.ok(storeAfter2.has(ORIGIN + "/public-app/chunks/events-bbb.js"));
   assert.equal(Boolean(caches.stores.get("gvdg-member-chunks")?.has(ORIGIN + "/public-app/chunks/events-aaa.js")), false);
 
-  // Serving public-app/chunks offline after server removes aaa works from gvdg-public-chunks.
+  // Serving visited public-app/chunks offline after server removes aaa works from gvdg-public-chunks.
   const wOffline = bootWorker(caches, { publicChunks: ["public-app/chunks/events-bbb.js"], online: false, now: 2500 });
   const oldPublicChunk = await wOffline.respondFetch("/public-app/chunks/events-aaa.js");
   assert.equal(await oldPublicChunk.text(), "export const a=1;");
 
-  // Deploy 3 prunes aaa while keeping bbb and ccc.
+  // Deploy 3 prunes aaa while keeping bbb and visited ccc.
   const w3 = bootWorker(caches, { publicChunks: ["public-app/chunks/events-ccc.js"], files, now: 3000 });
   await w3.trigger("install");
   await w3.trigger("activate");
+  assert.equal(await (await w3.respondFetch("/public-app/chunks/events-ccc.js")).text(), "export const c=3;");
+  for (let i = 0; i < 20 && !(await caches.stores.get("gvdg-public-chunks")?.has(ORIGIN + "/public-app/chunks/events-ccc.js")); i += 1) {
+    await new Promise((r) => setImmediate(r));
+  }
   assert.equal(storeAfter2.has(ORIGIN + "/public-app/chunks/events-aaa.js"), false);
   assert.ok(storeAfter2.has(ORIGIN + "/public-app/chunks/events-bbb.js"));
   assert.ok(storeAfter2.has(ORIGIN + "/public-app/chunks/events-ccc.js"));
@@ -347,9 +364,11 @@ test("Batch 8 PWA, cache-header, widget, and hero accessibility invariants hold 
   assert.doesNotMatch(eventsHtml, /public-app\/public-app\.js\?v=220/);
 
   const indexHtml = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  const indexCss = fs.readFileSync(path.join(ROOT, "index-page.css"), "utf8");
   const homepagePolish = fs.readFileSync(path.join(ROOT, "homepage-polish.css"), "utf8");
+  assert.match(indexHtml, /<link rel="stylesheet" href="index-page\.css">/);
   assert.match(indexHtml, /home-app\/home-app\.js\?v=205/);
-  assert.match(indexHtml, /\.carousel-pause\s*\{[^}]*padding:\s*0/);
+  assert.match(indexCss, /\.carousel-pause\s*\{[^}]*padding:\s*0/);
   assert.match(homepagePolish, /\.hero \.carousel-pause\s*\{[^}]*right:\s*156px;[^}]*padding:\s*0/);
 
   const crottsWidget = fs.readFileSync(path.join(ROOT, "src/shared/crotts-widget.js"), "utf8");

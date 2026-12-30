@@ -30,6 +30,8 @@ const CATALOG_FRESH_MS = 60_000;
 const CATALOG_STAMP = "X-Gvdg-Catalog-At";
 /** How long the edge keeps a good catalog as the last-good fallback for D1 outages. */
 const CATALOG_KEEP_S = 86_400;
+/** Browser caching policy for valid public catalog responses (edge cache handles D1 freshness/busting). */
+const CATALOG_CLIENT_CACHE = "public, max-age=60, stale-while-revalidate=300";
 
 async function cachedCourseCatalogJson(
   request: Request,
@@ -45,7 +47,7 @@ async function cachedCourseCatalogJson(
   if (cached && Number.isFinite(cachedAt) && cachedAt > 0 && Date.now() - cachedAt < CATALOG_FRESH_MS) return forClient(cached);
   // The edge copy must itself be cacheable: Cloudflare's Cache API silently refuses responses marked
   // private/no-store, which is why this cache never held anything before. It is kept a day as the
-  // last-good fallback; freshness is decided by the stamp above, and clients always get no-store.
+  // last-good fallback; freshness is decided by the stamp above, and browsers cache valid copies briefly.
   const store = async (payload: unknown, stamp: string) => {
     if (!cache || !cacheKey) return;
     await cache.put(cacheKey, json(payload, 200, null, { ...CATALOG_CORS, "Cache-Control": `public, max-age=${CATALOG_KEEP_S}`, [CATALOG_STAMP]: stamp }));
@@ -59,7 +61,7 @@ async function cachedCourseCatalogJson(
   const loaded = await load();
   if (loaded.cacheable) {
     const stamp = String(Date.now());
-    const response = json(loaded.payload, 200, null, { ...CATALOG_CORS, "Cache-Control": "private, no-store", [CATALOG_STAMP]: stamp });
+    const response = json(loaded.payload, 200, null, { ...CATALOG_CORS, "Cache-Control": CATALOG_CLIENT_CACHE, [CATALOG_STAMP]: stamp });
     await store(loaded.payload, stamp);
     return response;
   }
@@ -68,10 +70,10 @@ async function cachedCourseCatalogJson(
   return json(loaded.payload, 200, null, { ...CATALOG_CORS, "Cache-Control": "no-store" });
 }
 
-/** A cached edge copy goes back to the browser as no-store, like a freshly built catalog. */
+/** A cached edge copy goes back to the browser with short-lived SWR caching, like a freshly built catalog. */
 function forClient(cached: Response): Response {
   const response = new Response(cached.body, cached);
-  response.headers.set("Cache-Control", "private, no-store");
+  response.headers.set("Cache-Control", CATALOG_CLIENT_CACHE);
   return response;
 }
 

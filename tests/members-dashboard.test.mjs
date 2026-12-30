@@ -18,7 +18,7 @@ test('member dashboard React registration panel includes casual round posts', ()
 });
 
 test('member dashboard React board panel owns board loading and posting', () => {
-  const html = readFileSync('gvdg-members.html', 'utf8');
+  const html = `${readFileSync('gvdg-members.html', 'utf8')}\n${readFileSync('members-base.css', 'utf8')}\n${readFileSync('members-sections.css', 'utf8')}`;
   const dashboardApp = readFileSync('src/members-app/dashboard-app.js', 'utf8');
   const panel = readFileSync('src/members-app/board-panel.js', 'utf8');
   const markdown = readFileSync('src/members-app/board-markdown.js', 'utf8');
@@ -36,7 +36,7 @@ test('member dashboard React board panel owns board loading and posting', () => 
 });
 
 test('member dashboard React tee signs panel owns upload and captured sign display', () => {
-  const html = readFileSync('gvdg-members.html', 'utf8');
+  const html = `${readFileSync('gvdg-members.html', 'utf8')}\n${readFileSync('members-base.css', 'utf8')}\n${readFileSync('members-sections.css', 'utf8')}`;
   const dashboardApp = readFileSync('src/members-app/dashboard-app.js', 'utf8');
   const panel = readFileSync('src/members-app/tee-signs-panel.js', 'utf8');
   const utils = readFileSync('src/members-app/tee-signs-utils.js', 'utf8');
@@ -57,7 +57,7 @@ test('member dashboard React tee signs panel owns upload and captured sign displ
 });
 
 test('member dashboard React club panel owns directory search, filters, load-more, and minutes', () => {
-  const html = readFileSync('gvdg-members.html', 'utf8');
+  const html = `${readFileSync('gvdg-members.html', 'utf8')}\n${readFileSync('members-base.css', 'utf8')}\n${readFileSync('members-sections.css', 'utf8')}`;
   const app = readFileSync('src/members-app/main.js', 'utf8');
   const dashboardApp = readFileSync('src/members-app/dashboard-app.js', 'utf8');
   const router = readFileSync('src/members-app/dashboard-router.js', 'utf8');
@@ -121,7 +121,7 @@ test('member dashboard React club panel owns directory search, filters, load-mor
 });
 
 test('member dashboard mounts a personal season page from existing member APIs', () => {
-  const html = readFileSync('gvdg-members.html', 'utf8');
+  const html = `${readFileSync('gvdg-members.html', 'utf8')}\n${readFileSync('members-base.css', 'utf8')}\n${readFileSync('members-sections.css', 'utf8')}`;
   const dashboardApp = readFileSync('src/members-app/dashboard-app.js', 'utf8');
   const page = readFileSync('src/members-app/season-page.js', 'utf8');
   const model = readFileSync('src/members-app/season-page-model.js', 'utf8');
@@ -141,7 +141,7 @@ test('member dashboard mounts a personal season page from existing member APIs',
 });
 
 test('member dashboard React registration section stays available for logged-in members', () => {
-  const html = readFileSync('gvdg-members.html', 'utf8');
+  const html = `${readFileSync('gvdg-members.html', 'utf8')}\n${readFileSync('members-base.css', 'utf8')}\n${readFileSync('members-sections.css', 'utf8')}`;
   const dashboardApp = readFileSync('src/members-app/dashboard-app.js', 'utf8');
   const panel = readFileSync('src/members-app/registration-panel.js', 'utf8');
   const casual = readFileSync('src/members-app/registration-casual.js', 'utf8');
@@ -162,7 +162,7 @@ test('overview dashboard is a compact home and keeps registration on Events', ()
   const activity = readFileSync('src/members-app/activity-panels.js', 'utf8');
   const registry = readFileSync('src/shared/app-navigation.js', 'utf8');
   const shell = readFileSync('src/members-app/dashboard-shell.js', 'utf8');
-  const html = readFileSync('gvdg-members.html', 'utf8');
+  const html = `${readFileSync('gvdg-members.html', 'utf8')}\n${readFileSync('members-base.css', 'utf8')}\n${readFileSync('members-sections.css', 'utf8')}`;
   assert.doesNotMatch(overview, /MemberRegistrationPanel/);
   assert.match(overview, /data-react-home-hero/);
   assert.match(overview, /LiveScoringPanel, \{ token, compact: true/);
@@ -299,7 +299,7 @@ test('more page mounts a player theme builder', () => {
   const more = readFileSync('src/members-app/more-page.js', 'utf8');
   const theme = readFileSync('src/members-app/dashboard-theme.js', 'utf8');
   const picker = readFileSync('src/members-app/disc-color-picker.js', 'utf8');
-  const html = readFileSync('gvdg-members.html', 'utf8');
+  const html = `${readFileSync('gvdg-members.html', 'utf8')}\n${readFileSync('members-base.css', 'utf8')}\n${readFileSync('members-sections.css', 'utf8')}`;
   const worker = readFileSync('auth-worker/src/index.ts', 'utf8');
   assert.match(more, /DashboardThemeBuilder/);
   assert.match(more, /DiscColorPicker/);
