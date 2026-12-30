@@ -16,6 +16,9 @@ import { AdminPushCard } from "./admin-push.js";
 import { AdminOrdersBadge } from "./orders-badge.js";
 import { AdminNeedsBadge, useAdminNeeds } from "./admin-needs.js";
 import { showUndoToast } from "../shared/undo-toast.js";
+import { resolveApiBase } from "../shared/api-base.js";
+import { CourseConditionAlert } from "../shared/course-condition-alert.js";
+import { matchEventCourseCondition, useRecentCourseConditions } from "../shared/course-conditions-model.js";
 
 const h = React.createElement;
 const EMPTY_STATE = { status: "loading", events: [] };
@@ -269,6 +272,9 @@ export function AdminTodayDashboard() {
   }, []);
 
   const view = useSettledWhileLoading(state);
+  const next = view.status === "loading" ? null : pickTodayEvent(view.events);
+  const conditions = useRecentCourseConditions(resolveApiBase(), { enabled: Boolean(next) });
+  const conditionAlert = next ? matchEventCourseCondition(next, conditions) : null;
 
   if (view.status === "loading") {
     return h("div", { "data-react-admin-today": "loading" }, [
@@ -279,7 +285,6 @@ export function AdminTodayDashboard() {
     ]);
   }
 
-  const next = pickTodayEvent(view.events);
   const { live, upcoming } = bucketAdminEvents(view.events);
   const rest = [...live, ...upcoming].filter((event) => event.id !== next?.id).slice(0, 4);
   const deskEvent = next && (next.status === "live" || next.status === "scheduled") ? next : null;
@@ -295,6 +300,7 @@ export function AdminTodayDashboard() {
         h("div", { className: "ev-name", key: "name" }, next.name),
         when ? h("div", { className: "admin-event-meta", key: "when" }, when) : null,
         place ? h("div", { className: "admin-event-meta", key: "place" }, place) : null,
+        conditionAlert ? h(CourseConditionAlert, { condition: conditionAlert, key: "condition", showNote: true }) : null,
         h("div", { className: "admin-today-actions", key: "actions" }, [
           next.status === "live" ? h("button", {
             className: "admin-btn",

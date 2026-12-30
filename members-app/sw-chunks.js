@@ -8,7 +8,7 @@ self.GVDG_MEMBER_CHUNKS = [
   "members-app/chunks/camera-CTJmwuoj-v2.js",
   "members-app/chunks/camera-sheet-H2B7PJsQ-v2.js",
   "members-app/chunks/club-leagues-BqK37AKh-v2.js",
-  "members-app/chunks/club-panel-VcY5ZCu7-v2.js",
+  "members-app/chunks/club-panel-C7pjmd5a-v2.js",
   "members-app/chunks/community-courses-panel-JjJcEq2z-v2.js",
   "members-app/chunks/community-panel-B8DMJf_d-v2.js",
   "members-app/chunks/course-quality-CQnYHS7W-v2.js",

@@ -6,9 +6,9 @@ self.GVDG_PUBLIC_CHUNKS = [
   "public-app/chunks/check-DZk9kqMM-v2.js",
   "public-app/chunks/createLucideIcon-UADtUQes-v2.js",
   "public-app/chunks/disc-3-BA_hjgiH-v2.js",
-  "public-app/chunks/events-detail-app-DyLIVz-n-v2.js",
-  "public-app/chunks/events-league-detail-app-DP8CTBc6-v2.js",
-  "public-app/chunks/events-page-entry-Bd6-webD-v2.js",
+  "public-app/chunks/events-detail-app-CobMCEQG-v2.js",
+  "public-app/chunks/events-league-detail-app-DTWi2fwJ-v2.js",
+  "public-app/chunks/events-page-entry-Cart9wtk-v2.js",
   "public-app/chunks/lf-app-BN366tVq-v2.js",
   "public-app/chunks/lf-bag-DqwPZQkE-v2.js",
   "public-app/chunks/map-pin-DamYq_3Y-v2.js",
@@ -19,5 +19,5 @@ self.GVDG_PUBLIC_CHUNKS = [
   "public-app/chunks/ryder-cup-app-2VDsuX1g-v2.js",
   "public-app/chunks/ryder-cup-data-D6Bug8Dx-v2.js",
   "public-app/chunks/safe-url-CTzzRb1y-v2.js",
-  "public-app/chunks/tournament-registration-DzkmBIuD-v2.js"
+  "public-app/chunks/tournament-registration-DrtRotBj-v2.js"
 ];

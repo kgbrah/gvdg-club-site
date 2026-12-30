@@ -98,9 +98,12 @@ test("fetchRecentCourseConditions caches default, filters stale (>48h), and UI w
   assert.equal(rows[0].status, "wet");
 
   const setup = read("src/score-app/setup-flow.js");
-  assert.match(setup, /fetchRecentCourseConditions/);
+  assert.match(setup, /useRecentCourseConditions/);
+  assert.match(setup, /CourseConditionAlert/);
   assert.match(setup, /course-condition-chip/);
-  assert.match(setup, /gvdg:course-condition-reported/);
+  const conditionsModel = read("src/shared/course-conditions-model.js");
+  assert.match(conditionsModel, /fetchRecentCourseConditions/);
+  assert.match(conditionsModel, /gvdg:course-condition-reported/);
 
   const tools = read("src/score-app/scorecard-tools-sheet.js");
   assert.match(tools, /import\("\.\/course-condition-dialog\.js"\)/);

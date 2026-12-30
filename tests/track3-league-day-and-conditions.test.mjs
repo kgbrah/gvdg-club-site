@@ -4,10 +4,12 @@ import test from "node:test";
 
 import {
   ALERT_CONDITION_STATUSES,
+  fetchAllCourseConditions,
   isAlertCondition,
   matchEventCourseCondition,
   resetRecentCourseConditionsCache,
 } from "../src/shared/course-conditions-model.js";
+import { normalizeAdminEvent } from "../src/admin-app/admin-events-model.js";
 import { isEventDayReady } from "../src/members-app/registration-utils.js";
 
 const read = (path) => readFileSync(path, "utf8");
@@ -83,4 +85,59 @@ test("course condition alerts and UpNextCard league-day controls are wired witho
   assert.match(overview, /data-home-checkin/);
   assert.match(overview, /"Checked in"/);
   assert.match(overview, /"Event day"/);
+});
+
+test("fetchAllCourseConditions retains stale reports, normalizeAdminEvent keeps courseId, and shared store is wired everywhere", async () => {
+  const now = Date.parse("2026-12-30T18:00:00Z");
+  const rows = await fetchAllCourseConditions("https://auth.gvdgclub.com/", {
+    now,
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({
+        reports: [
+          { id: 1, course_id: 10, course_name: "Fresh", status: "wet", created_at: "2026-12-30T14:00:00Z" },
+          { id: 2, course_id: 11, course_name: "Old", status: "flooded", created_at: "2026-12-27T10:00:00Z" },
+        ],
+      }),
+    }),
+  });
+  assert.equal(rows.length, 2);
+  assert.equal(rows.find((row) => row.courseId === 10)?.stale, false);
+  assert.equal(rows.find((row) => row.courseId === 11)?.stale, true);
+
+  const normalized = normalizeAdminEvent({
+    id: 7,
+    name: "Doubles",
+    course_id: 10,
+    course_name: "Elm Street",
+    event_courses: [{ course_id: 10, course_name: "Elm Street" }],
+  });
+  assert.equal(normalized.courseId, 10);
+  assert.equal(normalized.event_courses?.length, 1);
+
+  const model = read("src/shared/course-conditions-model.js");
+  assert.match(model, /export function useCourseConditionsState/);
+  assert.match(model, /export async function fetchAllCourseConditions/);
+  assert.match(model, /includeStale \? entry\.allSnap : entry\.freshSnap/);
+
+  const today = read("src/admin-app/today-dashboard.js");
+  assert.match(today, /useRecentCourseConditions/);
+  assert.match(today, /CourseConditionAlert/);
+  assert.match(today, /matchEventCourseCondition/);
+
+  const setup = read("src/score-app/setup-flow.js");
+  assert.equal((setup.match(/CourseConditionAlert/g) || []).length >= 3, true);
+  assert.equal((setup.match(/useRecentCourseConditions/g) || []).length >= 3, true);
+  assert.doesNotMatch(setup, /function useCourseConditions\(/);
+
+  const panel = read("src/members-app/course-conditions-panel.js");
+  assert.match(panel, /new CustomEvent\("gvdg:course-condition-reported"/);
+
+  const homeJobs = read("src/members-app/home-jobs.js");
+  assert.match(homeJobs, /useCourseConditionsState/);
+  assert.doesNotMatch(homeJobs, /requestJson\("\/course-conditions"/);
+
+  const coursesApp = read("src/home-app/courses-app.js");
+  assert.match(coursesApp, /useCourseConditionsState\(resolveApiBase\(\), \{ includeStale: true \}\)/);
+  assert.doesNotMatch(coursesApp, /\/course-conditions"/);
 });

@@ -148,7 +148,7 @@ export function homeConditionRows(reports, now = Date.now(), limit = 4) {
     .slice(0, Math.max(0, Number(limit) || 0));
 }
 
-export async function fetchRecentCourseConditions(apiBase, { signal, fetchImpl = globalThis.fetch, now = Date.now() } = {}) {
+export async function fetchAllCourseConditions(apiBase, { signal, fetchImpl = globalThis.fetch, now = Date.now() } = {}) {
   const base = String(apiBase || "").replace(/\/+$/, "");
   if (!base || typeof fetchImpl !== "function") return [];
   const response = await fetchImpl(base + "/course-conditions", {
@@ -158,7 +158,12 @@ export async function fetchRecentCourseConditions(apiBase, { signal, fetchImpl =
   });
   if (!response || !response.ok) return [];
   const data = await response.json().catch(() => null);
-  return latestConditionsByCourse(data?.reports, now).filter((row) => !row.stale);
+  return latestConditionsByCourse(data?.reports, now);
+}
+
+export async function fetchRecentCourseConditions(apiBase, { signal, fetchImpl = globalThis.fetch, now = Date.now() } = {}) {
+  const rows = await fetchAllCourseConditions(apiBase, { signal, fetchImpl, now });
+  return rows.filter((row) => !row.stale);
 }
 
 export function isAlertCondition(report, now = Date.now()) {
@@ -194,6 +199,7 @@ export function matchEventCourseCondition(event, reports, course = null, now = D
 }
 
 const EMPTY_CONDITIONS = [];
+const DISABLED_SNAPSHOT = { status: "idle", reports: EMPTY_CONDITIONS };
 const CONDITIONS_TTL_MS = 60 * 1000;
 const conditionsStore = new Map();
 let reportListenerInstalled = false;
@@ -201,10 +207,25 @@ let reportListenerInstalled = false;
 function conditionsEntry(base) {
   let entry = conditionsStore.get(base);
   if (!entry) {
-    entry = { data: EMPTY_CONDITIONS, fetchedAt: 0, inflight: null, listeners: new Set() };
+    entry = {
+      all: EMPTY_CONDITIONS,
+      fresh: EMPTY_CONDITIONS,
+      status: "idle",
+      allSnap: { status: "idle", reports: EMPTY_CONDITIONS },
+      freshSnap: { status: "idle", reports: EMPTY_CONDITIONS },
+      fetchedAt: 0,
+      inflight: null,
+      listeners: new Set(),
+    };
     conditionsStore.set(base, entry);
   }
   return entry;
+}
+
+function updateSnapshots(entry) {
+  entry.allSnap = { status: entry.status, reports: entry.all };
+  entry.freshSnap = { status: entry.status, reports: entry.fresh };
+  entry.listeners.forEach((listener) => listener());
 }
 
 function loadConditionsEntry(base, { force = false } = {}) {
@@ -213,14 +234,23 @@ function loadConditionsEntry(base, { force = false } = {}) {
   const now = Date.now();
   if (entry.inflight) return;
   if (!force && entry.fetchedAt > 0 && now - entry.fetchedAt < CONDITIONS_TTL_MS) return;
-  entry.inflight = fetchRecentCourseConditions(base, { now })
+  if (!entry.fetchedAt && entry.status !== "loading") {
+    entry.status = "loading";
+    updateSnapshots(entry);
+  }
+  entry.inflight = fetchAllCourseConditions(base, { now })
     .then((rows) => {
-      entry.data = Array.isArray(rows) ? rows : EMPTY_CONDITIONS;
+      const all = Array.isArray(rows) ? rows : EMPTY_CONDITIONS;
+      entry.all = all;
+      entry.fresh = all.filter((row) => !row.stale);
+      entry.status = "ready";
       entry.fetchedAt = Date.now();
-      entry.listeners.forEach((listener) => listener());
+      updateSnapshots(entry);
     })
     .catch(() => {
+      entry.status = "ready";
       entry.fetchedAt = Date.now();
+      updateSnapshots(entry);
     })
     .finally(() => {
       entry.inflight = null;
@@ -239,7 +269,7 @@ export function resetRecentCourseConditionsCache() {
   conditionsStore.clear();
 }
 
-export function useRecentCourseConditions(apiBase, { enabled = true } = {}) {
+export function useCourseConditionsState(apiBase, { enabled = true, includeStale = false } = {}) {
   const base = enabled ? String(apiBase || "").replace(/\/+$/, "") : "";
   const subscribe = React.useCallback((listener) => {
     if (!base) return () => {};
@@ -251,6 +281,14 @@ export function useRecentCourseConditions(apiBase, { enabled = true } = {}) {
       entry.listeners.delete(listener);
     };
   }, [base]);
-  const getSnapshot = React.useCallback(() => (base ? conditionsEntry(base).data : EMPTY_CONDITIONS), [base]);
-  return React.useSyncExternalStore(subscribe, getSnapshot, () => EMPTY_CONDITIONS);
+  const getSnapshot = React.useCallback(() => {
+    if (!base) return DISABLED_SNAPSHOT;
+    const entry = conditionsEntry(base);
+    return includeStale ? entry.allSnap : entry.freshSnap;
+  }, [base, includeStale]);
+  return React.useSyncExternalStore(subscribe, getSnapshot, () => DISABLED_SNAPSHOT);
+}
+
+export function useRecentCourseConditions(apiBase, { enabled = true } = {}) {
+  return useCourseConditionsState(apiBase, { enabled, includeStale: false }).reports;
 }
