@@ -26,13 +26,9 @@ export function StudioSection({ id, title, state, defaultOpen = false, openReque
     const stored = readStored()[id];
     return typeof stored === "boolean" ? stored : null;
   });
-  const open = choice === null ? Boolean(defaultOpen) : choice;
-  React.useEffect(() => {
-    if (openRequest > 0) {
-      setChoice(true);
-      writeStored(id, true);
-    }
-  }, [openRequest, id]);
+  const [handledRequest, setHandledRequest] = React.useState(0);
+  const forcedOpen = openRequest > handledRequest;
+  const open = forcedOpen ? true : (choice === null ? Boolean(defaultOpen) : choice);
   return h("details", {
     className: `dash-theme-section ${className}`.trim(),
     ...extra,
@@ -40,7 +36,12 @@ export function StudioSection({ id, title, state, defaultOpen = false, openReque
     open,
     onToggle: (event) => {
       const next = event.currentTarget.open;
-      if (next === open) return;
+      if (forcedOpen) {
+        if (next) return;
+        setHandledRequest(openRequest);
+      } else if (next === open) {
+        return;
+      }
       setChoice(next);
       writeStored(id, next);
     },

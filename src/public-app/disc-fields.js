@@ -21,33 +21,20 @@ export function PickList({ id, label, value, options, onChange, placeholder, all
   const rows = options.map((option) => (Array.isArray(option) ? option : [option, option]));
   const text = String(value ?? "");
   const listed = rows.find(([optionValue]) => choiceKey(optionValue) === choiceKey(text));
-  const [typing, setTyping] = React.useState(() => Boolean(text) && !listed);
+  const [typingOther, setTypingOther] = React.useState(() => Boolean(text) && !listed);
   const otherRef = React.useRef(null);
-  const choosingOtherRef = React.useRef(false);
-  const prevTextRef = React.useRef(text);
-  React.useEffect(() => {
-    const hadText = Boolean(prevTextRef.current);
-    prevTextRef.current = text;
-    if (!text && choosingOtherRef.current) {
-      choosingOtherRef.current = false;
-      return;
-    }
-    choosingOtherRef.current = false;
-    if (typing && (listed || (hadText && !text))) setTyping(false);
-  }, [text, listed, typing]);
+  const typing = typingOther && !listed;
   const showOther = allowOther && !listed && (typing || Boolean(text));
   const selectValue = listed ? listed[0] : showOther ? OTHER : "";
   function choose(event) {
     const next = event.target.value;
     if (next === OTHER) {
-      choosingOtherRef.current = true;
-      setTyping(true);
+      setTypingOther(true);
       onChange("");
       requestAnimationFrame(() => otherRef.current?.focus());
       return;
     }
-    choosingOtherRef.current = false;
-    setTyping(false);
+    setTypingOther(false);
     onChange(next);
   }
   return h("div", { className: "market-field disc-pick" + (error ? " has-error" : ""), "data-disc-field": field || id, "data-lf-field": field || undefined }, [

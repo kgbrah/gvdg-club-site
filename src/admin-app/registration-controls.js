@@ -211,34 +211,35 @@ function NameListEditor({ addId, disabled, hint, label, names, onChange, placeho
 }
 
 function SettingsForm({ state }) {
-  const [form, setForm] = React.useState(() => formFromConfig(state.config));
-  const [pendingRequest, setPendingRequest] = React.useState("");
-  const eventRef = React.useRef(state.selectedEventId);
-  const dirty = React.useRef(false);
-
-  React.useEffect(() => {
-    if (eventRef.current !== state.selectedEventId) {
-      eventRef.current = state.selectedEventId;
-      dirty.current = false;
-      setPendingRequest("");
-    }
-    if (!dirty.current && state.configStatus === "ready") setForm(formFromConfig(state.config));
-  }, [state.selectedEventId, state.config, state.configStatus]);
+  const [draftState, setDraftState] = React.useState({ eventId: state.selectedEventId, dirty: false, form: formFromConfig(state.config) });
+  const [pendingState, setPendingState] = React.useState({ eventId: state.selectedEventId, requestId: "" });
+  const isSameEvent = draftState.eventId === state.selectedEventId;
+  const form = isSameEvent && (draftState.dirty || state.configStatus !== "ready")
+    ? draftState.form
+    : formFromConfig(state.config);
+  const pendingRequest = pendingState.eventId === state.selectedEventId ? pendingState.requestId : "";
+  const setPendingRequest = (requestId) => setPendingState({ eventId: state.selectedEventId, requestId });
 
   React.useEffect(() => {
     if (!pendingRequest) return undefined;
     function update(event) {
       if (event.detail?.requestId !== pendingRequest) return;
-      if (event.detail.ok === true) dirty.current = false;
-      setPendingRequest("");
+      if (event.detail.ok === true) {
+        setDraftState((current) => ({ ...current, dirty: false }));
+      }
+      setPendingState((current) => (current.requestId === pendingRequest ? { ...current, requestId: "" } : current));
     }
     window.addEventListener("gvdg:admin-registration-config-save-result", update);
     return () => window.removeEventListener("gvdg:admin-registration-config-save-result", update);
   }, [pendingRequest]);
 
   function setField(field, value) {
-    dirty.current = true;
-    setForm((current) => ({ ...current, [field]: value }));
+    setDraftState((current) => {
+      const baseForm = current.eventId === state.selectedEventId && (current.dirty || state.configStatus !== "ready")
+        ? current.form
+        : formFromConfig(state.config);
+      return { eventId: state.selectedEventId, dirty: true, form: { ...baseForm, [field]: value } };
+    });
   }
 
   function submit(event) {

@@ -62,26 +62,35 @@ function ChoiceOrText({ ariaLabel, names, onCommit, placeholder, setValue, value
 }
 
 export function RegistrationRow({ divisions = [], registration, teams = [] }) {
-  const [division, setDivision] = React.useState(registration.division);
-  const [team, setTeam] = React.useState(registration.team);
-  const [startingHole, setStartingHole] = React.useState(registration.startingHole);
-  const [checkedIn, setCheckedIn] = React.useState(registration.checkedIn);
-  const [paidEntry, setPaidEntry] = React.useState(registration.paidEntry);
+  const regKey = `${registration.id}:${registration.division}:${registration.team}:${registration.startingHole}:${registration.checkedIn}:${registration.paidEntry}`;
+  const [rowDraft, setRowDraft] = React.useState({
+    key: regKey,
+    division: registration.division,
+    team: registration.team,
+    startingHole: registration.startingHole,
+    checkedIn: registration.checkedIn,
+    paidEntry: registration.paidEntry,
+  });
+  const baseRow = {
+    key: regKey,
+    division: registration.division,
+    team: registration.team,
+    startingHole: registration.startingHole,
+    checkedIn: registration.checkedIn,
+    paidEntry: registration.paidEntry,
+  };
+  const currentRow = rowDraft.key === regKey ? rowDraft : baseRow;
+  const { division, team, startingHole, checkedIn, paidEntry } = currentRow;
+  const updateRow = (changes) => setRowDraft((prev) => ({ ...(prev.key === regKey ? prev : baseRow), ...changes }));
+  const setDivision = (value) => updateRow({ division: value });
+  const setTeam = (value) => updateRow({ team: value });
+  const setStartingHole = (value) => updateRow({ startingHole: value });
+  const setCheckedIn = (value) => updateRow({ checkedIn: value });
+  const setPaidEntry = (value) => updateRow({ paidEntry: value });
   const [amountValue, setAmountValue] = React.useState("");
   const [awardBusy, setAwardBusy] = React.useState(false);
   const awardKeyRef = React.useRef("");
   const awardRequestRef = React.useRef("");
-
-  React.useEffect(() => {
-    const active = typeof document !== "undefined" ? document.activeElement : null;
-    const editing = active && active.closest && active.closest(`[data-admin-registration-id="${registration.id}"]`) && active.matches("input, textarea, select");
-    if (editing) return;
-    setDivision(registration.division);
-    setTeam(registration.team);
-    setStartingHole(registration.startingHole);
-    setCheckedIn(registration.checkedIn);
-    setPaidEntry(registration.paidEntry);
-  }, [registration.id, registration.division, registration.team, registration.startingHole, registration.checkedIn, registration.paidEntry]);
 
   React.useEffect(() => {
     function onResult(event) {

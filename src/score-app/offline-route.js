@@ -10,3 +10,22 @@ export function offlineScoreRoute(search) {
   }
   return OFFLINE_ID.test(value) ? { localId: value } : { invalid: true };
 }
+
+let offlineScoringActive = false;
+const offlineScoringListeners = new Set();
+
+export function subscribeOfflineScoring(listener) {
+  offlineScoringListeners.add(listener);
+  return () => { offlineScoringListeners.delete(listener); };
+}
+
+export function readOfflineScoring() {
+  return offlineScoringActive;
+}
+
+export function setOfflineScoring(active) {
+  const next = Boolean(active);
+  if (next === offlineScoringActive) return;
+  offlineScoringActive = next;
+  offlineScoringListeners.forEach((listener) => listener());
+}

@@ -17,6 +17,33 @@ function icon(Icon) {
   });
 }
 
+function ScoreDialogField({ dialog, value, inputRef, onChange }) {
+  return h("label", { className: "lbl score-dialog-field", key: "field" }, [
+    h("span", { key: "label" }, dialog.label || "Value"),
+    h("input", {
+      className: "field",
+      key: "input",
+      maxLength: dialog.maxLength || 60,
+      placeholder: dialog.placeholder || "",
+      ref: inputRef,
+      readOnly: dialog.readOnly === true,
+      value,
+      onChange,
+    }),
+  ]);
+}
+
+function ScoreDialogActions({ dialog, isPrompt, onCancel }) {
+  return h("div", { className: "score-dialog-actions", key: "actions" }, [
+    h("button", { className: "btn secondary", key: "cancel", type: "button", onClick: onCancel }, dialog.cancelText || "Cancel"),
+    h(
+      "button",
+      { className: "btn" + (dialog.danger ? " danger" : ""), key: "confirm", type: "submit" },
+      dialog.confirmText || (isPrompt ? "Continue" : "Confirm"),
+    ),
+  ]);
+}
+
 function ScoreDialog(props) {
   const dialog = props.dialog;
   const titleId = React.useId();
@@ -33,10 +60,9 @@ function ScoreDialog(props) {
   });
 
   React.useEffect(() => {
-    if (isPrompt) {
-      inputRef.current?.focus();
-      if (dialog.readOnly) inputRef.current?.select();
-    }
+    if (!isPrompt) return;
+    inputRef.current?.focus();
+    if (dialog.readOnly) inputRef.current?.select();
   }, [isPrompt, dialog.readOnly]);
 
   function cancel() {
@@ -45,70 +71,32 @@ function ScoreDialog(props) {
 
   function submit(event) {
     event.preventDefault();
-    if (!isPrompt) {
-      props.onResolve(true);
-      return;
-    }
+    if (!isPrompt) { props.onResolve(true); return; }
     const nextValue = dialog.trim === false ? value : value.trim();
-    if (dialog.required && !nextValue) {
-      setError(dialog.errorText || "This field is required.");
-      return;
-    }
+    if (dialog.required && !nextValue) { setError(dialog.errorText || "This field is required."); return; }
     props.onResolve(nextValue);
   }
 
   return createPortal(
-    h(
-      "dialog",
-      {
-        "aria-describedby": bodyId,
-        "aria-labelledby": titleId,
-        "aria-modal": a11y.isolated ? "true" : undefined,
-        className: "sheet score-dialog",
-        "data-a11y-dialog": "true",
-        tabIndex: -1,
-        ref: a11y.panelRef,
-      },
-      h(
-        "form",
-        {
-          className: "score-dialog-form",
-          onSubmit: submit,
-        },
-        [
-          h("div", { className: "score-dialog-icon" + (dialog.danger ? " danger" : ""), key: "icon" }, icon(dialog.danger ? AlertTriangle : UserPlus)),
-          h("h2", { className: "section", id: titleId, key: "title" }, dialog.title),
-          dialog.message ? h("p", { className: "muted", id: bodyId, key: "message" }, dialog.message) : null,
-          isPrompt
-            ? h("label", { className: "lbl score-dialog-field", key: "field" }, [
-                h("span", { key: "label" }, dialog.label || "Value"),
-                h("input", {
-                  className: "field",
-                  key: "input",
-                  maxLength: dialog.maxLength || 60,
-                  placeholder: dialog.placeholder || "",
-                  ref: inputRef,
-                  readOnly: dialog.readOnly === true,
-                  value,
-                  onChange: (event) => {
-                    setValue(event.target.value);
-                    if (error) setError("");
-                  },
-                }),
-              ])
-            : null,
-          error ? h("p", { className: "muted auth-error", key: "error", role: "alert" }, error) : null,
-          h("div", { className: "score-dialog-actions", key: "actions" }, [
-            h("button", { className: "btn secondary", key: "cancel", type: "button", onClick: cancel }, dialog.cancelText || "Cancel"),
-            h(
-              "button",
-              { className: "btn" + (dialog.danger ? " danger" : ""), key: "confirm", type: "submit" },
-              dialog.confirmText || (isPrompt ? "Continue" : "Confirm"),
-            ),
-          ]),
-        ],
-      ),
-    ),
+    h("dialog", {
+      "aria-describedby": bodyId,
+      "aria-labelledby": titleId,
+      "aria-modal": a11y.isolated ? "true" : undefined,
+      className: "sheet score-dialog",
+      "data-a11y-dialog": "true",
+      tabIndex: -1,
+      ref: a11y.panelRef,
+    }, h("form", { className: "score-dialog-form", onSubmit: submit }, [
+      h("div", { className: "score-dialog-icon" + (dialog.danger ? " danger" : ""), key: "icon" }, icon(dialog.danger ? AlertTriangle : UserPlus)),
+      h("h2", { className: "section", id: titleId, key: "title" }, dialog.title),
+      dialog.message ? h("p", { className: "muted", id: bodyId, key: "message" }, dialog.message) : null,
+      isPrompt ? h(ScoreDialogField, {
+        dialog, value, inputRef, key: "field",
+        onChange: (event) => { setValue(event.target.value); if (error) setError(""); },
+      }) : null,
+      error ? h("p", { className: "muted auth-error", key: "error", role: "alert" }, error) : null,
+      h(ScoreDialogActions, { dialog, isPrompt, key: "actions", onCancel: cancel }),
+    ])),
     document.body,
   );
 }

@@ -216,16 +216,8 @@ function RangeHud(props) {
   ]);
 }
 
-export function HoleMedia(props) {
-  const [signOpen, setSignOpen] = React.useState(false);
+function useHoleMediaSize(mapRef, hasMap) {
   const [size, setSize] = React.useState(null);
-  const mapRef = React.useRef(null);
-  const loc = props.weather?.location;
-  const courseAnchor = !props.offline && pointReady(loc) && !(Number(loc.lat) === 0 && Number(loc.lng) === 0) ? loc : null;
-  const hasMap = holeHasMap(props.hole) || pointReady(props.hole?.tee) || pointReady(props.hole?.target) || Boolean(courseAnchor);
-  const hasSign = Boolean(props.teeSign);
-  const signId = React.useId();
-  const signDialog = useAccessibleDialog({ open: signOpen && hasSign, onClose: () => setSignOpen(false), labelledBy: signId });
   React.useLayoutEffect(() => {
     const frame = mapRef.current;
     if (!frame) return;
@@ -240,7 +232,48 @@ export function HoleMedia(props) {
     const observer = new ResizeObserver(measure);
     observer.observe(frame);
     return () => observer.disconnect();
-  }, [hasMap]);
+  }, [mapRef, hasMap]);
+  return size;
+}
+
+function HoleMediaEmpty({ offline, canSurvey, onThrows, throws, onMarkLie, onUndoThrow }) {
+  return h("div", {
+    className: "hole-media-empty", key: "empty",
+    style: offline ? { height: "auto", minHeight: 0, padding: ".55rem", rowGap: ".35rem" } : undefined,
+  }, [
+    h("span", { key: "copy" }, "No map for this hole yet"),
+    offline ? h("span", { className: "hole-media-empty-hint", key: "hint" }, "You can still score this hole.")
+      : canSurvey ? h("span", { className: "hole-media-empty-hint", key: "hint" }, "Use Round tools to mark the tee or pin.")
+      : h("span", { className: "hole-media-empty-hint", key: "hint" }, "Sign in to drop the tee and basket."),
+    offline && typeof onThrows === "function" && h("div", { className: "hole-map-lie-actions", key: "offline-lies" },
+      h("button", { className: "btn secondary small", type: "button", onClick: onMarkLie }, "Mark lie"),
+      throws.length > 0 && h("button", { className: "btn secondary small", type: "button", onClick: onUndoThrow }, "Undo mark")),
+  ]);
+}
+
+function TeeSignDialog({ teeSign, signId, signDialog, onClose }) {
+  return createPortal(h("dialog", {
+    className: "sheet score-tee-sign", "data-a11y-dialog": "true", key: "tee-sign",
+    ref: signDialog.panelRef, "aria-modal": signDialog.isolated ? "true" : undefined,
+    "aria-labelledby": signId, tabIndex: -1,
+  },
+    h("h2", { className: "section", id: signId }, `Tee sign · Hole ${teeSign.hole}`),
+    h("img", { alt: teeSign.alt, src: teeSign.src, width: 640, height: 400,
+      style: teeSign.highlightColor ? { outlineColor: teeSign.highlightColor } : undefined }),
+    h("button", { className: "btn secondary sheet-close", type: "button", onClick: onClose }, "Close tee sign"),
+  ), document.body);
+}
+
+export function HoleMedia(props) {
+  const [signOpen, setSignOpen] = React.useState(false);
+  const mapRef = React.useRef(null);
+  const loc = props.weather?.location;
+  const courseAnchor = !props.offline && pointReady(loc) && !(Number(loc.lat) === 0 && Number(loc.lng) === 0) ? loc : null;
+  const hasMap = holeHasMap(props.hole) || pointReady(props.hole?.tee) || pointReady(props.hole?.target) || Boolean(courseAnchor);
+  const hasSign = Boolean(props.teeSign);
+  const signId = React.useId();
+  const signDialog = useAccessibleDialog({ open: signOpen && hasSign, onClose: () => setSignOpen(false), labelledBy: signId });
+  const size = useHoleMediaSize(mapRef, hasMap);
   React.useEffect(() => {
     if (!size || props.offline || !navigator.onLine) return;
     preloadRoundMaps(props.holes, { activeIndex: props.activeHoleIndex, ahead: 1, size, fitViewport: true });
@@ -248,70 +281,30 @@ export function HoleMedia(props) {
   const canSurvey = typeof props.onMarkTee === "function" || typeof props.onMarkPin === "function";
   if (!hasMap && !hasSign && !canSurvey && !props.offline) return null;
   const signButton = hasSign && h("button", {
-    "aria-haspopup": "dialog",
-    className: "hole-media-chip",
-    key: "sign",
-    type: "button",
-    onClick: () => setSignOpen(true),
+    "aria-haspopup": "dialog", className: "hole-media-chip", key: "sign", type: "button", onClick: () => setSignOpen(true),
   }, "Tee sign");
 
-  return h("div", {
-    className: "hole-media", key: "media",
-  }, [
+  return h("div", { className: "hole-media", key: "media" }, [
     hasMap
       ? h("div", { className: "hole-media-map-wrap", key: "map-wrap", ref: mapRef }, [
         size && h(HoleMap, {
-          compact: true,
-          courseAnchor,
-          size,
-          fitted: true,
-          controlAccessory: signButton,
-          focus: props.mapFocus,
-          hole: props.hole,
-          layoutId: props.layoutId,
-          schematic: props.offline,
+          compact: true, courseAnchor, size, fitted: true, controlAccessory: signButton, focus: props.mapFocus,
+          hole: props.hole, layoutId: props.layoutId, schematic: props.offline,
           hud: h(RangeHud, {
-            gpsStatus: props.gpsStatus,
-            hud: props.rangeHud,
-            lastThrow: props.lastThrow,
-            nextTee: props.nextTee,
-            onEnableGps: props.onEnableGps,
+            gpsStatus: props.gpsStatus, hud: props.rangeHud, lastThrow: props.lastThrow,
+            nextTee: props.nextTee, onEnableGps: props.onEnableGps,
           }),
-          key: "map-card",
-          lie: props.lie,
-          measureFrom: props.measureFrom,
-          measureTo: props.measureTo,
+          key: "map-card", lie: props.lie, measureFrom: props.measureFrom, measureTo: props.measureTo,
           players: withSelfLocation(props.playerLocations, props.gpsFix, props.selfMark),
-          throws: props.throws,
-          windFromDeg: props.windFromDeg,
-          scoreFlight: props.scoreFlight,
-          onFocus: props.onMapFocus,
-          onMapPoint: props.onMapPoint,
-          onMarkLie: props.onMarkLie,
-          onUndoThrow: props.onUndoThrow,
+          throws: props.throws, windFromDeg: props.windFromDeg, scoreFlight: props.scoreFlight,
+          onFocus: props.onMapFocus, onMapPoint: props.onMapPoint, onMarkLie: props.onMarkLie, onUndoThrow: props.onUndoThrow,
         }),
       ])
-      : h("div", { className: "hole-media-empty", key: "empty",
-        style: props.offline ? { height: "auto", minHeight: 0, padding: ".55rem", rowGap: ".35rem" } : undefined }, [
-        h("span", { key: "copy" }, "No map for this hole yet"),
-        props.offline ? h("span", { className: "hole-media-empty-hint", key: "hint" }, "You can still score this hole.")
-          : canSurvey
-          ? h("span", { className: "hole-media-empty-hint", key: "hint" }, "Use Round tools to mark the tee or pin.")
-          : h("span", { className: "hole-media-empty-hint", key: "hint" }, "Sign in to drop the tee and basket."),
-        props.offline && typeof props.onThrows === "function" && h("div", { className: "hole-map-lie-actions", key: "offline-lies" },
-          h("button", { className: "btn secondary small", type: "button", onClick: props.onMarkLie }, "Mark lie"),
-          props.throws.length > 0 && h("button", { className: "btn secondary small", type: "button", onClick: props.onUndoThrow }, "Undo mark")),
-      ]),
+      : h(HoleMediaEmpty, {
+        canSurvey, key: "empty", offline: props.offline, onMarkLie: props.onMarkLie,
+        onThrows: props.onThrows, onUndoThrow: props.onUndoThrow, throws: props.throws,
+      }),
     !hasMap && signButton,
-    signOpen && hasSign ? createPortal(h("dialog", {
-      className: "sheet score-tee-sign", "data-a11y-dialog": "true", key: "tee-sign",
-      ref: signDialog.panelRef, "aria-modal": signDialog.isolated ? "true" : undefined,
-      "aria-labelledby": signId, tabIndex: -1,
-    },
-      h("h2", { className: "section", id: signId }, `Tee sign · Hole ${props.teeSign.hole}`),
-      h("img", { alt: props.teeSign.alt, src: props.teeSign.src, width: 640, height: 400,
-        style: props.teeSign.highlightColor ? { outlineColor: props.teeSign.highlightColor } : undefined }),
-      h("button", { className: "btn secondary sheet-close", type: "button", onClick: () => setSignOpen(false) }, "Close tee sign"),
-    ), document.body) : null,
+    signOpen && hasSign ? h(TeeSignDialog, { key: "tee-sign", onClose: () => setSignOpen(false), signDialog, signId, teeSign: props.teeSign }) : null,
   ]);
 }

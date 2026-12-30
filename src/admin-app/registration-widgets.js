@@ -106,19 +106,29 @@ function ctpTitle(ctp) {
 }
 
 function CtpRow({ ctp }) {
-  const [winnerName, setWinnerName] = React.useState(ctp.winnerName);
-  const [winnerMemberId, setWinnerMemberId] = React.useState(ctp.winnerMemberId);
-  const [amountValue, setAmountValue] = React.useState("");
+  const rowKey = `${ctp.id}:${ctp.winnerName}:${ctp.winnerMemberId}`;
+  const [draftState, setDraftState] = React.useState({ key: rowKey, winnerName: ctp.winnerName, winnerMemberId: ctp.winnerMemberId, amountValue: "" });
   const [awardBusy, setAwardBusy] = React.useState(false);
   const awardKeyRef = React.useRef("");
   const awardRequestRef = React.useRef("");
+  const isCurrent = draftState.key === rowKey;
+  const winnerName = isCurrent ? draftState.winnerName : ctp.winnerName;
+  const winnerMemberId = isCurrent ? draftState.winnerMemberId : ctp.winnerMemberId;
+  const amountValue = isCurrent ? draftState.amountValue : "";
+  const updateDraft = (changes) => setDraftState((prev) => ({
+    key: rowKey,
+    winnerName: prev.key === rowKey ? prev.winnerName : ctp.winnerName,
+    winnerMemberId: prev.key === rowKey ? prev.winnerMemberId : ctp.winnerMemberId,
+    amountValue: prev.key === rowKey ? prev.amountValue : "",
+    ...changes,
+  }));
+  const setWinnerName = (value) => updateDraft({ winnerName: value });
+  const setWinnerMemberId = (value) => updateDraft({ winnerMemberId: value });
+  const setAmountValue = (value) => updateDraft({ amountValue: value });
 
   React.useEffect(() => {
-    setWinnerName(ctp.winnerName);
-    setWinnerMemberId(ctp.winnerMemberId);
-    setAmountValue("");
     awardKeyRef.current = "";
-  }, [ctp.id, ctp.winnerName, ctp.winnerMemberId]);
+  }, [rowKey]);
 
   React.useEffect(() => {
     function onResult(event) {
@@ -128,7 +138,7 @@ function CtpRow({ ctp }) {
       setAwardBusy(false);
       if (detail.ok) {
         awardKeyRef.current = "";
-        setAmountValue("");
+        setDraftState((prev) => ({ ...prev, amountValue: "" }));
       }
     }
     window.addEventListener("gvdg:admin-registration-ctp-credit-result", onResult);

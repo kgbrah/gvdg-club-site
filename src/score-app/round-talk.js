@@ -143,64 +143,45 @@ function TalkRow({ message, karmaKeys }) {
   ]);
 }
 
-export function RoundTalk({ inline, live, players, viewer, viewerName, karmaKeys = null }) {
-  const path = React.useMemo(() => messagePathFromLocation(window.location), []);
-  const key = viewer === "watch" ? watchKeyFromLocation(window.location) : null;
-  const api = React.useMemo(() => resolveApiBase({ datasetKeys: ["apiBase"] }), []);
-  const [open, setOpen] = React.useState(false);
-  const [chatOpen, setChatOpen] = React.useState(false);
-  const [messages, setMessages] = React.useState([]);
-  const [draft, setDraft] = React.useState("");
-  const [name, setName] = React.useState(() => viewerName || storedName());
-  const [toName, setToName] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  const [note, setNote] = React.useState("");
-  const [seen, setSeen] = React.useState(() => readStoredId(seenKey(path)));
-  const [toast, setToast] = React.useState(null);
-  const listRef = React.useRef(null);
-  const notifiedRef = React.useRef(null);
-  const seenRef = React.useRef(seen);
-  const latestUnseenRef = React.useRef(null);
-  const names = [...new Set((Array.isArray(players) ? players : []).map((player) => String(player || "").trim()).filter(Boolean))];
-  const unseen = unseenRoundMessages(messages, seen, viewer);
-  const latestUnseen = unseen.length ? unseen[unseen.length - 1] : null;
-  const latestUnseenId = latestUnseen ? messageSortId(latestUnseen) : 0;
-  React.useLayoutEffect(() => { latestUnseenRef.current = latestUnseen; }, [latestUnseen]);
+function RoundTalkPanel({ dialogA11y, sheetStyle, listRef, messages, karmaKeys, chatOpen, isWatchLocked, viewer, names, toName, setToName, showName, name, setName, draft, setDraft, busy, note, send }) {
+  return h("div", {
+    className: "round-talk-panel" + (sheetStyle ? " round-talk-sheet" : ""),
+    key: "panel", role: "dialog", "aria-label": "Card chat", ref: dialogA11y.panelRef, tabIndex: -1, style: sheetStyle,
+  }, [
+    h("div", { className: "round-talk-list", key: "list", ref: listRef }, messages.length
+      ? messages.map((message) => h(TalkRow, { karmaKeys, key: message.id || message.body, message }))
+      : h("p", { className: "muted", key: "empty" }, chatOpen ? "No messages yet." : "Messages open while the round is live.")),
+    isWatchLocked ? null : h("form", { className: "round-talk-form", key: "form", onSubmit: (event) => { void send(event); } }, [
+      viewer === "watch" && names.length ? h("select", {
+        "aria-label": "Who is this for", key: "to", onChange: (event) => setToName(event.target.value), value: toName,
+      }, [
+        h("option", { key: "card", value: "" }, "The card"),
+        ...names.map((player) => h("option", { key: player, value: player }, player)),
+      ]) : null,
+      showName ? h("input", {
+        "aria-label": "Your name", key: "name", maxLength: 32, onChange: (event) => setName(event.target.value), placeholder: "Your name", value: name,
+      }) : null,
+      h("input", {
+        "aria-label": "Message", key: "draft", maxLength: ROUND_MESSAGE_MAX, onChange: (event) => setDraft(event.target.value),
+        placeholder: viewer === "card" ? "Reply" : "Say something", value: draft,
+      }),
+      h("button", { className: "btn primary", disabled: busy, key: "send", type: "submit" }, busy ? "Sending" : "Send"),
+    ]),
+    note ? h("p", { className: "round-talk-note", key: "note", role: "alert" }, note) : null,
+  ]);
+}
 
-  function markSeen(rows) {
-    const last = (Array.isArray(rows) ? rows : []).reduce((max, message) => Math.max(max, messageSortId(message)), 0);
-    if (last > seenRef.current) {
-      seenRef.current = last;
-      setSeen(last);
-      writeStoredId(seenKey(path), last);
-    }
-    if (notifiedRef.current == null) notifiedRef.current = readStoredId(notifiedKey(path));
-    if (last > notifiedRef.current) {
-      notifiedRef.current = last;
-      writeStoredId(notifiedKey(path), last);
-    }
-    setToast(null);
-    void closeCardMessageNotice();
-  }
+function RoundTalkToast({ toast, inline, sheetStyle, onOpen }) {
+  return h("button", {
+    className: "round-talk-toast" + (inline ? " round-talk-sheet" : ""),
+    key: "toast", onClick: onOpen, style: sheetStyle, type: "button",
+  }, [
+    h("strong", { key: "who" }, toast.authorName),
+    h("span", { key: "body" }, toast.body),
+  ]);
+}
 
-  React.useEffect(() => {
-    if (viewerName) setName(viewerName);
-  }, [viewerName]);
-
-  const reload = React.useCallback((signal) => {
-    if (!path || !live) return Promise.resolve();
-    return fetch(api + (key ? path : withGuest(path)), { cache: "no-store", headers: { Accept: "application/json", ...(key ? spectatorHeaders(key) : authHeaders()) }, signal })
-      .then((response) => (response.ok ? response.json() : { open: false, messages: [] }))
-      .then((data) => {
-        setChatOpen(data?.open === true);
-        const next = (Array.isArray(data?.messages) ? data.messages : []).map(normalizeRoundMessage).filter(Boolean);
-        setMessages((current) => mergeRoundMessages(current, next));
-      })
-      .catch((error) => {
-        if (error?.name === "AbortError") return;
-      });
-  }, [api, key, live, path]);
-
+function useRoundTalkPolling({ path, live, reload }) {
   React.useEffect(() => {
     if (!path || !live) return undefined;
     const ac = new AbortController();
@@ -219,13 +200,10 @@ export function RoundTalk({ inline, live, players, viewer, viewerName, karmaKeys
       if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onShow);
     };
   }, [live, path, reload]);
+}
 
-  React.useEffect(() => {
-    if (!open) return;
-    if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
-    markSeen(messages);
-  }, [open, messages]);
-
+function useRoundTalkUnseenToast({ path, open, latestUnseenId, latestUnseenRef, notifiedRef }) {
+  const [toast, setToast] = React.useState(null);
   React.useEffect(() => {
     if (notifiedRef.current == null) notifiedRef.current = readStoredId(notifiedKey(path));
     if (open || latestUnseenId <= notifiedRef.current) return undefined;
@@ -239,7 +217,85 @@ export function RoundTalk({ inline, live, players, viewer, viewerName, karmaKeys
     }
     const timer = window.setTimeout(() => setToast(null), 8000);
     return () => window.clearTimeout(timer);
-  }, [latestUnseenId, open, path]);
+  }, [latestUnseenId, open, path, latestUnseenRef, notifiedRef]);
+  return [toast, setToast];
+}
+
+function RoundTalkButton({ inline, open, unread, onToggle }) {
+  return h("button", {
+    "aria-expanded": open ? "true" : "false",
+    "aria-label": unread ? `Messages, ${unread} new` : "Messages",
+    className: (inline ? "score-glove-tool " : "") + "round-talk-bubble" + (unread ? " has-new" : ""),
+    key: "toggle", onClick: onToggle, type: "button",
+  }, [
+    h(MessageCircle, { "aria-hidden": "true", focusable: "false", key: "icon", size: inline ? 18 : 22, strokeWidth: 2.4 }),
+    inline ? h("span", { key: "label" }, "Messages") : null,
+    unread ? h("span", { className: "round-talk-badge", key: "badge" }, unread > 9 ? "9+" : String(unread)) : null,
+  ]);
+}
+
+export function RoundTalk({ inline, live, players, viewer, viewerName, karmaKeys = null }) {
+  const path = React.useMemo(() => messagePathFromLocation(window.location), []);
+  const key = viewer === "watch" ? watchKeyFromLocation(window.location) : null;
+  const api = React.useMemo(() => resolveApiBase({ datasetKeys: ["apiBase"] }), []);
+  const [open, setOpen] = React.useState(false);
+  const [chatOpen, setChatOpen] = React.useState(false);
+  const [messages, setMessages] = React.useState([]);
+  const [draft, setDraft] = React.useState("");
+  const [savedName, setName] = React.useState(() => storedName());
+  const name = viewerName || savedName;
+  const [toName, setToName] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [note, setNote] = React.useState("");
+  const [seen, setSeen] = React.useState(() => readStoredId(seenKey(path)));
+  const listRef = React.useRef(null);
+  const notifiedRef = React.useRef(null);
+  const seenRef = React.useRef(seen);
+  const latestUnseenRef = React.useRef(null);
+  const names = [...new Set((Array.isArray(players) ? players : []).map((player) => String(player || "").trim()).filter(Boolean))];
+  const unseen = unseenRoundMessages(messages, seen, viewer);
+  const latestUnseen = unseen.length ? unseen[unseen.length - 1] : null;
+  const latestUnseenId = latestUnseen ? messageSortId(latestUnseen) : 0;
+  React.useLayoutEffect(() => { latestUnseenRef.current = latestUnseen; }, [latestUnseen]);
+  const [toast, setToast] = useRoundTalkUnseenToast({ path, open, latestUnseenId, latestUnseenRef, notifiedRef });
+
+  const markSeen = React.useCallback((rows) => {
+    const last = (Array.isArray(rows) ? rows : []).reduce((max, message) => Math.max(max, messageSortId(message)), 0);
+    if (last > seenRef.current) {
+      seenRef.current = last;
+      setSeen(last);
+      writeStoredId(seenKey(path), last);
+    }
+    if (notifiedRef.current == null) notifiedRef.current = readStoredId(notifiedKey(path));
+    if (last > notifiedRef.current) {
+      notifiedRef.current = last;
+      writeStoredId(notifiedKey(path), last);
+    }
+    setToast(null);
+    void closeCardMessageNotice();
+  }, [path, setToast]);
+
+  const reload = React.useCallback((signal) => {
+    if (!path || !live) return Promise.resolve();
+    return fetch(api + (key ? path : withGuest(path)), { cache: "no-store", headers: { Accept: "application/json", ...(key ? spectatorHeaders(key) : authHeaders()) }, signal })
+      .then((response) => (response.ok ? response.json() : { open: false, messages: [] }))
+      .then((data) => {
+        setChatOpen(data?.open === true);
+        const next = (Array.isArray(data?.messages) ? data.messages : []).map(normalizeRoundMessage).filter(Boolean);
+        setMessages((current) => mergeRoundMessages(current, next));
+      })
+      .catch((error) => {
+        if (error?.name === "AbortError") return;
+      });
+  }, [api, key, live, path]);
+
+  useRoundTalkPolling({ path, live, reload });
+
+  React.useEffect(() => {
+    if (!open) return;
+    if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
+    markSeen(messages);
+  }, [open, messages, markSeen]);
 
   const lift = Boolean(inline && (open || toast));
   const aboveDock = useAboveDock(lift);
@@ -286,73 +342,15 @@ export function RoundTalk({ inline, live, players, viewer, viewerName, karmaKeys
   }
 
   const sheetStyle = inline ? { bottom: aboveDock } : undefined;
-  const toastNode = toast && !open ? h("button", {
-    className: "round-talk-toast" + (inline ? " round-talk-sheet" : ""),
-    key: "toast",
-    onClick: () => setOpen(true),
-    style: sheetStyle,
-    type: "button",
-  }, [
-    h("strong", { key: "who" }, toast.authorName),
-    h("span", { key: "body" }, toast.body),
-  ]) : null;
-  const panelNode = open ? h("div", {
-    className: "round-talk-panel" + (inline ? " round-talk-sheet" : ""),
-    key: "panel",
-    role: "dialog",
-    "aria-label": "Card chat",
-    ref: dialogA11y.panelRef,
-    tabIndex: -1,
-    style: sheetStyle,
-  }, [
-    h("div", { className: "round-talk-list", key: "list", ref: listRef }, messages.length
-      ? messages.map((message) => h(TalkRow, { karmaKeys, key: message.id || message.body, message }))
-      : h("p", { className: "muted", key: "empty" }, chatOpen ? "No messages yet." : "Messages open while the round is live.")),
-    key ? null : h("form", { className: "round-talk-form", key: "form", onSubmit: (event) => { void send(event); } }, [
-      viewer === "watch" && names.length ? h("select", {
-        "aria-label": "Who is this for",
-        key: "to",
-        onChange: (event) => setToName(event.target.value),
-        value: toName,
-      }, [
-        h("option", { key: "card", value: "" }, "The card"),
-        ...names.map((player) => h("option", { key: player, value: player }, player)),
-      ]) : null,
-      showName ? h("input", {
-        "aria-label": "Your name",
-        key: "name",
-        maxLength: 32,
-        onChange: (event) => setName(event.target.value),
-        placeholder: "Your name",
-        value: name,
-      }) : null,
-      h("input", {
-        "aria-label": "Message",
-        key: "draft",
-        maxLength: ROUND_MESSAGE_MAX,
-        onChange: (event) => setDraft(event.target.value),
-        placeholder: viewer === "card" ? "Reply" : "Say something",
-        value: draft,
-      }),
-      h("button", { className: "btn primary", disabled: busy, key: "send", type: "submit" }, busy ? "Sending" : "Send"),
-    ]),
-    note ? h("p", { className: "round-talk-note", key: "note", role: "alert" }, note) : null,
-  ]) : null;
+  const toastNode = toast && !open ? h(RoundTalkToast, { inline, key: "toast", onOpen: () => setOpen(true), sheetStyle, toast }) : null;
+  const panelNode = open ? h(RoundTalkPanel, {
+    busy, chatOpen, dialogA11y, draft, isWatchLocked: Boolean(key), karmaKeys, key: "panel", listRef, messages, name, names, note,
+    send, setDraft, setName, setToName, sheetStyle, showName, toName, viewer,
+  }) : null;
 
   return h("section", { className: "round-talk" + (open ? " open" : "") + (inline ? " is-inline" : ""), "data-react-round-talk": open ? "open" : "closed" }, [
     inline ? null : toastNode,
-    h("button", {
-      "aria-expanded": open ? "true" : "false",
-      "aria-label": unread ? `Messages, ${unread} new` : "Messages",
-      className: (inline ? "score-glove-tool " : "") + "round-talk-bubble" + (unread ? " has-new" : ""),
-      key: "toggle",
-      onClick: () => setOpen((current) => !current),
-      type: "button",
-    }, [
-      h(MessageCircle, { "aria-hidden": "true", focusable: "false", key: "icon", size: inline ? 18 : 22, strokeWidth: 2.4 }),
-      inline ? h("span", { key: "label" }, "Messages") : null,
-      unread ? h("span", { className: "round-talk-badge", key: "badge" }, unread > 9 ? "9+" : String(unread)) : null,
-    ]),
+    h(RoundTalkButton, { inline, key: "toggle", onToggle: () => setOpen((current) => !current), open, unread }),
     inline ? null : panelNode,
     inline && typeof document !== "undefined" ? createPortal(h(React.Fragment, { key: "sheet" }, [toastNode, panelNode]), document.body) : null,
   ]);

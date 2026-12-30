@@ -4,6 +4,7 @@ import { useAccessibleDialog } from "../shared/a11y.js";
 import { parseShotRows } from "../shared/shot-ledger.js";
 import { createLocalRound, MAX_OFFLINE_PLAYERS, OFFLINE_ID, offlineRoundOutcome, offlineTargets } from "../shared/offline-round.js";
 export { offlineScoreRoute } from "./offline-route.js";
+import { setOfflineScoring } from "./offline-route.js";
 import { coursePackStore } from "../shared/course-packs.js";
 import { SCORE_AUTH_EVENT } from "../shared/player-theme-session.js";
 import { ScorecardView } from "./scorecard-view.js";
@@ -516,7 +517,7 @@ function ActiveRound({ round, edit, busy, notice }) {
     }));
 }
 
-function LocalRound({ id, connection, onScoring }) {
+function LocalRound({ id, connection }) {
   const [round, setRound] = React.useState(null);
   const [loading, setLoading] = React.useState(true);
   const [notice, setNotice] = React.useState("");
@@ -547,7 +548,7 @@ function LocalRound({ id, connection, onScoring }) {
     currentQueue.generation += 1;
     void currentQueue.tail.then(() => { if (currentQueue.alive) return refresh(); });
   }, [ownerKey, refresh]);
-  React.useEffect(() => { onScoring(scoring); return () => onScoring(false); }, [onScoring, scoring]);
+  React.useEffect(() => { setOfflineScoring(scoring); return () => setOfflineScoring(false); }, [scoring]);
   const applied = React.useCallback((row) => { latest.current = row; setRound(row); }, []);
   const retry = useArchiveSync(allowed ? [round] : [], connection, applied, setNotice);
   function edit(change, expected) {
@@ -592,10 +593,10 @@ function LocalRound({ id, connection, onScoring }) {
     : h(FinalRound, { key: account?.id || "device", round, connection, edit, onRetry: retry, busy, notice, setNotice });
 }
 
-export function OfflineRoundView({ route, onScoring }) {
+export function OfflineRoundView({ route }) {
   const connection = useConnection();
   if (route.invalid) return h("div", { className: "stack" }, h(OfflineHeader, { title: "This offline round link is invalid." }));
-  if (route.localId) return h(LocalRound, { key: route.localId, id: route.localId, connection, onScoring });
+  if (route.localId) return h(LocalRound, { key: route.localId, id: route.localId, connection });
   if (route.archive) return h(RemoteRound, { id: route.archive, connection });
   return h(OfflineHub, { route, connection });
 }

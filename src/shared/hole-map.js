@@ -578,7 +578,7 @@ export function HoleMap(props) {
     width: size.width,
     windFromDeg: props.windFromDeg,
   }), [hole, props.courseAnchor, props.fitted, props.focus, size.height, size.width, props.windFromDeg]);
-  const [flight, setFlight] = React.useState(null);
+  const [flightState, setFlightState] = React.useState({ scope: "", value: null });
   const [heatOn, setHeatOn] = React.useState(true);
   const heatmap = useHoleHeatmap(props.schematic || props.disableHeatmap ? null : props.layoutId, hole && hole.hole);
   const heatSamples = heatmap && Array.isArray(heatmap.lies) ? heatmap.lies.length : 0;
@@ -596,8 +596,12 @@ export function HoleMap(props) {
   const teePt = map && map.tee;
   const basketPt = map && map.basket;
   const throwsKey = props.throwsKey == null ? "" : String(props.throwsKey);
+  const flightScope = `${holeKey}:${throwsKey}`;
+  const flight = flightState.scope === flightScope ? flightState.value : null;
+  const setFlight = React.useCallback((next) => {
+    setFlightState({ scope: flightScope, value: next });
+  }, [flightScope]);
   React.useEffect(() => {
-    setFlight(null);
     throwCountRef.current = null;
   }, [holeKey, throwsKey]);
   React.useEffect(() => {
@@ -622,7 +626,7 @@ export function HoleMap(props) {
     const arc = flightArc(marks[marks.length - 2] || teePt, to, "lie");
     if (!arc) return;
     setFlight({ ...arc, hideN: to.n, id: "lie-" + to.n + "-" + marks.length });
-  }, [throwCount, lastThrowKey, holeKey, throws, map, teePt]);
+  }, [throwCount, lastThrowKey, holeKey, throws, map, teePt, setFlight]);
   React.useEffect(() => {
     const token = Number(props.scoreFlight) || 0;
     if (token === scoreFlightRef.current) return;
