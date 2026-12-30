@@ -146,6 +146,7 @@ export function searchCourses(courses, query, here = null, limit = 8) {
 export function matchSpokenCourse(transcript, courses, here = null) {
   const said = words(transcript);
   if (!said.length) return null;
+  const saidSet = new Set(said);
   const text = " " + said.join(" ") + " ";
   let best = [];
   let bestScore = 0;
@@ -155,7 +156,7 @@ export function matchSpokenCourse(transcript, courses, here = null) {
     const distinct = nameWords.filter((word) => !STOP.has(word) && word.length >= 3);
     let score = 0;
     if (text.includes(" " + nameWords.join(" ") + " ") && (distinct.length || nameWords.length >= 2)) score = 10 + nameWords.length;
-    else if (distinct.length >= 2 && distinct.every((word) => said.includes(word))) score = 5 + distinct.length;
+    else if (distinct.length >= 2 && distinct.every((word) => saidSet.has(word))) score = 5 + distinct.length;
     else if (distinct.length === 1 && distinct[0].length >= 4 && text.includes(" at " + distinct[0] + " ")) score = 4;
     if (!score) continue;
     if (score > bestScore) { best = [course]; bestScore = score; } else if (score === bestScore) best.push(course);

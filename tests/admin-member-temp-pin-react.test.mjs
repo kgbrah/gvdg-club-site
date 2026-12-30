@@ -18,9 +18,7 @@ test('admin member temporary PIN display is rendered by React from direct create
   assert.match(membersController, /adminMembersQuietRefresh = true/);
   assert.doesNotMatch(showTempPin, /publishAdminState\('memberTempPin'/);
   assert.doesNotMatch(showTempPin, /amTempPin|textContent|appendChild|style\.cssText|createElement|elx\(|addEventListener|classList/);
-  assert.match(main, /import \{ AdminMembersList, AdminMemberTempPin, AdminMembershipApplications \} from "\.\/members-list\.js"/);
-  assert.match(main, /const memberTempPinMount = document\.getElementById\("adminMemberTempPinReactApp"\)/);
-  assert.match(main, /createRoot\(memberTempPinMount\)\.render\(h\(AdminMemberTempPin\)\)/);
+  assert.match(main, /id: "adminMemberTempPinReactApp", load: \(\) => import\("\.\/members-list\.js"\)\.then\(\(m\) => m\.AdminMemberTempPin\)/);
   assert.match(membersList, /export function AdminMemberTempPin/);
   assert.doesNotMatch(membersList, /currentAdminState\("memberTempPin"|admin-state-store|function currentTempPinState/);
   assert.match(membersList, /gvdg:admin-member-temp-pin/);

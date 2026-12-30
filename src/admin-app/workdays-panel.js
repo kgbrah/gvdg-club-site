@@ -17,14 +17,16 @@ const RADIUS_OPTIONS = [
   ["5280", "5,280 ft (1 mile)"],
 ];
 
+const EASTERN_DAY_FORMAT = new Intl.DateTimeFormat("en-US", {
+  timeZone: CLUB_TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
 function easternToday() {
   try {
-    const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone: CLUB_TIME_ZONE,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).formatToParts(new Date());
+    const parts = EASTERN_DAY_FORMAT.formatToParts(new Date());
     const get = (type) => parts.find((p) => p.type === type)?.value || "";
     const ymd = `${get("year")}-${get("month")}-${get("day")}`;
     return /^\d{4}-\d{2}-\d{2}$/.test(ymd) ? ymd : new Date().toISOString().slice(0, 10);

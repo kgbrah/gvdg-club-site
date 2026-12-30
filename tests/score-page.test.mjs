@@ -140,7 +140,7 @@ test('score app imports the controller without a score-legacy shim', () => {
   const main = scoreMainSource();
   const html = readFileSync('score.html', 'utf8');
   const controller = readFileSync('src/score-app/score-controller.js', 'utf8');
-  assert.match(main, /from "\.\/score-controller\.js"/);
+  assert.match(main, /import\("\.\/score-controller\.js"\)/);
   assert.equal(existsSync('src/score-app/score-controller.js'), true);
   assert.equal(existsSync('src/score-app/score-legacy.js'), false);
   assert.doesNotMatch(html, /matchplay-colors\.js/);
@@ -273,11 +273,12 @@ test('score auth screens are React-owned without legacy DOM fallbacks', () => {
   const legacy = scoreControllerAuthSource();
   const controller = scoreControllerSource();
   assert.match(controller, /renderScoreBody\('auth', props\)/);
+  const status = scoreStatusSource();
   assert.match(main, /ScoreAuthFlow/);
   assert.match(auth, /function OpenPlayView\(props\)/);
   assert.match(auth, /Play without an account/);
-  assert.match(auth, /Apply for a club login/);
-  assert.match(auth, /gvdg-members\.html#apply/);
+  assert.match(status, /Apply for a club login/);
+  assert.match(status, /gvdg-members\.html#apply/);
   assert.match(auth, /mode === "openPlay"/);
   assert.match(controller, /\/rounds\/open-play/);
   assert.match(controller, /openPlayAvailable: MODE !== 'event'/);
@@ -1359,8 +1360,8 @@ test('score weather strip is React-owned without legacy DOM replacement', () => 
   const scorecard = scorecardViewSource();
   const weather = scoreWeatherSource();
   const sharedWeather = readFileSync('src/shared/weather-model.js', 'utf8');
-  assert.match(scorecard, /import \{ WeatherStrip \} from "\.\/weather-strip\.js"/);
-  assert.match(scorecard, /h\(WeatherStrip, \{ compact: true, key: "weather"/);
+  assert.match(scorecard, /React\.lazy\(\(\) => import\("\.\/weather-strip\.js"\)\.then\(\(m\) => \(\{ default: m\.WeatherStrip \}\)\)\)/);
+  assert.match(scorecard, /h\(WeatherStrip, \{ compact: true, scorecard: true/);
   assert.match(controller, /extrasChanged\) renderHole\(\); return;/);
   assert.match(scoreViewModelSource(), /weather: state\.weather/);
   assert.match(weather, /export function WeatherStrip\(props\)/);

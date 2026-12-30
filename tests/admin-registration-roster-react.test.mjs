@@ -53,9 +53,7 @@ test('admin registration roster is rendered by React from direct loader events',
   assert.match(registrationController, /gvdg:admin-registration-manual-player-add-request/);
   assert.match(registrationController, /rgAddManualPlayerFromReact\(event\.detail \|\| \{\}\)/);
   assert.doesNotMatch(`${html}\n${registrationController}`, /\$\('rgPlayerAdd'\)\.addEventListener/);
-  assert.match(main, /import \{ AdminRegistrationPanel \} from "\.\/registration-panel\.js"/);
-  assert.match(main, /const registrationMount = document\.getElementById\("adminRegistrationReactApp"\)/);
-  assert.match(main, /createRoot\(registrationMount\)\.render\(h\(AdminRegistrationPanel\)\)/);
+  assert.match(main, /id: "adminRegistrationReactApp", load: \(\) => import\("\.\/registration-panel\.js"\)\.then\(\(m\) => m\.AdminRegistrationPanel\)/);
   assert.match(panel, /import \{ AdminRegistrationManualPlayerForm \} from "\.\/registration-manual-player-form\.js"/);
   assert.match(panel, /import \{ AdminRegistrationRoster \} from "\.\/registration-roster\.js"/);
   assert.match(panel, /h\(AdminRegistrationManualPlayerForm/);

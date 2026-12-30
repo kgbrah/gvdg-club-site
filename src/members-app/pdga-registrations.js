@@ -5,9 +5,10 @@ import { KarmaChip } from "../shared/karma.js";
 
 import { AddToCalendarButton } from "../shared/add-to-calendar.js";
 import { calendarEventFromPdgaRegistration, dateRangeText } from "../shared/event-calendar.js";
-import { PdgaCredit, PdgaLink } from "../shared/pdga-credit.js";
-import { OnDemandPdgaLiveDrawer, extractPdgaEventId } from "../shared/pdga-live-panel.js";
+import { PdgaCredit, PdgaLink, extractPdgaEventId } from "../shared/pdga-credit.js";
 import { resolveApiBase } from "../shared/api-base.js";
+
+const OnDemandPdgaLiveDrawer = React.lazy(() => import("../shared/pdga-live-panel.js").then((m) => ({ default: m.OnDemandPdgaLiveDrawer })));
 
 const h = React.createElement;
 const TIERS = { L: "League", NT: "National Tour", M: "Major", ES: "Elite Series", XM: "Major" };
@@ -75,13 +76,12 @@ export function PdgaRegistrationCard({ event, mine = false }) {
       h("a", { className: "passkey-btn", href: event.url, key: "pdga", rel: "noopener noreferrer", target: "_blank" }, "PDGA page"),
       h(AddToCalendarButton, { item: calendarEventFromPdgaRegistration(event), key: "cal" }),
     ]),
-    liveId ? h(OnDemandPdgaLiveDrawer, {
+    liveId ? h(React.Suspense, { fallback: null, key: "live" }, h(OnDemandPdgaLiveDrawer, {
       apiBase: resolveApiBase(),
       eventId: liveId,
       pdgaUrl: event.url,
       division: event.division || "",
-      key: "live",
-    }) : null,
+    })) : null,
   ]);
 }
 

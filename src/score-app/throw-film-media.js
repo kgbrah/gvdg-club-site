@@ -237,3 +237,34 @@ export function makeRecorder(stream, mime, bitrate) {
     return new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
   }
 }
+
+export function clipsForStanding(clips, standing, generation) {
+  const names = new Set();
+  function add(value) {
+    const name = String(value || "").trim().toLowerCase().replace(/\s+\(you\)$/i, "");
+    if (name) names.add(name);
+  }
+  add(standing && standing.name);
+  add(standing && standing.label);
+  const members = standing && Array.isArray(standing.members) ? standing.members : [];
+  members.forEach(add);
+  const playerIndexes = standing?.clipPlayerIndexes ?? standing?.playerIndexes ?? [];
+  const indexes = new Set(playerIndexes.map(Number));
+  return (Array.isArray(clips) ? clips : []).filter((clip) => {
+    if (!clip || !clip.mediaPath) return false;
+    if (clip.generation) {
+      return clip.generation === generation && clip.playerIndex != null && indexes.has(Number(clip.playerIndex));
+    }
+    if (Array.isArray(standing?.clipPlayerIndexes)) return false;
+    const name = String(clip.playerName || "").trim().toLowerCase();
+    if (clip.playerIndex != null && indexes.size && !indexes.has(Number(clip.playerIndex))) return false;
+    return Boolean(name) && names.has(name);
+  });
+}
+
+export function filmPlaceLabel(hole, putting) {
+  if (!putting) return "Hole " + (hole && hole.hole) + " throw";
+  const distance = Number(hole && (hole.distance_ft != null ? hole.distance_ft : hole.distanceFt));
+  if (Number.isFinite(distance) && distance > 0) return distance + " ft putt";
+  return "Station " + (hole && hole.hole) + " putt";
+}

@@ -2,11 +2,11 @@ import React from "react";
 
 import { useSettledWhileLoading } from "../shared/settled-state.js";
 
-import { AdminLiveRounds } from "./live-rounds-panel.js";
 import { eventConfig, isPutting, layoutLabel, normalizeConfig, playableEvents } from "./scoring-model.js";
-import { PdgaResults } from "./tournament-panel.js";
 import { PdgaCredit } from "../shared/pdga-credit.js";
 
+const AdminLiveRounds = React.lazy(() => import("./live-rounds-panel.js").then((m) => ({ default: m.AdminLiveRounds })));
+const PdgaResults = React.lazy(() => import("./tournament-panel.js").then((m) => ({ default: m.PdgaResults })));
 const AdminScoringLeaderboard = React.lazy(() => import("./scoring-scorecard.js").then((m) => ({ default: m.AdminScoringLeaderboard })));
 const AdminScoringOverride = React.lazy(() => import("./scoring-scorecard.js").then((m) => ({ default: m.AdminScoringOverride })));
 const AdminScoringScorecard = React.lazy(() => import("./scoring-scorecard.js").then((m) => ({ default: m.AdminScoringScorecard })));
@@ -426,7 +426,7 @@ export function AdminScoringPanel() {
   const pdgaResults = selected && selected.pdga_event_id && isFinal;
 
   return h("div", { className: "admin-scoring-card", "data-react-admin-scoring": state.status }, [
-    h(AdminLiveRounds, { key: "casual-rounds" }),
+    h(React.Suspense, { fallback: null, key: "casual-rounds" }, h(AdminLiveRounds)),
     h("div", { className: "admin-scoring-card-block", key: "events" }, h(EventSelector, { eventsState: eventsView, selectedId: state.eventId })),
     state.status === "loading" ? h("p", { className: "al-note", key: "loading", role: "status" }, "Loading live scoring…") : null,
     state.status === "error" ? h("p", { className: "al-note err", key: "error", role: "alert" }, state.message || "Unable to load live scoring.") : null,
@@ -438,7 +438,7 @@ export function AdminScoringPanel() {
       ? h(React.Suspense, { fallback: null, key: `d1-results-${state.eventId}` }, h(AdminEventResultsTable, { eventId: state.eventId }))
       : null,
     pdgaResults ? h("div", { className: "admin-scoring-card-block", key: `pdga-results-${state.eventId}`, "data-admin-results-pdga": "" }, [
-      h(PdgaResults, { eventId: state.eventId, key: "rows" }),
+      h(React.Suspense, { fallback: null, key: "rows" }, h(PdgaResults, { eventId: state.eventId })),
       h(PdgaCredit, { key: "credit" }),
     ]) : null,
   ]);

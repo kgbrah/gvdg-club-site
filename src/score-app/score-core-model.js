@@ -384,17 +384,17 @@ export function holeHasConflict(state, hole) {
 
 export function isMatchDormie(state) {
   if (!isMatchplayScoring(state) || !state.snap || !Array.isArray(state.snap.standings)) return false;
-  const cardTargets = scoreRows(state).map((row) => row.targetId || ("player:" + row.index));
-  const standings = cardTargets.length
-    ? state.snap.standings.filter((standing) => standing && cardTargets.includes(standing.targetId))
+  const cardTargetSet = new Set(scoreRows(state).map((row) => row.targetId || ("player:" + row.index)));
+  const standings = cardTargetSet.size
+    ? state.snap.standings.filter((standing) => standing && cardTargetSet.has(standing.targetId))
     : state.snap.standings;
   return standings.some((standing) => standing && standing.match && standing.match.dormie);
 }
 
 export function matchStatusText(state) {
   if (!isMatchplayScoring(state) || !state.snap || !Array.isArray(state.snap.standings)) return "";
-  const cardTargets = scoreRows(state).map((row) => row.targetId || ("player:" + row.index));
-  const rows = state.snap.standings.filter((standing) => cardTargets.indexOf(standing.targetId) >= 0);
+  const cardTargetSet = new Set(scoreRows(state).map((row) => row.targetId || ("player:" + row.index)));
+  const rows = state.snap.standings.filter((standing) => cardTargetSet.has(standing.targetId));
   const leader = rows.find((standing) => standing.match && (standing.match.outcome === "leading" || standing.match.outcome === "won"));
   const draw = rows.find((standing) => standing.match && standing.match.outcome === "draw");
   const withMatch = leader || draw || rows.find((standing) => standing.match && standing.match.status);

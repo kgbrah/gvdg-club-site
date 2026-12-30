@@ -27,10 +27,8 @@ test('admin product creation form and upload preview are rendered by React from 
   assert.doesNotMatch(`${html}\n${shopController}`, /\$\('adminProductForm'\)\.addEventListener|\$\('psImageFile'\)\.addEventListener|\$\('psImage'\)\.addEventListener/);
   assert.match(shopController, /adminApi\('\/admin\/shop\/products', \{ method: 'POST', body \}\)/);
   assert.match(shopController, /gvdg:admin-product-create-result/);
-  assert.match(main, /import \{ AdminProductForm \} from "\.\/product-form\.js"/);
-  assert.match(main, /import \{ AdminProductsList \} from "\.\/products-list\.js"/);
-  assert.match(main, /const productFormMount = document\.getElementById\("adminProductFormReactApp"\)/);
-  assert.match(main, /createRoot\(productFormMount\)\.render\(h\(AdminProductForm\)\)/);
+  assert.match(main, /id: "adminProductsListReactApp", load: \(\) => import\("\.\/products-list\.js"\)\.then\(\(m\) => m\.AdminProductsList\)/);
+  assert.match(main, /id: "adminProductFormReactApp", load: \(\) => import\("\.\/product-form\.js"\)\.then\(\(m\) => m\.AdminProductForm\)/);
   assert.match(productForm, /export function AdminProductForm/);
   assert.match(productForm, /data-react-admin-product-form/);
   assert.match(productForm, /useCameraMode/);

@@ -91,10 +91,13 @@ export function VoiceFill(props) {
         },
         method: "POST",
       });
-      const data = await response.json().catch(() => null);
-      if (!response.ok || !data) {
+      if (!response.ok) {
         setNote(failureNote(response.status));
-        setPhase("idle");
+        return;
+      }
+      const data = await response.json().catch(() => null);
+      if (!data) {
+        setNote(failureNote(response.status));
         return;
       }
       const fields = data.fields && typeof data.fields === "object" ? data.fields : {};
@@ -105,8 +108,9 @@ export function VoiceFill(props) {
         : "Heard \"" + heard + "\", but nothing mapped onto the form. Fix it by hand or try again.");
     } catch {
       setNote("Network hiccup. The form was not changed.");
+    } finally {
+      setPhase("idle");
     }
-    setPhase("idle");
   }
 
   function stop() {

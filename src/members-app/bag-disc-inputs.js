@@ -9,6 +9,10 @@ import { clockSeconds } from "../shared/voice-clip.js";
 const h = React.createElement;
 const LIMIT = 20;
 
+function matchesChoice(choice, key) {
+  return !key || discChoiceKey(choice).includes(key);
+}
+
 export function BagDiscChoice({ label, name, value, options, onChange, required }) {
   const id = React.useId();
   const input = React.useRef(null);
@@ -19,7 +23,7 @@ export function BagDiscChoice({ label, name, value, options, onChange, required 
   const [activeIndex, setActiveIndex] = React.useState(-1);
   const key = discChoiceKey(query);
   const valueKey = discChoiceKey(value);
-  const matches = options.filter((choice) => !key || discChoiceKey(choice).includes(key)).slice(0, LIMIT);
+  const matches = options.filter((choice) => matchesChoice(choice, key)).slice(0, LIMIT);
   const custom = !value.trim() || !valueKey || !options.some((choice) => discChoiceKey(choice) === valueKey);
   const entries = matches.map((choice) => ({ label: choice, value: choice, key: choice }));
   if (custom) entries.push({

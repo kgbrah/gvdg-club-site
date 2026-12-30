@@ -29,11 +29,8 @@ test('admin shop inventory and order controls are rendered by React from request
   assert.match(shopController, /adminLoadOrders\(event\.detail \|\| \{\}\)/);
   assert.doesNotMatch(`${html}\n${shopController}`, /\$\('psInvSort'\)\.addEventListener|\$\('psInvStatus'\)\.addEventListener|\$\('ordStatusFilter'\)\.addEventListener|\$\('ordRefresh'\)\.addEventListener/);
 
-  assert.match(main, /import \{ AdminOrderControls, AdminProductInventoryControls \} from "\.\/shop-controls\.js"/);
-  assert.match(main, /const productInventoryControlsMount = document\.getElementById\("adminProductInventoryControlsReactApp"\)/);
-  assert.match(main, /createRoot\(productInventoryControlsMount\)\.render\(h\(AdminProductInventoryControls\)\)/);
-  assert.match(main, /const orderControlsMount = document\.getElementById\("adminOrderControlsReactApp"\)/);
-  assert.match(main, /createRoot\(orderControlsMount\)\.render\(h\(AdminOrderControls\)\)/);
+  assert.match(main, /id: "adminProductInventoryControlsReactApp", load: \(\) => import\("\.\/shop-controls\.js"\)\.then\(\(m\) => m\.AdminProductInventoryControls\)/);
+  assert.match(main, /id: "adminOrderControlsReactApp", load: \(\) => import\("\.\/shop-controls\.js"\)\.then\(\(m\) => m\.AdminOrderControls\)/);
 
   assert.match(shopControls, /export function AdminProductInventoryControls/);
   assert.match(shopControls, /export function AdminOrderControls/);

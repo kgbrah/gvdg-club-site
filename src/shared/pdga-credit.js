@@ -24,6 +24,13 @@ export function pdgaPlayerHistoryHref(pdgaNumber) {
   return number ? `${PDGA_HOME}/player/${number}/history` : "";
 }
 
+export function extractPdgaEventId(eventId, pdgaUrl) {
+  const numeric = Number(eventId);
+  if (Number.isInteger(numeric) && numeric > 0) return numeric;
+  const match = String(pdgaUrl || "").match(/pdga\.com\/(?:tour|live)\/event\/([1-9]\d{0,7})(?:[/?#]|$)/i);
+  return match ? Number(match[1]) : null;
+}
+
 export function pdgaEventHref(eventId) {
   const id = String(eventId ?? "").replace(/\D/g, "");
   return id ? `${PDGA_HOME}/tour/event/${id}` : "";

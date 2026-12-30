@@ -34,7 +34,11 @@ export async function transcribeClip(blob, type, { signal } = {}) {
   } catch {
     return { ok: false, transcript: "", status: 0, code: "network" };
   }
+  if (!response.ok) {
+    const errData = await response.json().catch(() => null);
+    return { ok: false, transcript: "", status: response.status, code: typeof errData?.error === "string" ? errData.error : "" };
+  }
   const data = await response.json().catch(() => null);
   const transcript = typeof data?.transcript === "string" ? data.transcript : "";
-  return { ok: response.ok && Boolean(transcript), transcript, status: response.status, code: typeof data?.error === "string" ? data.error : "" };
+  return { ok: Boolean(transcript), transcript, status: response.status, code: typeof data?.error === "string" ? data.error : "" };
 }

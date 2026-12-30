@@ -24,9 +24,7 @@ test('admin data archive export controls are rendered by React from request even
   assert.match(dataArchiveController, /gvdg:admin-data-archive-export-run-request/);
   assert.match(dataArchiveController, /adminRunArchiveExportFromReact\(event\.detail \|\| \{\}, deps\)/);
   assert.doesNotMatch(html, /\$\('dxRunExport'\)\.addEventListener/);
-  assert.match(main, /import \{ AdminDataArchiveExportControls \} from "\.\/data-archive-export-controls\.js"/);
-  assert.match(main, /const dataArchiveExportControlsMount = document\.getElementById\("adminDataArchiveExportControlsReactApp"\)/);
-  assert.match(main, /createRoot\(dataArchiveExportControlsMount\)\.render\(h\(AdminDataArchiveExportControls\)\)/);
+  assert.match(main, /id: "adminDataArchiveExportControlsReactApp", load: \(\) => import\("\.\/data-archive-export-controls\.js"\)\.then\(\(m\) => m\.AdminDataArchiveExportControls\)/);
   assert.match(controls, /export function AdminDataArchiveExportControls/);
   assert.match(controls, /data-react-admin-data-archive-export-controls/);
   assert.match(controls, /useDataArchiveDestinationsState/);

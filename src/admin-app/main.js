@@ -5,32 +5,18 @@ import { createRoot } from "react-dom/client";
 import { AdminDialogs } from "./admin-dialogs.js";
 import { AdminAuthGate } from "./auth-gate.js";
 import { AdminFundraiserForm, AdminLeagueForm, AdminMeetingForm } from "./club-content-forms.js";
-import { AdminLeagueNightForm } from "./league-night-form.js";
 import { AdminFundraisersList, AdminLeaguesList, AdminMeetingsList } from "./club-content-lists.js";
 import { AdminCourseForm } from "./course-form.js";
 import { AdminCoursesList } from "./courses-list.js";
-import { AdminDataArchiveDestinationForm } from "./data-archive-destination-form.js";
-import { AdminDataArchiveExportControls } from "./data-archive-export-controls.js";
-import { AdminDataArchiveDestinationsList, AdminDataArchiveExportResult } from "./data-archive-destinations-list.js";
-import { AdminEventForm } from "./event-form.js";
 import { AdminEventsList } from "./events-list.js";
 import { AdminImportCandidatesList } from "./import-candidates-list.js";
 import { AdminImportControls } from "./import-controls.js";
-import { AdminLayoutsManager } from "./layouts-manager.js";
-import { AdminMemberForm } from "./member-form.js";
 import { AdminMessage } from "./message.js";
-import { AdminMembersList, AdminMemberTempPin, AdminMembershipApplications } from "./members-list.js";
 import { AdminMorePage } from "./more-page.js";
 import { AdminNavigation } from "./navigation.js";
 import { AdminOrdersList } from "./orders-list.js";
 import { AdminPageChrome } from "./page-chrome.js";
 import { AdminPaneVisibility } from "./pane-visibility.js";
-import { AdminProductForm } from "./product-form.js";
-import { AdminProductsList } from "./products-list.js";
-import { AdminRegistrationPanel } from "./registration-panel.js";
-import { AdminScoringPanel } from "./scoring-panel.js";
-import { AdminOrderControls, AdminProductInventoryControls } from "./shop-controls.js";
-import { AdminTeeSignReviewControls, AdminTeeSignReviewList } from "./tee-sign-review.js";
 import { AdminTodayDashboard } from "./today-dashboard.js";
 import { AdminWalletAdjustmentForm } from "./wallet-form.js";
 import { AdminWalletRecentList } from "./wallet-recent-list.js";
@@ -56,23 +42,52 @@ function paneKey(tab) {
   return row ? (row.pane || row.key) : String(tab || "");
 }
 
-function mountLazyPane(elementId, targetPane, loader) {
-  const mount = document.getElementById(elementId);
-  if (!mount) return;
+function mountLazyTab(targetPane, mounts, { replayEvents = [], wakeEvents = [] } = {}) {
+  const resolved = mounts
+    .map((entry) => ({ ...entry, mount: document.getElementById(entry.id) }))
+    .filter((entry) => entry.mount);
+  if (!resolved.length) return;
+  const buffered = new Map();
+  const listeners = [];
   let started = false;
+  const cleanupListeners = () => {
+    window.removeEventListener("gvdg:admin-active-tab", onTab);
+    for (const [name, fn] of listeners) window.removeEventListener(name, fn);
+    listeners.length = 0;
+  };
   const activate = () => {
     if (started) return;
     started = true;
-    window.removeEventListener("gvdg:admin-active-tab", onTab);
-    void loader().then((Component) => {
-      createRoot(mount).render(h(Component));
+    void Promise.all(resolved.map((entry) => entry.load().then((Component) => ({ ...entry, Component })))).then((loaded) => {
+      cleanupListeners();
+      for (const entry of loaded) {
+        flushSync(() => createRoot(entry.mount).render(h(entry.Component)));
+      }
+      for (const [name, detail] of buffered.entries()) {
+        window.dispatchEvent(new CustomEvent(name, { detail }));
+      }
+      buffered.clear();
     }).catch(() => { started = false; });
   };
   const onTab = (event) => {
     if (paneKey(event.detail?.tab) === targetPane) activate();
   };
   window.addEventListener("gvdg:admin-active-tab", onTab);
+  const wakeSet = new Set(wakeEvents);
+  for (const name of new Set([...replayEvents, ...wakeEvents])) {
+    const fn = (event) => {
+      buffered.delete(name);
+      buffered.set(name, event.detail);
+      if (wakeSet.has(name)) activate();
+    };
+    listeners.push([name, fn]);
+    window.addEventListener(name, fn);
+  }
   if (paneKey(currentAdminActiveTab()) === targetPane) activate();
+}
+
+function mountLazyPane(elementId, targetPane, loader) {
+  mountLazyTab(targetPane, [{ id: elementId, load: loader }]);
 }
 
 const pageChromeMount = document.getElementById("adminReactPageChromeApp");
@@ -120,10 +135,20 @@ if (moreMount) {
   flushSync(() => createRoot(moreMount).render(h(AdminMorePage)));
 }
 
-const eventFormMount = document.getElementById("adminEventFormReactApp");
-if (eventFormMount) {
-  flushSync(() => createRoot(eventFormMount).render(h(AdminEventForm)));
-}
+mountLazyTab("create", [
+  { id: "adminEventFormReactApp", load: () => import("./event-form.js").then((m) => m.AdminEventForm) },
+], {
+  replayEvents: [
+    "gvdg:admin-courses-list",
+    "gvdg:admin-leagues-list",
+    "gvdg:admin-event-form-layouts",
+    "gvdg:admin-events-list",
+    "gvdg:admin-event-save-result",
+    "gvdg:admin-event-form-edit",
+    "gvdg:admin-event-form-reset",
+  ],
+  wakeEvents: ["gvdg:admin-event-form-edit"],
+});
 
 mountLazyPane("adminDonationsReactApp", "donations", () => import("./donations-panel.js").then((m) => m.AdminDonationsPanel));
 mountLazyPane("adminSheetImportReactApp", "sheets", () => import("./sheet-import-panel.js").then((m) => m.AdminSheetImport));
@@ -148,37 +173,53 @@ if (courseFormMount) {
   flushSync(() => createRoot(courseFormMount).render(h(AdminCourseForm)));
 }
 
-const layoutsMount = document.getElementById("adminLayoutsReactApp");
-if (layoutsMount) {
-  flushSync(() => createRoot(layoutsMount).render(h(AdminLayoutsManager)));
-}
+mountLazyTab("layouts", [
+  { id: "adminLayoutsReactApp", load: () => import("./layouts-manager.js").then((m) => m.AdminLayoutsManager) },
+], {
+  replayEvents: [
+    "gvdg:admin-courses-list",
+    "gvdg:admin-course-layouts-state",
+    "gvdg:admin-course-layouts-action-result",
+  ],
+});
 
 mountLazyPane("adminCourseHealthReactApp", "course-health", () => import("./course-health.js").then((m) => m.AdminCourseHealth));
 
-const scoringMount = document.getElementById("adminScoringReactApp");
-if (scoringMount) {
-  flushSync(() => createRoot(scoringMount).render(h(AdminScoringPanel)));
-}
+mountLazyTab("scoring", [
+  { id: "adminScoringReactApp", load: () => import("./scoring-panel.js").then((m) => m.AdminScoringPanel) },
+], {
+  replayEvents: [
+    "gvdg:admin-scoring-action-result",
+    "gvdg:admin-scoring-events-state",
+    "gvdg:admin-scoring-state",
+  ],
+});
 
-const teeSignReviewControlsMount = document.getElementById("adminTeeSignReviewControlsReactApp");
-if (teeSignReviewControlsMount) {
-  flushSync(() => createRoot(teeSignReviewControlsMount).render(h(AdminTeeSignReviewControls)));
-}
-
-const teeSignReviewMount = document.getElementById("adminTeeSignReviewReactApp");
-if (teeSignReviewMount) {
-  flushSync(() => createRoot(teeSignReviewMount).render(h(AdminTeeSignReviewList)));
-}
+mountLazyTab("tee-signs", [
+  { id: "adminTeeSignReviewControlsReactApp", load: () => import("./tee-sign-review.js").then((m) => m.AdminTeeSignReviewControls) },
+  { id: "adminTeeSignReviewReactApp", load: () => import("./tee-sign-review.js").then((m) => m.AdminTeeSignReviewList) },
+], {
+  replayEvents: [
+    "gvdg:admin-tee-sign-review-action-result",
+    "gvdg:admin-tee-sign-review",
+  ],
+});
 
 const leagueFormMount = document.getElementById("adminLeagueFormReactApp");
 if (leagueFormMount) {
   flushSync(() => createRoot(leagueFormMount).render(h(AdminLeagueForm)));
 }
 
-const leagueNightFormMount = document.getElementById("adminLeagueNightFormReactApp");
-if (leagueNightFormMount) {
-  flushSync(() => createRoot(leagueNightFormMount).render(h(AdminLeagueNightForm)));
-}
+mountLazyTab("leagues-mgmt", [
+  { id: "adminLeagueNightFormReactApp", load: () => import("./league-night-form.js").then((m) => m.AdminLeagueNightForm) },
+], {
+  replayEvents: [
+    "gvdg:admin-courses-list",
+    "gvdg:admin-leagues-list",
+    "gvdg:admin-event-form-layouts",
+    "gvdg:admin-league-night-result",
+  ],
+});
 
 const leaguesListMount = document.getElementById("adminLeaguesListReactApp");
 if (leaguesListMount) {
@@ -209,45 +250,41 @@ if (meetingsListMount) {
   flushSync(() => createRoot(meetingsListMount).render(h(AdminMeetingsList)));
 }
 
-const membershipApplicationsMount = document.getElementById("adminMemberApplicationsReactApp");
-if (membershipApplicationsMount) {
-  flushSync(() => createRoot(membershipApplicationsMount).render(h(AdminMembershipApplications)));
-}
+mountLazyTab("members", [
+  { id: "adminMemberApplicationsReactApp", load: () => import("./members-list.js").then((m) => m.AdminMembershipApplications) },
+  { id: "adminMembersListReactApp", load: () => import("./members-list.js").then((m) => m.AdminMembersList) },
+  { id: "adminMemberFormReactApp", load: () => import("./member-form.js").then((m) => m.AdminMemberForm) },
+  { id: "adminMemberTempPinReactApp", load: () => import("./members-list.js").then((m) => m.AdminMemberTempPin) },
+], {
+  replayEvents: [
+    "gvdg:admin-member-temp-pin",
+    "gvdg:admin-membership-action-result",
+    "gvdg:admin-membership-applications",
+    "gvdg:admin-members-list",
+    "gvdg:admin-member-create-result",
+  ],
+});
 
-const membersListMount = document.getElementById("adminMembersListReactApp");
-if (membersListMount) {
-  flushSync(() => createRoot(membersListMount).render(h(AdminMembersList)));
-}
+mountLazyTab("shop", [
+  { id: "adminProductsListReactApp", load: () => import("./products-list.js").then((m) => m.AdminProductsList) },
+  { id: "adminProductFormReactApp", load: () => import("./product-form.js").then((m) => m.AdminProductForm) },
+  { id: "adminProductInventoryControlsReactApp", load: () => import("./shop-controls.js").then((m) => m.AdminProductInventoryControls) },
+], {
+  replayEvents: [
+    "gvdg:admin-product-save-result",
+    "gvdg:admin-products-list",
+    "gvdg:admin-product-create-result",
+    "gvdg:admin-product-repeat",
+    "gvdg:admin-product-read-result",
+  ],
+  wakeEvents: ["gvdg:admin-product-repeat"],
+});
 
-const memberFormMount = document.getElementById("adminMemberFormReactApp");
-if (memberFormMount) {
-  flushSync(() => createRoot(memberFormMount).render(h(AdminMemberForm)));
-}
-
-const memberTempPinMount = document.getElementById("adminMemberTempPinReactApp");
-if (memberTempPinMount) {
-  flushSync(() => createRoot(memberTempPinMount).render(h(AdminMemberTempPin)));
-}
-
-const productsListMount = document.getElementById("adminProductsListReactApp");
-if (productsListMount) {
-  flushSync(() => createRoot(productsListMount).render(h(AdminProductsList)));
-}
-
-const productFormMount = document.getElementById("adminProductFormReactApp");
-if (productFormMount) {
-  flushSync(() => createRoot(productFormMount).render(h(AdminProductForm)));
-}
-
-const productInventoryControlsMount = document.getElementById("adminProductInventoryControlsReactApp");
-if (productInventoryControlsMount) {
-  flushSync(() => createRoot(productInventoryControlsMount).render(h(AdminProductInventoryControls)));
-}
-
-const orderControlsMount = document.getElementById("adminOrderControlsReactApp");
-if (orderControlsMount) {
-  flushSync(() => createRoot(orderControlsMount).render(h(AdminOrderControls)));
-}
+mountLazyTab("orders", [
+  { id: "adminOrderControlsReactApp", load: () => import("./shop-controls.js").then((m) => m.AdminOrderControls) },
+], {
+  replayEvents: ["gvdg:admin-orders-list"],
+});
 
 const ordersListMount = document.getElementById("adminOrdersListReactApp");
 if (ordersListMount) {
@@ -269,32 +306,44 @@ mountLazyPane("adminCommunityReactApp", "review-queue", () => import("./communit
 mountLazyPane("adminMarketplaceReactApp", "marketplace", () => import("./marketplace-panel.js").then((m) => m.AdminMarketplacePanel));
 mountLazyPane("adminLostFoundReactApp", "lost-found", () => import("./lost-found-panel.js").then((m) => m.AdminLostFoundPanel));
 
-const dataArchiveDestinationFormMount = document.getElementById("adminDataArchiveDestinationFormReactApp");
-if (dataArchiveDestinationFormMount) {
-  flushSync(() => createRoot(dataArchiveDestinationFormMount).render(h(AdminDataArchiveDestinationForm)));
-}
-
-const dataArchiveDestinationsMount = document.getElementById("adminDataArchiveDestinationsReactApp");
-if (dataArchiveDestinationsMount) {
-  flushSync(() => createRoot(dataArchiveDestinationsMount).render(h(AdminDataArchiveDestinationsList)));
-}
-
-const dataArchiveExportControlsMount = document.getElementById("adminDataArchiveExportControlsReactApp");
-if (dataArchiveExportControlsMount) {
-  flushSync(() => createRoot(dataArchiveExportControlsMount).render(h(AdminDataArchiveExportControls)));
-}
-
-const dataArchiveExportResultMount = document.getElementById("adminDataArchiveExportResultReactApp");
-if (dataArchiveExportResultMount) {
-  flushSync(() => createRoot(dataArchiveExportResultMount).render(h(AdminDataArchiveExportResult)));
-}
+mountLazyTab("data-archive", [
+  { id: "adminDataArchiveDestinationFormReactApp", load: () => import("./data-archive-destination-form.js").then((m) => m.AdminDataArchiveDestinationForm) },
+  { id: "adminDataArchiveDestinationsReactApp", load: () => import("./data-archive-destinations-list.js").then((m) => m.AdminDataArchiveDestinationsList) },
+  { id: "adminDataArchiveExportControlsReactApp", load: () => import("./data-archive-export-controls.js").then((m) => m.AdminDataArchiveExportControls) },
+  { id: "adminDataArchiveExportResultReactApp", load: () => import("./data-archive-destinations-list.js").then((m) => m.AdminDataArchiveExportResult) },
+], {
+  replayEvents: [
+    "gvdg:admin-data-archive-destination-form-edit",
+    "gvdg:admin-data-archive-destination-save-result",
+    "gvdg:admin-data-archive-export-result",
+    "gvdg:admin-data-archive-export-run-result",
+  ],
+});
 
 mountLazyPane("adminAuditLogReactApp", "data-archive", () => import("./audit-log-panel.js").then((m) => m.AdminAuditLogPanel));
 
-const registrationMount = document.getElementById("adminRegistrationReactApp");
-if (registrationMount) {
-  flushSync(() => createRoot(registrationMount).render(h(AdminRegistrationPanel)));
-}
+mountLazyTab("registration", [
+  { id: "adminRegistrationReactApp", load: () => import("./registration-panel.js").then((m) => m.AdminRegistrationPanel) },
+], {
+  replayEvents: [
+    "gvdg:admin-registration-member-options",
+    "gvdg:admin-registration-assign-result",
+    "gvdg:admin-registration-ctp-add-result",
+    "gvdg:admin-registration-ace-pot",
+    "gvdg:admin-registration-ace-pot-action-result",
+    "gvdg:admin-registration-controls",
+    "gvdg:admin-registration-config-save-result",
+    "gvdg:admin-registration-manual-player-add-result",
+    "gvdg:admin-registration-members-list",
+    "gvdg:admin-registration-roster",
+    "gvdg:admin-registration-members-add-result",
+    "gvdg:admin-registration-credit-result",
+    "gvdg:admin-registration-ctp-credit-result",
+    "gvdg:admin-registration-ctps-list",
+    "gvdg:admin-registration-credits-list",
+    "gvdg:admin-tournament-changed",
+  ],
+});
 
 const crottsMount = document.getElementById("crottsReactApp");
 if (crottsMount) {

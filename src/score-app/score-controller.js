@@ -129,8 +129,13 @@ export function startScoreApp(options) {
         const timer = abort ? setTimeout(() => abort.abort(), opts.timeout) : null;
         try {
             const response = await fetch(API_BASE + url, { method: opts.method || 'GET', headers, body, cache: 'no-store', signal: abort?.signal });
+            const retryAfter = response.headers.get('Retry-After');
+            if (!response.ok) {
+                const errData = await response.json().catch(() => null);
+                return { ok: false, status: response.status, data: errData, retryAfter };
+            }
             const data = await response.json().catch(() => null);
-            return { ok: response.ok, status: response.status, data, retryAfter: response.headers.get('Retry-After') };
+            return { ok: true, status: response.status, data, retryAfter };
         } catch {
             return { ok: false, status: 0, data: null, neterr: true };
         } finally {

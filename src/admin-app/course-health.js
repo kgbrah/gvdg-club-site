@@ -39,10 +39,12 @@ function defaultWindow() {
   return { from: new Date(today.getTime() - 29 * 86_400_000).toISOString().slice(0, 10), to: today.toISOString().slice(0, 10) };
 }
 
+const MEDIUM_UTC_DATE_FORMAT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
+
 function dateLabel(raw) {
   if (typeof raw !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(raw)) return "";
   const date = new Date(raw.slice(0, 10) + "T12:00:00Z");
-  return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" }).format(date) : "";
+  return Number.isFinite(date.getTime()) ? MEDIUM_UTC_DATE_FORMAT.format(date) : "";
 }
 
 function optionNodes(labels) {
@@ -214,7 +216,7 @@ function TaskEditor({ base, token, task, onSaved, onClose, onLatest }) {
     } catch {
       if (!controller.signal.aborted) setStatus("The save could not be confirmed. Retry with the same details.");
     } finally {
-      if (!controller.signal.aborted) setBusy(false);
+      setBusy(false);
       if (active.current === controller) active.current = null;
     }
   }

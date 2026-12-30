@@ -70,8 +70,13 @@ function searchable(value) {
   return String(value || "").normalize("NFKD").replace(/\p{M}/gu, "").trim().toLowerCase();
 }
 
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 export function filterCoursesForPick(courses, query, range, origin, options = {}) {
   const q = searchable(query);
+  const tokenRes = q ? q.split(/\s+/).map((token) => new RegExp(escapeRegExp(token))) : [];
   const maxMiles = (COURSE_RANGES.find((option) => option.value === range) || COURSE_RANGES[0]).miles;
   const rows = (Array.isArray(courses) ? courses : []).map((course) => ({
     course,
@@ -82,10 +87,10 @@ export function filterCoursesForPick(courses, query, range, origin, options = {}
     if (options.coverage && options.coverage !== coverage) return false;
     if (options.favoritesOnly && !options.favoriteIds?.has(String(course.id))) return false;
     if (options.savedOnly && !options.savedIds?.has(String(course.id))) return false;
-    if (q) {
+    if (tokenRes.length) {
       const layouts = Array.isArray(course.layouts) ? course.layouts.map((layout) => layout.name).join(" ") : "";
       const hay = searchable([course.name, course.location, layouts].join(" "));
-      if (!q.split(/\s+/).every((token) => hay.includes(token))) return false;
+      if (!tokenRes.every((re) => re.test(hay))) return false;
     }
     if (maxMiles === Infinity || !origin) return true;
     return miles != null && miles <= maxMiles;

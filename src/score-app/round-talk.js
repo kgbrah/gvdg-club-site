@@ -267,11 +267,11 @@ export function RoundTalk({ inline, live, players, viewer, viewerName, karmaKeys
         headers: { ...authHeaders(), "Content-Type": "application/json" },
         method: "POST",
       });
-      const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         setNote(sendError(response.status));
         return;
       }
+      const data = await response.json().catch(() => ({}));
       const message = normalizeRoundMessage(data.message);
       if (message) setMessages((current) => mergeRoundMessages(current, [message]));
       setDraft("");

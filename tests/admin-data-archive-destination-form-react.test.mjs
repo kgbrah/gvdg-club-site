@@ -24,9 +24,7 @@ test('admin data archive destination form is rendered by React from request even
   assert.match(dataArchiveController, /gvdg:admin-data-archive-destination-save-request/);
   assert.match(dataArchiveController, /adminSaveDataArchiveEndpointFromReact\(event\.detail \|\| \{\}, deps\)/);
   assert.doesNotMatch(html, /\$\('dxEndpointForm'\)\.addEventListener|\$\('dxEndpointCancel'\)\.addEventListener/);
-  assert.match(main, /import \{ AdminDataArchiveDestinationForm \} from "\.\/data-archive-destination-form\.js"/);
-  assert.match(main, /const dataArchiveDestinationFormMount = document\.getElementById\("adminDataArchiveDestinationFormReactApp"\)/);
-  assert.match(main, /createRoot\(dataArchiveDestinationFormMount\)\.render\(h\(AdminDataArchiveDestinationForm\)\)/);
+  assert.match(main, /id: "adminDataArchiveDestinationFormReactApp", load: \(\) => import\("\.\/data-archive-destination-form\.js"\)\.then\(\(m\) => m\.AdminDataArchiveDestinationForm\)/);
   assert.match(destinationForm, /export function AdminDataArchiveDestinationForm/);
   assert.match(destinationForm, /formRef = React\.useRef\(null\)/);
   assert.match(destinationForm, /const \[notice, setNotice\] = React\.useState\(""\)/);

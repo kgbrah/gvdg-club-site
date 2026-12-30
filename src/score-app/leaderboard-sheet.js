@@ -6,7 +6,7 @@ import { displayMatchStatus } from "../shared/match-status.js";
 import { UDiscExportDetails } from "../shared/udisc-export.js";
 import { useAccessibleDialog } from "../shared/a11y.js";
 import { relText as formatStart, puttingScorecardMakes, strokeLabel } from "./score-view-model.js";
-import { clipsForStanding, HighlightClipList } from "./throw-film.js";
+import { clipsForStanding, HighlightClipList } from "./throw-film-gallery.js";
 
 const h = React.createElement;
 

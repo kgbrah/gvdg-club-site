@@ -52,18 +52,21 @@ export function pdgaEventTitle(value) {
   }).trim();
 }
 
+const UTC_YEAR_FORMAT = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", year: "numeric" });
+const EASTERN_YEAR_FORMAT = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric" });
+
 export function pdgaEventYear(event) {
   const match = String(event && event.date || "").match(/(\d{4})/);
   if (match) return match[1];
   const epoch = Number(event && event.epoch);
   if (Number.isFinite(epoch) && epoch > 0) {
-    return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", year: "numeric" }).format(new Date(epoch * 1000));
+    return UTC_YEAR_FORMAT.format(new Date(epoch * 1000));
   }
   return "Unknown";
 }
 
 export function pdgaCurrentYear(now = new Date()) {
-  return new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric" }).format(now);
+  return EASTERN_YEAR_FORMAT.format(now);
 }
 
 export function groupPdgaEventsByYear(events) {

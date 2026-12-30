@@ -285,9 +285,11 @@ export function MemberCommunityPage({ token }) {
   const [query, setQuery] = React.useState("");
   const [page, setPage] = React.useState({ profiles: [], more: false, offset: 0, status: "loading" });
   const [pending, setPending] = React.useState(false);
-  const [loadingMore, setLoadingMore] = React.useState(false);
+  const [loadingMoreId, setLoadingMoreId] = React.useState(0);
+  const loadingMore = loadingMoreId !== 0;
   const searchRef = React.useRef(null);
   const moreControllerRef = React.useRef(null);
+  const moreRequestRef = React.useRef(0);
   const [version, reload] = React.useReducer((value) => value + 1, 0);
   const valid = () => token === readMemberToken();
 
@@ -305,7 +307,8 @@ export function MemberCommunityPage({ token }) {
   React.useEffect(() => {
     moreControllerRef.current?.abort();
     moreControllerRef.current = null;
-    setLoadingMore(false);
+    moreRequestRef.current += 1;
+    setLoadingMoreId(0);
     const controller = new AbortController();
     const params = new URLSearchParams({ q: query, offset: "0" });
     setPage((current) => ({ ...current, status: "loading" }));
@@ -335,8 +338,9 @@ export function MemberCommunityPage({ token }) {
     if (loadingMore || !valid()) return;
     moreControllerRef.current?.abort();
     const controller = new AbortController();
+    const requestId = ++moreRequestRef.current;
     moreControllerRef.current = controller;
-    setLoadingMore(true);
+    setLoadingMoreId(requestId);
     try {
       const nextOffset = page.offset + 25;
       const params = new URLSearchParams({ q: query, offset: String(nextOffset) });
@@ -350,10 +354,8 @@ export function MemberCommunityPage({ token }) {
     } catch (failure) {
       if (failure?.name !== "AbortError" && valid()) setError("More profiles couldn’t load.");
     } finally {
-      if (moreControllerRef.current === controller) {
-        moreControllerRef.current = null;
-        setLoadingMore(false);
-      }
+      if (moreControllerRef.current === controller) moreControllerRef.current = null;
+      setLoadingMoreId((current) => (current === requestId ? 0 : current));
     }
   }
 

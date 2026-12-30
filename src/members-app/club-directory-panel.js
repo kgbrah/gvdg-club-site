@@ -147,8 +147,8 @@ export function MemberDirectoryPanel({ data }) {
     } catch (error) {
       setRatingError(error?.status === 429 ? "Rate limit reached — try again in a few minutes." : "PDGA ratings are unavailable right now.");
     } finally {
-      if (single) setLoadingSingle("");
-      else setLoadingBatch(false);
+      setLoadingSingle("");
+      setLoadingBatch(false);
     }
   }
 

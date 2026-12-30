@@ -4,7 +4,7 @@
 import React from "react";
 import { Camera, ImagePlus } from "lucide-react";
 
-import { CameraSheet } from "./camera-sheet.js";
+const CameraSheet = React.lazy(() => import("./camera-sheet.js").then((m) => ({ default: m.CameraSheet })));
 
 const h = React.createElement;
 export const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp,image/*";
@@ -81,13 +81,13 @@ export function useCameraCapture({ max, hint, mode, onFiles, chooseFiles }) {
     if (mode === "app") nativeCamera();
     else setOpen(true);
   }, [mode, nativeCamera]);
-  const sheet = open ? h(CameraSheet, {
-    hint, key: "camera-sheet", max,
+  const sheet = open ? h(React.Suspense, { fallback: null, key: "camera-sheet" }, h(CameraSheet, {
+    hint, max,
     onChooseFiles: chooseFiles ? () => { setOpen(false); chooseFiles(); } : null,
     onClose: () => setOpen(false),
     onDone: (files) => { setOpen(false); onFiles(files); },
     onNativeCamera: coarsePointer() ? () => { setOpen(false); nativeCamera(); } : null,
-  }) : null;
+  })) : null;
   return [start, sheet];
 }
 

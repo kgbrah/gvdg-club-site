@@ -2,12 +2,11 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { CircleHelp, Moon, Sun, Trophy, UsersRound } from "lucide-react";
 
-import { startScoreApp } from "./score-controller.js";
-import { ScoreAuthFlow, ApplyForClubLogin } from "./auth-flow.js";
 import { ScorecardView } from "./scorecard-view.js";
 import { OfflineRoundView, offlineScoreRoute } from "./offline-round-view.js";
-import { StatusView } from "./status-view.js";
+import { ApplyForClubLogin, StatusView } from "./status-view.js";
 
+const ScoreAuthFlow = React.lazy(() => import("./auth-flow.js").then((m) => ({ default: m.ScoreAuthFlow })));
 const ScoreSetupFlow = React.lazy(() => import("./setup-flow.js").then((m) => ({ default: m.ScoreSetupFlow })));
 const WatchView = React.lazy(() => import("./watch-view.js").then((m) => ({ default: m.WatchView })));
 const SoloScorecardPreview = React.lazy(() => import("./scorecard-preview.js").then((m) => ({ default: m.SoloScorecardPreview })));
@@ -113,18 +112,23 @@ function ScoreShell() {
 
   React.useEffect(() => {
     if (previewSolo || offline) return undefined;
-    startScoreApp({
-      body: bodyController,
-      shell: {
-        setHeader(nextHeader) {
-          setHeader((current) => ({ ...current, ...nextHeader }));
+    let cancelled = false;
+    void import("./score-controller.js").then(({ startScoreApp }) => {
+      if (cancelled) return;
+      startScoreApp({
+        body: bodyController,
+        shell: {
+          setHeader(nextHeader) {
+            setHeader((current) => ({ ...current, ...nextHeader }));
+          },
+          setLeaderboardHandler(handler) {
+            leaderboardHandlerRef.current = handler;
+          },
         },
-        setLeaderboardHandler(handler) {
-          leaderboardHandlerRef.current = handler;
-        },
-      },
+      });
     });
     return () => {
+      cancelled = true;
       leaderboardHandlerRef.current = null;
     };
   }, [bodyController, previewSolo, offline]);

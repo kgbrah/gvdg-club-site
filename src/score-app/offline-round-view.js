@@ -12,7 +12,7 @@ import { offlineRoundStore } from "./offline-round-store.js";
 import { offlineScorecard } from "./offline-round-score.js";
 import { nextHoleScore } from "./score-view-model.js";
 import { offlineAccount, offlineRequest, openOfflineIdentity, extendOpenArchive, sameOfflineOwner, syncOfflineRound, uploadOfflineClip, offlineClipUrl } from "./offline-round-sync.js";
-import { useClipRecovery } from "./throw-film.js";
+import { useClipRecovery } from "./use-clip-recovery.js";
 import { fieldLog, fieldMark, fieldRedactNames, fieldSince, fieldTestOn, fieldTrackClip } from "../shared/field-test-gate.js";
 
 const h = React.createElement;
@@ -292,20 +292,27 @@ function ClipPreview({ caption, blob, path, token }) {
   const [open, setOpen] = React.useState(false);
   React.useEffect(() => {
     if (!open) return undefined;
+    let cancelled = false;
     const controller = new AbortController();
     let objectUrl;
     async function load() {
       try {
         const data = blob || await offlineClipUrl(path, token, controller.signal);
+        if (cancelled) return;
         if (controller.signal.aborted) return;
         objectUrl = URL.createObjectURL(data);
         setSource(objectUrl);
       } catch {
+        if (cancelled) return;
         if (!controller.signal.aborted) setError("This clip could not be opened. Check your connection and account.");
       }
     }
     void load();
-    return () => { controller.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
+    return () => {
+      cancelled = true;
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
   }, [blob, path, token, open]);
   function toggle() { setSource(null); setError(""); setOpen(!open); }
   return h("div", { className: "stack" },
@@ -327,18 +334,24 @@ function useArchive(roundId, connection) {
   const [result, setResult] = React.useState(null);
   React.useEffect(() => {
     if (!roundId || !token || !online || !account.active) return undefined;
+    let cancelled = false;
     let controller;
     async function load() {
       controller?.abort();
       const request = controller = new AbortController();
       const reply = await offlineRequest("/offline-rounds/" + roundId, token, { signal: request.signal });
+      if (cancelled) return;
       if (!request.signal.aborted && sameOfflineOwner(account, offlineAccount())) {
         setResult({ ...reply, ok: reply.ok && Boolean(reply.data?.round), token, roundId });
       }
     }
     window.addEventListener(CLIPS_EVENT, load);
     void load();
-    return () => { controller?.abort(); window.removeEventListener(CLIPS_EVENT, load); };
+    return () => {
+      cancelled = true;
+      controller?.abort();
+      window.removeEventListener(CLIPS_EVENT, load);
+    };
   }, [roundId, token, account?.active, online]);
   return result?.roundId === roundId && result?.token === token ? result : null;
 }

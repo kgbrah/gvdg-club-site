@@ -184,11 +184,13 @@ export function MemberCourseDiscovery({ courseId, token }) {
   const [page, setPage] = React.useState({ courses: [], more: false, offset: 0, loading: true });
   const [favorites, setFavorites] = React.useState([]);
   const [busy, setBusy] = React.useState(false);
-  const [loadingMore, setLoadingMore] = React.useState(false);
+  const [loadingMoreId, setLoadingMoreId] = React.useState(0);
+  const loadingMore = loadingMoreId !== 0;
   const [message, setMessage] = React.useState("");
   const [version, reload] = React.useReducer((value) => value + 1, 0);
   const [courseNames, setCourseNames] = React.useState([]);
   const moreControllerRef = React.useRef(null);
+  const moreRequestRef = React.useRef(0);
   const valid = () => token === readMemberToken();
 
   React.useEffect(() => () => moreControllerRef.current?.abort(), []);
@@ -225,7 +227,8 @@ export function MemberCourseDiscovery({ courseId, token }) {
   React.useEffect(() => {
     moreControllerRef.current?.abort();
     moreControllerRef.current = null;
-    setLoadingMore(false);
+    moreRequestRef.current += 1;
+    setLoadingMoreId(0);
     if (courseId) return undefined;
     const controller = new AbortController();
     setPage((current) => ({ ...current, loading: true }));
@@ -257,8 +260,9 @@ export function MemberCourseDiscovery({ courseId, token }) {
     if (busy || loadingMore || !valid()) return;
     moreControllerRef.current?.abort();
     const controller = new AbortController();
+    const requestId = ++moreRequestRef.current;
     moreControllerRef.current = controller;
-    setLoadingMore(true);
+    setLoadingMoreId(requestId);
     try {
       const offset = page.offset + 25;
       const result = await communityRequest("/community/courses?" + query(offset), { token, signal: controller.signal });
@@ -271,10 +275,8 @@ export function MemberCourseDiscovery({ courseId, token }) {
     } catch (error) {
       if (error?.name !== "AbortError" && valid()) setMessage("More courses couldn’t load.");
     } finally {
-      if (moreControllerRef.current === controller) {
-        moreControllerRef.current = null;
-        setLoadingMore(false);
-      }
+      if (moreControllerRef.current === controller) moreControllerRef.current = null;
+      setLoadingMoreId((current) => (current === requestId ? 0 : current));
     }
   }
 
@@ -283,6 +285,7 @@ export function MemberCourseDiscovery({ courseId, token }) {
     h(CourseReviews, { key: courseId, courseId, token, favorite: favorites.includes(Number(courseId)), toggleFavorite }),
     status(message),
   ]);
+  const favoriteSet = new Set(favorites);
   return h("div", { className: "member-community player-play member-subpage member-course-discovery", "data-member-course-discovery": "ready" }, [
     h("form", { className: "player-card community-form member-discovery-filters", role: "search", key: "form", onSubmit: (event) => {
       event.preventDefault();
@@ -323,7 +326,7 @@ export function MemberCourseDiscovery({ courseId, token }) {
       action("Try again", { onClick: reload, key: "retry" }),
     ]) : !page.courses.length ? status("No courses match these filters.", "empty") : null,
     h("ul", { className: "member-course-results member-link-list", key: "courses" }, page.courses.map((course) => {
-      const favorite = favorites.includes(course.id);
+      const favorite = favoriteSet.has(course.id);
       return h("li", { key: course.id }, [
         h("button", {
           className: "member-course-link", type: "button", key: "course", "aria-label": "Course details for " + course.name,

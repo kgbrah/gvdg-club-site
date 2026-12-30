@@ -249,12 +249,18 @@ export function NewPost({ kind, route, edit = null }) {
   }, [gateOpen]);
   const found = kind === "found";
   const set = (key, value) => setDraft((current) => (key === "brand" ? withBrand(current, value) : { ...current, [key]: value }));
-  const heard = (fields) => setDraft((current) => {
-    const next = fields.brand ? withBrand(current, fields.brand) : { ...current };
-    if (fields.courseId && fields.courseId !== current.courseId) { next.courseId = fields.courseId; next.hole = ""; }
-    for (const key of ["mold", "plastic", "color", "weightG", "hole", "area"]) if (fields[key]) next[key] = fields[key];
-    return next;
-  });
+  const heard = (fields) => {
+    const picked = Object.fromEntries(
+      ["mold", "plastic", "color", "weightG", "hole", "area"]
+        .filter((key) => fields[key])
+        .map((key) => [key, fields[key]]),
+    );
+    setDraft((current) => ({
+      ...(fields.brand ? withBrand(current, fields.brand) : current),
+      ...(fields.courseId && fields.courseId !== current.courseId ? { courseId: fields.courseId, hole: "" } : {}),
+      ...picked,
+    }));
+  };
   const fieldError = (key) => (problem?.field === key ? problem.text : "");
   const text = (id, key, label, extra = {}) => h(Field, { error: problem?.field === key ? problem.text : "", hint: extra.hint, id, key, label },
     h("input", { id, key: "input", maxLength: LF_LIMITS[key], onChange: (event) => set(key, event.target.value), type: "text", value: draft[key], ...extra.input }));

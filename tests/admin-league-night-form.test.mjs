@@ -10,8 +10,7 @@ test('admin leagues pane mounts a React league-night form', () => {
   const clubContentController = readFileSync('src/admin-app/club-content-controller.js', 'utf8');
 
   assert.match(html, /id="adminLeagueNightFormReactApp"/);
-  assert.match(main, /import \{ AdminLeagueNightForm \} from "\.\/league-night-form\.js"/);
-  assert.match(main, /createRoot\(leagueNightFormMount\)\.render\(h\(AdminLeagueNightForm\)\)/);
+  assert.match(main, /id: "adminLeagueNightFormReactApp", load: \(\) => import\("\.\/league-night-form\.js"\)\.then\(\(m\) => m\.AdminLeagueNightForm\)/);
   assert.match(form, /export function AdminLeagueNightForm/);
   assert.match(form, /data-react-admin-league-night-form/);
   assert.match(form, /gvdg:admin-league-night-request/);

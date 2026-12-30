@@ -45,7 +45,8 @@ export function usePracticeWorkspace(token, open) {
       }
       if (verifiedRef.current === token && owner) return;
       const result = await practiceRequest("/me", { token });
-      if (cancelled || token !== readMemberToken()) return;
+      if (cancelled) return;
+      if (token !== readMemberToken()) return;
       if (result.status === 401) {
         verifiedRef.current = "";
         setIdentity(null);

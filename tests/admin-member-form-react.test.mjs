@@ -25,9 +25,7 @@ test('admin member creation form is rendered by React from request events', () =
   assert.match(membersController, /gvdg:admin-member-create-request/);
   assert.match(membersController, /adminCreateMemberFromReact\(event\.detail \|\| \{\}\)/);
   assert.doesNotMatch(`${html}\n${membersController}`, /\$\('adminMemberForm'\)\.addEventListener/);
-  assert.match(main, /import \{ AdminMemberForm \} from "\.\/member-form\.js"/);
-  assert.match(main, /const memberFormMount = document\.getElementById\("adminMemberFormReactApp"\)/);
-  assert.match(main, /createRoot\(memberFormMount\)\.render\(h\(AdminMemberForm\)\)/);
+  assert.match(main, /id: "adminMemberFormReactApp", load: \(\) => import\("\.\/member-form\.js"\)\.then\(\(m\) => m\.AdminMemberForm\)/);
   assert.match(memberForm, /export function AdminMemberForm/);
   assert.match(memberForm, /data-react-admin-member-form/);
   assert.match(memberForm, /gvdg:admin-member-create-request/);

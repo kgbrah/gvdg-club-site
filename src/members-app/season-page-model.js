@@ -1,14 +1,16 @@
 import { playersMatch } from "../shared/player-identity.js";
 
 const EASTERN = "America/New_York";
+const EASTERN_YEAR_FORMAT = new Intl.DateTimeFormat("en-US", { timeZone: EASTERN, year: "numeric" });
+const EASTERN_DATE_FORMAT = new Intl.DateTimeFormat("en-CA", { timeZone: EASTERN });
 
 export function easternYear(now = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: EASTERN, year: "numeric" }).formatToParts(now);
+  const parts = EASTERN_YEAR_FORMAT.formatToParts(now);
   return Number(parts.find((part) => part.type === "year")?.value) || now.getFullYear();
 }
 
 export function easternDateOnly(now = new Date()) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: EASTERN }).format(now);
+  return EASTERN_DATE_FORMAT.format(now);
 }
 
 export function dateYear(value) {

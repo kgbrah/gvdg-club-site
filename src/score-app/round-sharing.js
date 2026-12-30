@@ -34,12 +34,15 @@ export function RoundSharing({ api, onCopyWatch }) {
   async function save() {
     setBusy(true);
     setNote("");
-    const response = await api({ method: "PUT", body: { visibility, includeMarked } });
-    if (response.ok) {
-      setSaved(response.data);
-      setNote(visibility === "link" ? "Watch link ready to copy." : "Watch sharing updated.");
-    } else setNote("Couldn’t update watch sharing. Try again.");
-    setBusy(false);
+    try {
+      const response = await api({ method: "PUT", body: { visibility, includeMarked } });
+      if (response.ok) {
+        setSaved(response.data);
+        setNote(visibility === "link" ? "Watch link ready to copy." : "Watch sharing updated.");
+      } else setNote("Couldn’t update watch sharing. Try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   const changed = saved && (saved.visibility !== visibility || saved.includeMarked !== includeMarked);

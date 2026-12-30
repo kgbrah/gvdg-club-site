@@ -116,12 +116,13 @@ export function buildScorecardViewState({ state, mode, roundCode, scorerIndex, t
     roundStatus: state.status,
   });
   const holeScores = (state.cardmates || []).map((player) => player && player.scores ? player.scores[hole.hole] : null);
+  const ctpHoles = new Set(pots.holeNumbers);
   const holeGrid = (state.holes || []).map((currentHole, index) => {
     const score = mine ? strokesForRow(state, mine, currentHole.hole, scorerIndex) : null;
     const relative = score == null || isPuttingScoring(state) ? null : strokeLabel(score, currentHole.par);
     return {
       conflict: holeHasConflict(state, currentHole.hole),
-      ctp: pots.holeNumbers.indexOf(currentHole.hole) >= 0,
+      ctp: ctpHoles.has(currentHole.hole),
       current: index === state.holeIdx,
       done: score != null,
       hole: currentHole.hole,
@@ -337,10 +338,11 @@ export function cardReview(state, scorerIndex, agreedIndexes) {
       pointsLabel: putting ? (scored ? String(points) : "—") : null,
     };
   });
+  const agreedSet = new Set(agreed);
   const voters = (state.cardmates || []).filter(Boolean).map((player) => ({
     index: player.index,
     label: player.name,
-    agreed: agreed.indexOf(player.index) >= 0,
+    agreed: agreedSet.has(player.index),
   }));
   return {
     holes: holes.map((hole) => hole.hole),

@@ -19,8 +19,10 @@ const ERRORS = {
   invalid_rows: "Some rows couldn't be read. Check the columns and try again.",
 };
 
+const EASTERN_YEAR_FORMAT = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric" });
+
 function currentYear() {
-  return Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric" }).format(new Date()));
+  return Number(EASTERN_YEAR_FORMAT.format(new Date()));
 }
 
 function Field({ label, children, htmlFor }) {
