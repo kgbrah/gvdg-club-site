@@ -1,44 +1,14 @@
 // Shared accessibility helpers for React overlays.
-// Vanilla-era spec (docs/superpowers/specs/2026-07-05-batch3-slice1-a11y-foundation-design.md)
-// assumed window.GVDGa11y + body-level overlays. Route bundles now own the dialogs;
-// this module is the React-era equivalent: live-region announcer + focus/isolation hook.
+// Modal dialogs render as native <dialog> elements opened with showModal(),
+// so the browser owns top-layer stacking, background inertness, nested modals,
+// and focus trapping. CSS :has(dialog[data-a11y-lock-scroll]:modal) locks scroll.
 import React from "react";
 
 const ANNOUNCER_ID = "gvdg-a11y-announcer";
 const ANNOUNCE_DELAY_MS = 140;
-const FOCUSABLE = [
-  "a[href]:not([tabindex='-1'])",
-  "button:not([disabled]):not([tabindex='-1'])",
-  "input:not([disabled]):not([tabindex='-1'])",
-  "select:not([disabled]):not([tabindex='-1'])",
-  "textarea:not([disabled]):not([tabindex='-1'])",
-  "summary:not([tabindex='-1'])",
-  "[tabindex]:not([tabindex='-1'])",
-].join(",");
-
-const inertCounts = new WeakMap();
-let scrollLockCount = 0;
-let savedBodyOverflow = "";
-
-function acquireBodyScrollLock() {
-  if (typeof document === "undefined") return;
-  if (scrollLockCount === 0) savedBodyOverflow = document.body.style.overflow;
-  scrollLockCount += 1;
-  document.body.style.overflow = "hidden";
-}
-
-function releaseBodyScrollLock() {
-  if (typeof document === "undefined" || scrollLockCount <= 0) return;
-  scrollLockCount -= 1;
-  if (scrollLockCount === 0) document.body.style.overflow = savedBodyOverflow;
-}
 
 const polite = { queue: [], busy: false };
 const assertive = { queue: [], busy: false };
-
-function hasInert() {
-  return typeof HTMLElement !== "undefined" && "inert" in HTMLElement.prototype;
-}
 
 function ensureAnnouncer() {
   if (typeof document === "undefined") return null;
@@ -93,108 +63,33 @@ export function announce(message, { assertive: assertiveLive = false } = {}) {
   pump(store, assertiveLive);
 }
 
-function focusables(panel) {
-  if (!panel) return [];
-  return [...panel.querySelectorAll(FOCUSABLE)].filter((node) => {
-    if (!(node instanceof HTMLElement)) return false;
-    if (node.closest("[disabled],[aria-hidden='true']")) return false;
-    return node.offsetParent !== null || node === document.activeElement;
-  });
-}
-
-function overlayZIndex(node) {
-  if (!node || typeof window === "undefined" || typeof window.getComputedStyle !== "function") return 0;
-  const raw = window.getComputedStyle(node).zIndex;
-  const value = Number.parseInt(raw, 10);
-  return Number.isFinite(value) ? value : 0;
-}
-
-function isA11yOverlay(node) {
-  if (!node || node.nodeType !== 1) return false;
-  if (node.getAttribute("data-a11y-overlay") === "true") return true;
-  const classes = node.classList;
-  if (!classes) return false;
-  if (classes.contains("overlay")) return true;
-  for (const name of classes) {
-    if (name.endsWith("-overlay")) return true;
-  }
-  return false;
-}
-
-function isOverlayAbove(candidate, overlay) {
-  if (!candidate || candidate === overlay || !isA11yOverlay(candidate)) return false;
-  const candidateZ = overlayZIndex(candidate);
-  const overlayZ = overlayZIndex(overlay);
-  if (candidateZ !== overlayZ) return candidateZ > overlayZ;
-  return Boolean(overlay.compareDocumentPosition(candidate) & Node.DOCUMENT_POSITION_FOLLOWING);
-}
-
-function isTopmostOverlay(overlay) {
-  if (!overlay || !overlay.isConnected || typeof document === "undefined") return false;
-  for (const node of document.body.children) {
-    if (node !== overlay && isOverlayAbove(node, overlay)) return false;
-  }
-  return isA11yOverlay(overlay);
-}
-
-function isolateSiblings(overlay, applied) {
-  if (!overlay || typeof document === "undefined") return applied;
-  const announcer = document.getElementById(ANNOUNCER_ID);
-  const seen = new Set(applied.map((row) => row.node));
-  const inertSupported = hasInert();
-  for (const node of [...document.body.children]) {
-    if (node === overlay || node === announcer) continue;
-    if (node.contains(overlay)) continue;
-    if (seen.has(node)) continue;
-    // Nested dialogs portal as sibling overlays. The players sheet must not
-    // inert a later confirm, or Remove / Leave never receive the tap.
-    if (isA11yOverlay(node) && isOverlayAbove(node, overlay)) continue;
-    if (inertSupported) {
-      const count = inertCounts.get(node) || 0;
-      if (count === 0 && node.hasAttribute("inert")) continue;
-      inertCounts.set(node, count + 1);
-      node.setAttribute("inert", "");
-      applied.push({ node, kind: "inert" });
-    } else {
-      applied.push({
-        node,
-        kind: "fallback",
-        ariaHidden: node.getAttribute("aria-hidden"),
-        tabindex: node.getAttribute("tabindex"),
-      });
-      node.setAttribute("aria-hidden", "true");
-      node.setAttribute("tabindex", "-1");
-    }
-  }
-  return applied;
-}
-
-function clearIsolation(applied) {
-  for (const row of applied) {
-    if (!row.node) continue;
-    if (row.kind === "inert") {
-      const next = (inertCounts.get(row.node) || 1) - 1;
-      if (next <= 0) {
-        inertCounts.delete(row.node);
-        row.node.removeAttribute("inert");
-      } else {
-        inertCounts.set(row.node, next);
-      }
-    } else {
-      if (row.ariaHidden == null) row.node.removeAttribute("aria-hidden");
-      else row.node.setAttribute("aria-hidden", row.ariaHidden);
-      if (row.tabindex == null) row.node.removeAttribute("tabindex");
-      else row.node.setAttribute("tabindex", row.tabindex);
-    }
-  }
-  applied.length = 0;
+function isNativeDialog(node) {
+  return Boolean(
+    node
+      && typeof HTMLDialogElement !== "undefined"
+      && node instanceof HTMLDialogElement
+      && typeof node.showModal === "function",
+  );
 }
 
 function isFocusable(node) {
   return Boolean(node?.isConnected && typeof node.focus === "function" && node.getClientRects().length && !node.closest("[inert]"));
 }
 
-function attachSwipeDismiss(panel, overlay, close) {
+function isOutsidePanel(panel, event) {
+  if (event.target !== panel) return false;
+  if (event.clientX === 0 && event.clientY === 0) return false;
+  const rect = panel.getBoundingClientRect();
+  if (!rect.width && !rect.height) return false;
+  return (
+    event.clientX < rect.left
+    || event.clientX > rect.right
+    || event.clientY < rect.top
+    || event.clientY > rect.bottom
+  );
+}
+
+function attachSwipeDismiss(panel, close) {
   let startX = 0;
   let startY = 0;
   let startTime = 0;
@@ -242,7 +137,7 @@ function attachSwipeDismiss(panel, overlay, close) {
   }
 
   function onStart(event) {
-    if (!isTopmostOverlay(overlay) || event.touches.length !== 1) return;
+    if (!panel.isConnected || (isNativeDialog(panel) && !panel.open) || event.touches.length !== 1) return;
     const target = event.target;
     if (target instanceof Element && target.closest("input, textarea, select, [contenteditable='true']")) return;
     const touch = event.touches[0];
@@ -340,76 +235,47 @@ export function useAccessibleDialog({
   isolate = true,
   lockScroll = true,
 } = {}) {
-  const overlayRef = React.useRef(null);
   const panelRef = React.useRef(null);
   const onCloseRef = React.useRef(onClose);
   const returnFocusRef = React.useRef(returnFocus);
   const [isolated, setIsolated] = React.useState(false);
+
   React.useLayoutEffect(() => {
     onCloseRef.current = onClose;
     returnFocusRef.current = returnFocus;
   }, [onClose, returnFocus]);
 
   React.useLayoutEffect(() => {
-    if (!open) return undefined;
-    const overlay = overlayRef.current;
-    if (!overlay) return undefined;
-    overlay.setAttribute("data-a11y-overlay", "true");
-    return () => overlay.removeAttribute("data-a11y-overlay");
-  }, [open]);
-
-  React.useEffect(() => {
-    if (!open || !isolate) {
+    if (!open) {
       setIsolated(false);
       return undefined;
     }
-    const overlay = overlayRef.current;
     const panel = panelRef.current;
-    if (!panel || !overlay) return undefined;
-    const applied = isolateSiblings(overlay, []);
-    setIsolated(applied.length > 0);
-    const observer = new MutationObserver(() => {
-      isolateSiblings(overlay, applied);
-    });
-    observer.observe(document.body, { childList: true });
-    const onPageHide = () => clearIsolation(applied);
-    window.addEventListener("pagehide", onPageHide);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("pagehide", onPageHide);
-      clearIsolation(applied);
-      setIsolated(false);
-    };
-  }, [open, isolate]);
+    if (!panel) return undefined;
 
-  React.useEffect(() => {
-    if (!open) return undefined;
-    const overlay = overlayRef.current;
-    const panel = panelRef.current;
-    if (!panel || (isolate && !overlay)) return undefined;
-
+    // Capture the opener before showModal() moves focus into the top layer.
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    let locked = false;
-    if (lockScroll) {
-      acquireBodyScrollLock();
-      locked = true;
+    const nativeModal = Boolean(isolate && isNativeDialog(panel));
+    let closingFromEffect = false;
+
+    if (nativeModal) {
+      panel.setAttribute("data-a11y-dialog", "true");
+      if (lockScroll) panel.setAttribute("data-a11y-lock-scroll", "true");
+      if (!panel.open) panel.showModal();
+      setIsolated(Boolean(panel.open));
+    } else {
+      setIsolated(false);
     }
 
     const heading = labelledBy ? document.getElementById(labelledBy) : null;
     if (heading && !heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
     const focusTarget = heading || panel;
     if (!panel.hasAttribute("tabindex")) panel.setAttribute("tabindex", "-1");
-
-    function moveFocus() {
-      try {
-        focusTarget.focus();
-      } catch {
-        /* ignore unfocusable heading */
-      }
+    try {
+      focusTarget.focus({ preventScroll: true });
+    } catch {
+      /* ignore unfocusable heading */
     }
-    let focusFrame = 0;
-    if (panel.offsetParent !== null) moveFocus();
-    else focusFrame = window.requestAnimationFrame(moveFocus);
 
     const accessibleName = label || (heading && heading.textContent) || "Dialog";
     announce(accessibleName, { assertive: true });
@@ -418,66 +284,65 @@ export function useAccessibleDialog({
       if (typeof onCloseRef.current === "function") onCloseRef.current();
     }
 
-    function onKeyDown(event) {
-      if (overlay) {
-        if (!isTopmostOverlay(overlay)) return;
-      }
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        close();
-        return;
-      }
-      if (event.key !== "Tab") return;
-      const items = focusables(panel);
-      if (!items.length) {
-        event.preventDefault();
-        panel.focus();
-        return;
-      }
-      const first = items[0];
-      const last = items[items.length - 1];
-      const active = document.activeElement;
-      const outsideTabOrder = !items.includes(active);
-      if (event.shiftKey ? outsideTabOrder || active === first : outsideTabOrder || active === last) {
-        event.preventDefault();
-        (event.shiftKey ? last : first).focus();
-      }
-    }
-
-    function onBackdrop(event) {
-      if (!overlay) return;
-      if (!isTopmostOverlay(overlay)) return;
-      if (closeOnBackdrop && event.target === overlay) close();
-    }
-
     let swipeCleanup = () => {};
-    if (closeOnBackdrop) {
-      if (overlay) swipeCleanup = attachSwipeDismiss(panel, overlay, close);
+    let backdropDown = false;
+
+    function onCancel(event) {
+      event.preventDefault();
+      close();
     }
 
-    function releaseResources() {
-      if (locked) {
-        locked = false;
-        releaseBodyScrollLock();
+    function onCloseEvent() {
+      if (!closingFromEffect) close();
+    }
+
+    function onPointerDown(event) {
+      backdropDown = isOutsidePanel(panel, event);
+    }
+
+    function onBackdropClick(event) {
+      const hit = backdropDown && isOutsidePanel(panel, event);
+      backdropDown = false;
+      if (hit) close();
+    }
+
+    function onNonModalKeyDown(event) {
+      if (event.key !== "Escape") return;
+      if (document.querySelector("dialog[data-a11y-dialog]:modal")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    }
+
+    if (nativeModal) {
+      panel.addEventListener("cancel", onCancel);
+      panel.addEventListener("close", onCloseEvent);
+      if (closeOnBackdrop) {
+        panel.addEventListener("pointerdown", onPointerDown);
+        panel.addEventListener("click", onBackdropClick);
+        swipeCleanup = attachSwipeDismiss(panel, close);
       }
+    } else {
+      document.addEventListener("keydown", onNonModalKeyDown, true);
     }
-
-    function onPageHide() {
-      releaseResources();
-    }
-
-    if (overlay) overlay.addEventListener("click", onBackdrop);
-    document.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("pagehide", onPageHide);
 
     return () => {
-      if (focusFrame) window.cancelAnimationFrame(focusFrame);
       swipeCleanup();
-      if (overlay) overlay.removeEventListener("click", onBackdrop);
-      document.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("pagehide", onPageHide);
-      releaseResources();
+      if (nativeModal) {
+        panel.removeEventListener("cancel", onCancel);
+        panel.removeEventListener("close", onCloseEvent);
+        if (closeOnBackdrop) {
+          panel.removeEventListener("pointerdown", onPointerDown);
+          panel.removeEventListener("click", onBackdropClick);
+        }
+        closingFromEffect = true;
+        panel.removeAttribute("data-a11y-dialog");
+        panel.removeAttribute("data-a11y-lock-scroll");
+        if (panel.open && typeof panel.close === "function") panel.close();
+        setIsolated(false);
+      } else {
+        document.removeEventListener("keydown", onNonModalKeyDown, true);
+      }
       const requested = returnFocusRef.current?.();
       const target = isFocusable(requested) ? requested : opener;
       if (isFocusable(target)) {
@@ -490,5 +355,5 @@ export function useAccessibleDialog({
     };
   }, [open, labelledBy, label, closeOnBackdrop, isolate, lockScroll]);
 
-  return { overlayRef, panelRef, isolated };
+  return { panelRef, isolated };
 }

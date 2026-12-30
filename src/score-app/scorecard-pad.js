@@ -71,16 +71,10 @@ export function ScorePad(props) {
   const station = hole.distance_ft ? hole.distance_ft + " ft" : "Station " + hole.hole;
   return createPortal(
     h(
-      "div",
+      "dialog",
       {
-        className: "overlay",
-        "data-a11y-overlay": "true",
-        role: "presentation",
-        ref: dialog.overlayRef,
-      },
-      h("div", {
         className: "sheet score-pad-sheet",
-        role: "dialog",
+        "data-a11y-dialog": "true",
         "aria-modal": dialog.isolated ? "true" : undefined,
         "aria-labelledby": "score-pad-title",
         "aria-label": "Enter score",
@@ -119,7 +113,6 @@ export function ScorePad(props) {
           onClick: props.onClose,
         }, "Back"),
       ]),
-    ),
     document.body,
   );
 }

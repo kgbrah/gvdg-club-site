@@ -83,16 +83,10 @@ function ManagePlayersSheet(props) {
   });
   return createPortal(
     h(
-      "div",
+      "dialog",
       {
-        className: "overlay",
-        "data-a11y-overlay": "true",
-        role: "presentation",
-        ref: dialog.overlayRef,
-      },
-      h("div", {
         className: "sheet",
-        role: "dialog",
+        "data-a11y-dialog": "true",
         "aria-modal": dialog.isolated ? "true" : undefined,
         "aria-labelledby": "score-manage-players-title",
         "aria-label": "Players",
@@ -110,7 +104,6 @@ function ManagePlayersSheet(props) {
         players.map((player) => h(PlayerRow, { key: "player-" + player.index, onRemove: props.onRemove, player })),
         h("button", { className: "btn secondary sheet-close", key: "close", type: "button", onClick: props.onClose }, "Close"),
       ]),
-    ),
     document.body,
   );
 }

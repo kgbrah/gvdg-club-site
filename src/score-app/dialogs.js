@@ -59,57 +59,54 @@ function ScoreDialog(props) {
 
   return createPortal(
     h(
-      "div",
+      "dialog",
       {
-        className: "overlay score-dialog-overlay",
-        "data-a11y-overlay": "true",
-        role: "presentation",
-        ref: a11y.overlayRef,
+        "aria-describedby": bodyId,
+        "aria-labelledby": titleId,
+        "aria-modal": a11y.isolated ? "true" : undefined,
+        className: "sheet score-dialog",
+        "data-a11y-dialog": "true",
+        tabIndex: -1,
+        ref: a11y.panelRef,
       },
       h(
         "form",
         {
-          "aria-describedby": bodyId,
-          "aria-labelledby": titleId,
-          "aria-modal": a11y.isolated ? "true" : undefined,
-          className: "sheet score-dialog",
-          role: "dialog",
-          tabIndex: -1,
-          ref: a11y.panelRef,
+          className: "score-dialog-form",
           onSubmit: submit,
         },
-      [
-        h("div", { className: "score-dialog-icon" + (dialog.danger ? " danger" : ""), key: "icon" }, icon(dialog.danger ? AlertTriangle : UserPlus)),
-        h("h2", { className: "section", id: titleId, key: "title" }, dialog.title),
-        dialog.message ? h("p", { className: "muted", id: bodyId, key: "message" }, dialog.message) : null,
-        isPrompt
-          ? h("label", { className: "lbl score-dialog-field", key: "field" }, [
-              h("span", { key: "label" }, dialog.label || "Value"),
-              h("input", {
-                className: "field",
-                key: "input",
-                maxLength: dialog.maxLength || 60,
-                placeholder: dialog.placeholder || "",
-                ref: inputRef,
-                readOnly: dialog.readOnly === true,
-                value,
-                onChange: (event) => {
-                  setValue(event.target.value);
-                  if (error) setError("");
-                },
-              }),
-            ])
-          : null,
-        error ? h("p", { className: "muted auth-error", key: "error", role: "alert" }, error) : null,
-        h("div", { className: "score-dialog-actions", key: "actions" }, [
-          h("button", { className: "btn secondary", key: "cancel", type: "button", onClick: cancel }, dialog.cancelText || "Cancel"),
-          h(
-            "button",
-            { className: "btn" + (dialog.danger ? " danger" : ""), key: "confirm", type: "submit" },
-            dialog.confirmText || (isPrompt ? "Continue" : "Confirm"),
-          ),
-        ]),
-      ],
+        [
+          h("div", { className: "score-dialog-icon" + (dialog.danger ? " danger" : ""), key: "icon" }, icon(dialog.danger ? AlertTriangle : UserPlus)),
+          h("h2", { className: "section", id: titleId, key: "title" }, dialog.title),
+          dialog.message ? h("p", { className: "muted", id: bodyId, key: "message" }, dialog.message) : null,
+          isPrompt
+            ? h("label", { className: "lbl score-dialog-field", key: "field" }, [
+                h("span", { key: "label" }, dialog.label || "Value"),
+                h("input", {
+                  className: "field",
+                  key: "input",
+                  maxLength: dialog.maxLength || 60,
+                  placeholder: dialog.placeholder || "",
+                  ref: inputRef,
+                  readOnly: dialog.readOnly === true,
+                  value,
+                  onChange: (event) => {
+                    setValue(event.target.value);
+                    if (error) setError("");
+                  },
+                }),
+              ])
+            : null,
+          error ? h("p", { className: "muted auth-error", key: "error", role: "alert" }, error) : null,
+          h("div", { className: "score-dialog-actions", key: "actions" }, [
+            h("button", { className: "btn secondary", key: "cancel", type: "button", onClick: cancel }, dialog.cancelText || "Cancel"),
+            h(
+              "button",
+              { className: "btn" + (dialog.danger ? " danger" : ""), key: "confirm", type: "submit" },
+              dialog.confirmText || (isPrompt ? "Continue" : "Confirm"),
+            ),
+          ]),
+        ],
       ),
     ),
     document.body,

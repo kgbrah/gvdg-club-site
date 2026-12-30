@@ -396,18 +396,13 @@ function ThrowFilmSheet(props) {
       ? "Birdie. Star it as a highlight?"
       : "Film the throw. Star it if it's a highlight.";
 
-  return createPortal(h("div", {
-    className: "overlay",
-    "data-a11y-overlay": "true",
-    ref: dialog.overlayRef,
-    role: "presentation",
-  }, h("div", {
+  return createPortal(h("dialog", {
     "aria-label": props.putting ? "Film a putt" : "Film a throw",
     "aria-labelledby": "throw-film-title",
     "aria-modal": dialog.isolated ? "true" : undefined,
     className: "sheet throw-film-sheet " + (landscape ? "is-landscape" : "is-portrait"),
+    "data-a11y-dialog": "true",
     ref: dialog.panelRef,
-    role: "dialog",
     tabIndex: -1,
   }, [
     h("div", { className: "grab", key: "grab" }),
@@ -489,5 +484,5 @@ function ThrowFilmSheet(props) {
       }, "Discard")
       : null,
 
-  ])), document.body);
+  ]), document.body);
 }

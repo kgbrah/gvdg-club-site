@@ -71,14 +71,9 @@ export function MemberDialogs() {
   if (!dialog) return null;
   const confirmClass = `member-dialog-btn primary${dialog.tone === "danger" ? " danger" : ""}`;
 
-  const modal = h("div", {
-    className: "member-dialog-overlay active",
-    "data-a11y-overlay": "true",
-    role: "presentation",
-    ref: a11y.overlayRef,
-  }, h("div", {
+  const modal = h("dialog", {
     className: `member-dialog${dialog.tone ? ` ${dialog.tone}` : ""}`,
-    role: "dialog",
+    "data-a11y-dialog": "true",
     "aria-modal": a11y.isolated ? "true" : undefined,
     "aria-labelledby": titleId,
     "aria-describedby": bodyId,
@@ -93,6 +88,6 @@ export function MemberDialogs() {
         : null,
       h("button", { type: "button", className: confirmClass, onClick: () => settle(true), key: "confirm" }, dialog.confirmText),
     ]),
-  ]));
+  ]);
   return typeof document !== "undefined" && document.body ? createPortal(modal, document.body) : modal;
 }

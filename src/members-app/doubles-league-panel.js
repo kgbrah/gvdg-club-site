@@ -358,14 +358,9 @@ function PlayerModal({ player, seasonOrder, onClose }) {
   if (!player) return null;
   const seasons = [...player.ss].sort((a, b) => seasonOrder.indexOf(a.season) - seasonOrder.indexOf(b.season));
 
-  return createPortal(h("div", {
-    className: "player-modal-overlay active",
-    "data-a11y-overlay": "true",
-    role: "presentation",
-    ref: dialog.overlayRef,
-  }, h("div", {
+  return createPortal(h("dialog", {
     className: "player-modal",
-    role: "dialog",
+    "data-a11y-dialog": "true",
     "aria-modal": dialog.isolated ? "true" : undefined,
     "aria-labelledby": "doublesPlayerModalTitle",
     "aria-label": `${player.n} player details`,
@@ -395,7 +390,7 @@ function PlayerModal({ player, seasonOrder, onClose }) {
       h("div", { className: placementClass(season.placement), key: "placement" }, ordinal(season.placement)),
       h("div", { key: "weeks" }, season.weeks_attended || "-"),
     ])),
-  ])), document.body);
+  ]), document.body);
 }
 
 // The records are build-time data, so the name merge (an all-pairs comparison) runs once, not on every render.

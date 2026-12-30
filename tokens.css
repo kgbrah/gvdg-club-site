@@ -1072,3 +1072,21 @@ footer .footer-pdga-credit a, footer p.footer-pdga-credit a { display: inline; m
 .skip-link:focus-visible {
   top: 12px;
 }
+
+/* Native modal <dialog> top layer scroll lock and containment. */
+html:has(dialog[data-a11y-lock-scroll]:modal),
+body:has(dialog[data-a11y-lock-scroll]:modal) {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+dialog[data-a11y-dialog] {
+  overscroll-behavior: contain;
+  color: inherit;
+  border: 0;
+}
+dialog[data-a11y-dialog]:not([open]) {
+  display: none;
+}
+dialog[data-a11y-dialog]::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}

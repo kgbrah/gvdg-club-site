@@ -93,17 +93,11 @@ export function ConfirmScoresSheet(props) {
     : FINISH_COPY;
   return createPortal(
     h(
-      "div",
+      "dialog",
       {
-        className: "overlay",
-        key: "confirm-scores",
-        "data-a11y-overlay": "true",
-        role: "presentation",
-        ref: dialog.overlayRef,
-      },
-      h("div", {
         className: "sheet confirm-scores-sheet",
-        role: "dialog",
+        "data-a11y-dialog": "true",
+        key: "confirm-scores",
         "aria-modal": dialog.isolated ? "true" : undefined,
         "aria-labelledby": "score-confirm-title",
         "aria-label": "Confirm scores",
@@ -176,7 +170,6 @@ export function ConfirmScoresSheet(props) {
         }, props.offline ? "Save finished round" : "Looks good — lock card"),
         h("button", { className: "btn secondary sheet-close", key: "close", type: "button", onClick: props.onCloseFinish }, "Back"),
       ]),
-    ),
     document.body,
   );
 }
@@ -294,16 +287,15 @@ export function RecoveryStatus(props) {
         type: "button",
       }, props.recoverySyncing ? "Syncing…" : "Retry sync")
       : null,
-    open && createPortal(h("div", {
-      className: "overlay", "data-a11y-overlay": "true", role: "presentation", ref: dialog.overlayRef,
-    }, h("section", {
-      className: "sheet score-sync-sheet", role: "dialog", "aria-modal": dialog.isolated ? "true" : undefined,
+    open && createPortal(h("dialog", {
+      className: "sheet score-sync-sheet", "data-a11y-dialog": "true",
+      "aria-modal": dialog.isolated ? "true" : undefined,
       "aria-labelledby": titleId, tabIndex: -1, ref: dialog.panelRef,
     },
       h("h2", { id: titleId, className: "section" }, "Card sync"),
       props.turnHint,
       ...content,
       h("button", { className: "btn secondary sheet-close", type: "button", onClick: () => setOpen(false) }, "Back to round"),
-    )), document.body),
+    ), document.body),
   ]);
 }

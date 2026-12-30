@@ -90,7 +90,7 @@ body #scoreRoot .topbar {
 
 body #scoreRoot .card,
 body #scoreRoot :is(.weather-strip, .pots-strip, .live-round-stats, .throw-highlights, .tap-row),
-body:not(.player-theme-glass) .overlay > .sheet {
+body:not(.player-theme-glass) :is(.overlay > .sheet, dialog.sheet) {
   min-width: 0;
   border-color: var(--score-line);
   border-radius: var(--score-radius);
@@ -118,7 +118,7 @@ body h3.section { font: 780 1.08rem/1.25 var(--score-font); letter-spacing: -.01
 #app > .stack { min-width: 0; }
 #app p.muted { overflow-wrap: anywhere; }
 
-#scoreRoot .btn, .overlay .btn {
+#scoreRoot .btn, :is(.overlay, dialog.sheet) .btn {
   min-height: 44px;
   padding-block: .5rem;
   border-radius: 10px;
@@ -127,18 +127,18 @@ body h3.section { font: 780 1.08rem/1.25 var(--score-font); letter-spacing: -.01
   text-align: center;
   white-space: normal;
 }
-#scoreRoot .btn.small, .overlay .btn.small { font-size: .82rem; }
-#scoreRoot .btn:disabled, .overlay .btn:disabled { opacity: .55; }
-#scoreRoot .btn.secondary, .overlay .btn.secondary { background: var(--score-soft); border-color: var(--score-line); }
-#scoreRoot .btn.ghost, .overlay .btn.ghost { border: 1px solid var(--score-line); color: var(--text-primary); }
-#scoreRoot .btn.ghost:hover, .overlay .btn.ghost:hover { background-color: var(--score-soft); }
+#scoreRoot .btn.small, :is(.overlay, dialog.sheet) .btn.small { font-size: .82rem; }
+#scoreRoot .btn:disabled, :is(.overlay, dialog.sheet) .btn:disabled { opacity: .55; }
+#scoreRoot .btn.secondary, :is(.overlay, dialog.sheet) .btn.secondary { background: var(--score-soft); border-color: var(--score-line); }
+#scoreRoot .btn.ghost, :is(.overlay, dialog.sheet) .btn.ghost { border: 1px solid var(--score-line); color: var(--text-primary); }
+#scoreRoot .btn.ghost:hover, :is(.overlay, dialog.sheet) .btn.ghost:hover { background-color: var(--score-soft); }
 
-body :is(#scoreRoot, .overlay) :is(button, a, summary, input, select, textarea):focus-visible {
+body :is(#scoreRoot, .overlay, dialog.sheet) :is(button, a, summary, input, select, textarea):focus-visible {
   outline: 2px solid var(--text-primary);
   outline-offset: 2px;
 }
 
-body :is(#scoreRoot, .overlay) :is(input.field, select.field, .scorecard-owner select) {
+body :is(#scoreRoot, .overlay, dialog.sheet) :is(input.field, select.field, .scorecard-owner select) {
   width: 100%;
   min-width: 0;
   min-height: 44px;
@@ -150,17 +150,17 @@ body :is(#scoreRoot, .overlay) :is(input.field, select.field, .scorecard-owner s
   padding-block: .55rem;
   padding-inline: .65rem;
 }
-body :is(#scoreRoot, .overlay) .course-range select.field { padding-inline-end: 2.2rem; }
-body :is(#scoreRoot, .overlay) label.lbl {
+body :is(#scoreRoot, .overlay, dialog.sheet) .course-range select.field { padding-inline-end: 2.2rem; }
+body :is(#scoreRoot, .overlay, dialog.sheet) label.lbl {
   color: var(--text-secondary);
   font: 700 .83rem/1.25 var(--score-font);
   margin: 0 0 .35rem;
   letter-spacing: 0;
   text-transform: none;
 }
-body :is(#scoreRoot, .overlay) label.lbl > .field { margin-block-start: .28rem; }
-body :is(#scoreRoot, .overlay) fieldset { min-width: 0; }
-body :is(#scoreRoot, .overlay) summary { min-height: 44px; padding-block: .55rem; cursor: pointer; overflow-wrap: anywhere; }
+body :is(#scoreRoot, .overlay, dialog.sheet) label.lbl > .field { margin-block-start: .28rem; }
+body :is(#scoreRoot, .overlay, dialog.sheet) fieldset { min-width: 0; }
+body :is(#scoreRoot, .overlay, dialog.sheet) summary { min-height: 44px; padding-block: .55rem; cursor: pointer; overflow-wrap: anywhere; }
 
 #app > .stack > .card:has(#joinRoundCode) {
   display: grid;
@@ -421,23 +421,23 @@ body.score-glove.player-theme-page .score-glove-dock { background: var(--score-p
 .score-glove-dock .totbar .v { font-size: 1.12rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .score-glove-finish { padding-top: .45rem; }
 
-body .overlay > .sheet {
+body :is(.overlay > .sheet, dialog.sheet) {
   width: min(100%, 35rem);
   margin-inline: auto;
-  max-height: min(90dvh, 48rem);
   border: 1px solid var(--score-line);
   border-radius: 18px 18px 0 0;
   padding: .8rem clamp(.78rem, 4vw, 1.15rem) calc(1rem + var(--safe-bottom));
   overscroll-behavior-y: contain;
   overflow-wrap: anywhere;
 }
-body .overlay > .sheet.is-sheet-dragging { touch-action: none; }
-body .overlay > .sheet .section { margin-bottom: .32rem; }
-body .overlay > .score-dialog { width: min(100%, 27rem); border-radius: var(--score-radius); }
-.overlay :is(button.lb-hole, .lb-name-btn, .round-talk-form button) { min-height: 44px; }
-.overlay .sheet-close { margin-top: .8rem; }
-.overlay .score-pad-key { font: 800 1.23rem/1 var(--score-font); touch-action: manipulation; }
-.overlay .score-pad-shortcuts .btn { touch-action: manipulation; }
+body :is(.overlay > .sheet, dialog.sheet):not(.score-dialog) { max-height: min(90dvh, 48rem); }
+body :is(.overlay > .sheet, dialog.sheet).is-sheet-dragging { touch-action: none; }
+body :is(.overlay > .sheet, dialog.sheet) .section { margin-bottom: .32rem; }
+body :is(.overlay > .score-dialog, dialog.score-dialog) { width: min(calc(100% - 2rem), 27rem); border-radius: var(--score-radius); }
+:is(.overlay, dialog.sheet) :is(button.lb-hole, .lb-name-btn, .round-talk-form button) { min-height: 44px; }
+:is(.overlay, dialog.sheet) .sheet-close { margin-top: .8rem; }
+:is(.overlay, dialog.sheet) .score-pad-key { font: 800 1.23rem/1 var(--score-font); touch-action: manipulation; }
+:is(.overlay, dialog.sheet) .score-pad-shortcuts .btn { touch-action: manipulation; }
 
 .round-tools-sheet .round-tools-direct {
   display: grid;
@@ -540,7 +540,8 @@ body .overlay > .score-dialog { width: min(100%, 27rem); border-radius: var(--sc
 
 @media (min-width: 761px) {
   body .overlay:not(.score-dialog-overlay) { justify-content: center; }
-  body .overlay > .sheet { border-radius: 18px; }
+  body :is(.overlay > .sheet, dialog.sheet) { border-radius: 18px; }
+  body dialog.sheet:not(.score-dialog) { inset: 0; margin: auto; border-radius: 18px; }
   #scoreRoot .topbar .top-link { width: auto; flex-basis: auto; gap: .36rem; padding-inline: .55rem; }
   #scoreRoot .topbar .top-link-label { position: static; width: auto; height: auto; margin: 0; clip: auto; }
 }
@@ -554,7 +555,7 @@ body .overlay > .score-dialog { width: min(100%, 27rem); border-radius: var(--sc
   body.score-glove #scoreRoot main#app, .score-glove-stage, .score-glove-layout .score-glove-scores { overflow: visible; }
   .score-glove-layout { gap: .38rem; }
   .score-glove-layout .score-glove-dock { flex-shrink: 0; max-height: none; overflow: visible; }
-  body.score-glove #crotts-panel { bottom: var(--safe-bottom); max-height: calc(100dvh - 3rem); }
+  body.score-glove #crotts-panel:not(.crotts-keyboard):not(.crotts-keyboard-guess) { bottom: var(--safe-bottom); max-height: calc(100dvh - 3rem); }
 }
 
 @media (max-width: 360px) {

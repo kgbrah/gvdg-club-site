@@ -303,17 +303,15 @@ export function HoleMedia(props) {
           props.throws.length > 0 && h("button", { className: "btn secondary small", type: "button", onClick: props.onUndoThrow }, "Undo mark")),
       ]),
     !hasMap && signButton,
-    signOpen && hasSign ? createPortal(h("div", {
-      className: "overlay", "data-a11y-overlay": "true", key: "tee-sign",
-      role: "presentation", ref: signDialog.overlayRef,
-    }, h("section", {
-      className: "sheet score-tee-sign", ref: signDialog.panelRef, role: "dialog",
-      "aria-modal": signDialog.isolated ? "true" : undefined, "aria-labelledby": signId, tabIndex: -1,
+    signOpen && hasSign ? createPortal(h("dialog", {
+      className: "sheet score-tee-sign", "data-a11y-dialog": "true", key: "tee-sign",
+      ref: signDialog.panelRef, "aria-modal": signDialog.isolated ? "true" : undefined,
+      "aria-labelledby": signId, tabIndex: -1,
     },
       h("h2", { className: "section", id: signId }, `Tee sign · Hole ${props.teeSign.hole}`),
       h("img", { alt: props.teeSign.alt, src: props.teeSign.src, width: 640, height: 400,
         style: props.teeSign.highlightColor ? { outlineColor: props.teeSign.highlightColor } : undefined }),
       h("button", { className: "btn secondary sheet-close", type: "button", onClick: () => setSignOpen(false) }, "Close tee sign"),
-    )), document.body) : null,
+    ), document.body) : null,
   ]);
 }

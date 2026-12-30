@@ -235,16 +235,10 @@ function LeaderboardSheet(props) {
   });
   return createPortal(
     h(
-      "div",
+      "dialog",
       {
-        className: "overlay",
-        "data-a11y-overlay": "true",
-        role: "presentation",
-        ref: dialog.overlayRef,
-      },
-      h("div", {
         className: "sheet",
-        role: "dialog",
+        "data-a11y-dialog": "true",
         "aria-modal": dialog.isolated ? "true" : undefined,
         "aria-labelledby": "score-leaderboard-title",
         "aria-label": "Live leaderboard",
@@ -279,7 +273,6 @@ function LeaderboardSheet(props) {
         }),
         h("button", { className: "btn secondary sheet-close", key: "close", type: "button", onClick: props.onClose }, "Close"),
       ]),
-    ),
     document.body,
   );
 }
