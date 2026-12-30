@@ -120,63 +120,82 @@ export async function checkLiveSweep({
   const jsPaths = Array.isArray(checks?.jsPaths) ? checks.jsPaths : [];
   const needle = buildMetaNeedle(expectedSha);
 
-  const tasks = [
-    ...htmlPaths.map((path) => ({ kind: "html", path })),
+  async function runTasks(tasks, handler) {
+    const failures = [];
+    let cursor = 0;
+    const workerCount = Math.max(1, Math.min(concurrency, tasks.length || 1));
+    async function worker() {
+      while (cursor < tasks.length) {
+        const index = cursor;
+        cursor += 1;
+        await handler(tasks[index], failures);
+      }
+    }
+    await Promise.all(Array.from({ length: workerCount }, () => worker()));
+    return failures;
+  }
+
+  // Stage 1: verify every HTML shell already carries expectedSha before probing
+  // hashed chunk URLs (so we don't hit new chunk URLs while Pages is still rolling over).
+  const htmlFailures = await runTasks(htmlPaths, async (path, failures) => {
+    const url = `${base}/${path}`;
+    try {
+      const res = await fetchImpl(url, {
+        method: "GET",
+        headers: { "Cache-Control": "no-cache" },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      const type = contentTypeOf(res);
+      const body = res.ok ? await res.text() : "";
+      if (!res.ok) {
+        failures.push(`${path}: HTTP ${res.status}`);
+      } else if (!type.includes("text/html")) {
+        failures.push(`${path}: unexpected content-type "${type || "none"}"`);
+      } else if (!body.includes(needle)) {
+        failures.push(`${path}: missing build stamp ${expectedSha}`);
+      }
+    } catch (error) {
+      failures.push(`${path}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  });
+
+  if (htmlFailures.length > 0) {
+    return {
+      ok: false,
+      checked: 1 + htmlPaths.length,
+      failures: htmlFailures,
+    };
+  }
+
+  // Stage 2: verify all CSS, entry JS, sw.js, and chunk assets return 200 with expected MIME type.
+  const assetTasks = [
     ...cssPaths.map((path) => ({ kind: "css", path })),
     ...jsPaths.map((path) => ({ kind: "js", path })),
   ];
-
-  const failures = [];
-  let cursor = 0;
-  const workerCount = Math.max(1, Math.min(concurrency, tasks.length || 1));
-
-  async function worker() {
-    while (cursor < tasks.length) {
-      const index = cursor;
-      cursor += 1;
-      const task = tasks[index];
-      const url = `${base}/${task.path}`;
-      try {
-        if (task.kind === "html") {
-          const res = await fetchImpl(url, {
-            method: "GET",
-            headers: { "Cache-Control": "no-cache" },
-            signal: AbortSignal.timeout(timeoutMs),
-          });
-          const type = contentTypeOf(res);
-          const body = res.ok ? await res.text() : "";
-          if (!res.ok) {
-            failures.push(`${task.path}: HTTP ${res.status}`);
-          } else if (!type.includes("text/html")) {
-            failures.push(`${task.path}: unexpected content-type "${type || "none"}"`);
-          } else if (!body.includes(needle)) {
-            failures.push(`${task.path}: missing build stamp ${expectedSha}`);
-          }
-        } else {
-          const res = await fetchImpl(url, {
-            method: "HEAD",
-            headers: { "Cache-Control": "no-cache" },
-            signal: AbortSignal.timeout(timeoutMs),
-          });
-          const type = contentTypeOf(res);
-          const expectedToken = task.kind === "css" ? "css" : "javascript";
-          if (res.status !== 200) {
-            failures.push(`${task.path}: HTTP ${res.status}`);
-          } else if (!type.includes(expectedToken)) {
-            failures.push(`${task.path}: expected ${expectedToken}, got "${type || "none"}"`);
-          }
-        }
-      } catch (error) {
-        failures.push(`${task.path}: ${error instanceof Error ? error.message : String(error)}`);
+  const assetFailures = await runTasks(assetTasks, async (task, failures) => {
+    const url = `${base}/${task.path}`;
+    try {
+      const res = await fetchImpl(url, {
+        method: "HEAD",
+        headers: { "Cache-Control": "no-cache" },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      const type = contentTypeOf(res);
+      const expectedToken = task.kind === "css" ? "css" : "javascript";
+      if (res.status !== 200) {
+        failures.push(`${task.path}: HTTP ${res.status}`);
+      } else if (!type.includes(expectedToken)) {
+        failures.push(`${task.path}: expected ${expectedToken}, got "${type || "none"}"`);
       }
+    } catch (error) {
+      failures.push(`${task.path}: ${error instanceof Error ? error.message : String(error)}`);
     }
-  }
+  });
 
-  await Promise.all(Array.from({ length: workerCount }, () => worker()));
   return {
-    ok: failures.length === 0,
-    checked: 1 + tasks.length,
-    failures,
+    ok: assetFailures.length === 0,
+    checked: 1 + htmlPaths.length + assetTasks.length,
+    failures: assetFailures,
   };
 }
 

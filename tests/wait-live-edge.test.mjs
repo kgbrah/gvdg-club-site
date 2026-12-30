@@ -73,7 +73,34 @@ test("checkLiveSweep fails fast when version.json still points to the old commit
   assert.match(result.failures[0], /version\.json: expected/);
 });
 
-test("checkLiveSweep catches Cloudflare Pages text/html fallbacks and stale HTML build stamps", async () => {
+test("checkLiveSweep fails fast on stale HTML build stamps without probing assets", async () => {
+  const calls = [];
+  const checks = {
+    htmlPaths: ["score.html"],
+    cssPaths: ["score-page.css"],
+    jsPaths: ["score-app/chunks/score-controller-TEST.js"],
+  };
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, method: init?.method });
+    if (url.includes("/version.json")) {
+      return fakeResponse({ type: "application/json", body: JSON.stringify({ commit: SHA }) });
+    }
+    if (url.endsWith("/score.html")) {
+      assert.equal(init.method, "GET");
+      return fakeResponse({ type: "text/html; charset=utf-8", body: `<head><meta name="gvdg-build" content="${OLD_SHA}"></head>` });
+    }
+    throw new Error("should not probe CSS/JS assets before HTML build stamps match: " + url);
+  };
+
+  const result = await checkLiveSweep({ siteUrl: SITE, expectedSha: SHA, checks, fetchImpl });
+  assert.equal(result.ok, false);
+  assert.equal(result.checked, 2);
+  assert.equal(calls.length, 2);
+  assert.equal(result.failures.length, 1);
+  assert.ok(result.failures[0].includes("score.html") && result.failures[0].includes("missing build stamp"));
+});
+
+test("checkLiveSweep catches Cloudflare Pages text/html fallbacks after HTML stamps match", async () => {
   const checks = {
     htmlPaths: ["score.html"],
     cssPaths: ["score-page.css"],
@@ -85,7 +112,7 @@ test("checkLiveSweep catches Cloudflare Pages text/html fallbacks and stale HTML
     }
     if (url.endsWith("/score.html")) {
       assert.equal(init.method, "GET");
-      return fakeResponse({ type: "text/html; charset=utf-8", body: `<head><meta name="gvdg-build" content="${OLD_SHA}"></head>` });
+      return fakeResponse({ type: "text/html; charset=utf-8", body: `<head><meta name="gvdg-build" content="${SHA}"></head>` });
     }
     if (url.endsWith("/score-page.css")) {
       assert.equal(init.method, "HEAD");
@@ -101,8 +128,7 @@ test("checkLiveSweep catches Cloudflare Pages text/html fallbacks and stale HTML
   const result = await checkLiveSweep({ siteUrl: SITE, expectedSha: SHA, checks, fetchImpl });
   assert.equal(result.ok, false);
   assert.equal(result.checked, 4);
-  assert.equal(result.failures.length, 3);
-  assert.ok(result.failures.some((line) => line.includes("score.html") && line.includes("missing build stamp")));
+  assert.equal(result.failures.length, 2);
   assert.ok(result.failures.some((line) => line.includes("score-page.css") && line.includes("expected css")));
   assert.ok(result.failures.some((line) => line.includes("score-controller-TEST.js") && line.includes("expected javascript")));
 });

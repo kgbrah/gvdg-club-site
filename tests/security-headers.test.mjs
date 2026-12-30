@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 test("_headers enforces strict CSP, COOP, and pins every inline script hash", () => {
@@ -20,6 +20,12 @@ test("_headers enforces strict CSP, COOP, and pins every inline script hash", ()
   assert.ok(csp.includes("https://static.cloudflareinsights.com"), "CSP allows Cloudflare Insights beacon script");
   assert.ok(csp.includes("https://cloudflareinsights.com"), "CSP allows Cloudflare Insights connect");
   assert.match(csp, /media-src[^;]*https:\/\/auth\.gvdgclub\.com/, "CSP media-src allows Worker media playback");
+
+  assert.ok(existsSync("404.html"), "root 404.html must exist to disable Cloudflare Pages SPA 200 HTML fallback");
+  for (const app of ["members-app", "public-app", "score-app", "admin-app"]) {
+    const chunkBlock = new RegExp(`/${app}/chunks/\\*\\s*\\n\\s*! Cache-Control\\s*\\n\\s*Cache-Control:\\s*public,\\s*max-age=31536000,\\s*s-maxage=300,\\s*immutable`);
+    assert.match(headers, chunkBlock, `${app}/chunks/* must cap shared CDN edge cache with s-maxage=300`);
+  }
 
   const htmlFiles = readdirSync(".").filter((f) => f.endsWith(".html")).sort();
   for (const file of htmlFiles) {
