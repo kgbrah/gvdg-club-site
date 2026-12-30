@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /field-test.html
+Disallow: /tee-sign-preview.html
+Disallow: /design.html
+Disallow: /design-field.html
+Disallow: /design-night.html
+Disallow: /404.html
+
+Sitemap: https://gvdgclub.com/sitemap.xml
