@@ -1167,3 +1167,66 @@ dialog[data-a11y-dialog]::backdrop {
   font-weight: 600;
   cursor: pointer;
 }
+
+.course-condition-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-top: 0.55rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  border-inline-start: 4px solid var(--condition-wet);
+  background: color-mix(in srgb, var(--condition-wet) 10%, var(--bg-secondary));
+  color: var(--text-primary);
+  font-size: 0.86rem;
+  line-height: 1.35;
+}
+.course-condition-alert.is-compact {
+  margin-top: 0.45rem;
+  padding: 0.4rem 0.65rem;
+  font-size: 0.82rem;
+}
+.course-condition-alert.is-wet {
+  border-inline-start-color: var(--condition-wet);
+  border-color: color-mix(in srgb, var(--condition-wet) 35%, var(--border-color));
+  background: color-mix(in srgb, var(--condition-wet) 10%, var(--bg-secondary));
+}
+.course-condition-alert.is-flooded {
+  border-inline-start-color: var(--condition-flooded);
+  border-color: color-mix(in srgb, var(--condition-flooded) 38%, var(--border-color));
+  background: color-mix(in srgb, var(--condition-flooded) 12%, var(--bg-secondary));
+}
+.course-condition-alert.is-closed {
+  border-inline-start-color: var(--condition-closed);
+  border-color: color-mix(in srgb, var(--condition-closed) 40%, var(--border-color));
+  background: color-mix(in srgb, var(--condition-closed) 12%, var(--bg-secondary));
+}
+.course-condition-alert-icon {
+  flex: 0 0 auto;
+  margin-top: 0.1rem;
+  color: var(--text-primary);
+}
+.course-condition-alert-body {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.course-condition-alert-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.55rem;
+}
+.course-condition-alert-label {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.course-condition-alert-when {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+.course-condition-alert-note {
+  margin: 0.2rem 0 0;
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+}
