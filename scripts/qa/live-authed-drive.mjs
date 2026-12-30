@@ -113,6 +113,15 @@ async function drive(role, file, items, variant) {
       localStorage.setItem("theme", mode);
     } catch { /* storage blocked */ }
     if (large) document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "130%"; });
+    window.__gvdgCspViolations = [];
+    document.addEventListener("securitypolicyviolation", (event) => {
+      window.__gvdgCspViolations.push({
+        directive: event.effectiveDirective || event.violatedDirective || "unknown",
+        blocked: event.blockedURI || "inline",
+        source: event.sourceFile || "",
+        line: event.lineNumber || 0,
+      });
+    });
   }, { value: token, mode: variant.mode, large: Boolean(variant.large) });
   const only = (process.env.GVDG_LIVE_DRIVE_ONLY || "").split(",").map((value) => value.trim()).filter(Boolean);
   for (const item of items.filter((entry) => !only.length || only.includes(role + ":" + entry.key))) {
@@ -130,7 +139,15 @@ async function drive(role, file, items, variant) {
     });
     const href = siteUrl + "/" + file + appHref(role, item.key, role === "admin" ? adminContext(item) : {});
     try {
-      await page.goto(href, { waitUntil: "domcontentloaded", timeout: 45_000 });
+      const response = await page.goto(href, { waitUntil: "domcontentloaded", timeout: 45_000 });
+      const headers = response?.headers?.() || {};
+      if (!headers["content-security-policy"]) {
+        issues.push(
+          headers["content-security-policy-report-only"]
+            ? "csp: report-only header set without enforced Content-Security-Policy"
+            : "csp: missing enforced Content-Security-Policy header",
+        );
+      }
       await page.getByRole("heading", { name: item.label, level: 1, exact: true }).first().waitFor({ timeout: 30_000 });
       await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
       await page.evaluate(() => document.fonts.ready);
@@ -191,6 +208,10 @@ async function drive(role, file, items, variant) {
           if (openLayout.clipped.length) issues.push("td-controls open clipped: " + openLayout.clipped.join(" | "));
           await summary.click();
         }
+      }
+      const cspViolations = await page.evaluate(() => window.__gvdgCspViolations || []).catch(() => []);
+      for (const violation of cspViolations) {
+        issues.push("csp: " + String(violation.directive || "unknown") + " blocked " + String(violation.blocked || "inline").slice(0, 120));
       }
       await page.screenshot({ path: join(out, "shots", `${role}-${item.key}-${variant.name}.png`), animations: "disabled" });
     } catch (error) {
