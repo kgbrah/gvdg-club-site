@@ -158,7 +158,7 @@ export function RoundTalk({ inline, live, players, viewer, viewerName, karmaKeys
   const [seen, setSeen] = React.useState(() => readStoredId(seenKey(path)));
   const [toast, setToast] = React.useState(null);
   const listRef = React.useRef(null);
-  const notifiedRef = React.useRef(readStoredId(notifiedKey(path)));
+  const notifiedRef = React.useRef(null);
   const seenRef = React.useRef(seen);
   const latestUnseenRef = React.useRef(null);
   const names = [...new Set((Array.isArray(players) ? players : []).map((player) => String(player || "").trim()).filter(Boolean))];
@@ -174,6 +174,7 @@ export function RoundTalk({ inline, live, players, viewer, viewerName, karmaKeys
       setSeen(last);
       writeStoredId(seenKey(path), last);
     }
+    if (notifiedRef.current == null) notifiedRef.current = readStoredId(notifiedKey(path));
     if (last > notifiedRef.current) {
       notifiedRef.current = last;
       writeStoredId(notifiedKey(path), last);
@@ -226,6 +227,7 @@ export function RoundTalk({ inline, live, players, viewer, viewerName, karmaKeys
   }, [open, messages]);
 
   React.useEffect(() => {
+    if (notifiedRef.current == null) notifiedRef.current = readStoredId(notifiedKey(path));
     if (open || latestUnseenId <= notifiedRef.current) return undefined;
     const message = latestUnseenRef.current;
     if (!message) return undefined;

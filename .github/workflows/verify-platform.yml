@@ -54,7 +54,7 @@ jobs:
           node scripts/qa/offline-round-browser-qa.mjs
           node scripts/qa/offline-service-worker-browser-qa.mjs
 
-  qa-members-admin-pwa:
+  qa-members:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -66,7 +66,7 @@ jobs:
       - run: npm run build
       - name: Install browser for interaction checks
         run: npx playwright install --with-deps chromium-headless-shell
-      - name: Verify member, admin, and PWA workflows
+      - name: Verify member workflows
         run: |
           node scripts/qa/members-dashboard-browser-qa.mjs
           node scripts/qa/account-recovery-browser-qa.mjs
@@ -76,6 +76,21 @@ jobs:
           node scripts/qa/phone-activity-browser-qa.mjs
           node scripts/qa/member-visual-polish-qa.mjs
           node scripts/qa/member-subpages-browser-qa.mjs
+
+  qa-admin-pwa:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Install browser for interaction checks
+        run: npx playwright install --with-deps chromium-headless-shell
+      - name: Verify admin, archive, and PWA workflows
+        run: |
           node scripts/qa/member-archive-browser-qa.mjs
           node scripts/qa/admin-visual-polish-qa.mjs
           node scripts/qa/sw-bad-copy-browser-qa.mjs

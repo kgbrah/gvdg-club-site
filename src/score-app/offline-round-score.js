@@ -14,8 +14,9 @@ export function offlineScorecard(round, holeIdx, confirmOpen) {
       scores: round.scores[scoreTarget.id], startingHole: holes[0].hole, throws: index === 0 ? round.marks : undefined };
   });
   const shotLedgers = {};
+  const holeByNumber = new Map(holes.map((entry) => [entry.hole, entry]));
   for (const [hole, rows] of Object.entries(round.shots)) {
-    const geometry = holes.find((entry) => entry.hole === Number(hole));
+    const geometry = holeByNumber.get(Number(hole));
     shotLedgers[hole] = { targetId: target.id, binding: target.binding, rows, revision: round.revision,
       geometry: { tee: geometry.tee, target: geometry.target } };
   }

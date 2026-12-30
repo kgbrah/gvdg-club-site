@@ -80,22 +80,24 @@ export function phoneIsLandscape(win) {
   return !target.innerHeight || target.innerWidth >= target.innerHeight;
 }
 
+function subscribePhoneLandscape(listener) {
+  const mq = typeof window.matchMedia === "function" ? window.matchMedia("(orientation: landscape)") : null;
+  if (mq && mq.addEventListener) mq.addEventListener("change", listener);
+  window.addEventListener("orientationchange", listener);
+  window.addEventListener("resize", listener);
+  return () => {
+    if (mq && mq.removeEventListener) mq.removeEventListener("change", listener);
+    window.removeEventListener("orientationchange", listener);
+    window.removeEventListener("resize", listener);
+  };
+}
+
+function serverPhoneLandscape() {
+  return true;
+}
+
 export function usePhoneLandscape() {
-  const [landscape, setLandscape] = React.useState(() => phoneIsLandscape());
-  React.useEffect(() => {
-    const apply = () => setLandscape(phoneIsLandscape());
-    apply();
-    const mq = typeof window.matchMedia === "function" ? window.matchMedia("(orientation: landscape)") : null;
-    if (mq && mq.addEventListener) mq.addEventListener("change", apply);
-    window.addEventListener("orientationchange", apply);
-    window.addEventListener("resize", apply);
-    return () => {
-      if (mq && mq.removeEventListener) mq.removeEventListener("change", apply);
-      window.removeEventListener("orientationchange", apply);
-      window.removeEventListener("resize", apply);
-    };
-  }, []);
-  return landscape;
+  return React.useSyncExternalStore(subscribePhoneLandscape, phoneIsLandscape, serverPhoneLandscape);
 }
 
 export function markClipFrame(event) {

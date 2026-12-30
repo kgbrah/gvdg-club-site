@@ -291,11 +291,13 @@ export function AdminTournamentPanel({ eventId }) {
   }, [eventId]);
   React.useEffect(() => { load(); }, [load]);
   // The event form linked or unlinked the PDGA event.
+  const onTournamentChanged = React.useEffectEvent((event) => {
+    if (String(event.detail?.eventId) === String(eventId)) load();
+  });
   React.useEffect(() => {
-    const changed = (event) => { if (String(event.detail?.eventId) === String(eventId)) load(); };
-    window.addEventListener("gvdg:admin-tournament-changed", changed);
-    return () => window.removeEventListener("gvdg:admin-tournament-changed", changed);
-  }, [eventId, load]);
+    window.addEventListener("gvdg:admin-tournament-changed", onTournamentChanged);
+    return () => window.removeEventListener("gvdg:admin-tournament-changed", onTournamentChanged);
+  }, []);
   if (state.status === "loading") return null;
   if (state.status === "error") {
     return h("div", { className: "al-section", "data-admin-tournament": "error", role: "alert" }, [

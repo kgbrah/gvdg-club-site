@@ -41,7 +41,7 @@ function formBody(form) {
 export function AdminWalletAdjustmentForm() {
   const [form, setForm] = React.useState(() => ({ ...EMPTY_FORM, memberId: currentAdminRoute().memberId || "" }));
   const [busy, setBusy] = React.useState(false);
-  const [confirming, setConfirming] = React.useState(false);
+  const confirmingRef = React.useRef(false);
   // Member names to autocomplete, from the balances list below (picking one fills the member's id: no ambiguity).
   const [roster, setRoster] = React.useState([]);
   React.useEffect(() => {
@@ -96,7 +96,7 @@ export function AdminWalletAdjustmentForm() {
 
   async function submit(event) {
     event.preventDefault();
-    if (busy || confirming) return;
+    if (busy || confirmingRef.current) return;
     const payload = formBody(form);
     const requestId = `wallet-adjustment-${requestCounter.current += 1}`;
     if (!payload.valid) {
@@ -112,7 +112,7 @@ export function AdminWalletAdjustmentForm() {
     const balanceLine = matched && typeof matched.balanceCents === "number"
       ? ` ($${(matched.balanceCents / 100).toFixed(2)} → $${((matched.balanceCents + cents) / 100).toFixed(2)})`
       : "";
-    setConfirming(true);
+    confirmingRef.current = true;
     let confirmed = false;
     try {
       confirmed = await adminConfirm({
@@ -122,7 +122,7 @@ export function AdminWalletAdjustmentForm() {
         danger: cents < 0,
       });
     } finally {
-      setConfirming(false);
+      confirmingRef.current = false;
     }
     if (!confirmed) return;
     if (!idempotencyKeyRef.current) idempotencyKeyRef.current = newKey();
