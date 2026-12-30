@@ -150,19 +150,7 @@ jobs:
         if: ${{ env.HAS_CF_TOKEN == 'true' && env.HAS_CF_ACCOUNT == 'true' }}
         env:
           EXPECTED_SHA: ${{ github.sha }}
-        run: |
-          for attempt in $(seq 1 24); do
-            body=$(curl -fsS --max-time 10 -H "Cache-Control: no-cache" "https://gvdgclub.com/version.json?t=$(date +%s)" 2>/dev/null || true)
-            commit=$(printf '%s' "$body" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).commit||"")}catch{console.log("")}})')
-            echo "Edge check $attempt/24: live=${commit:-none} expected=$EXPECTED_SHA"
-            if [ "$commit" = "$EXPECTED_SHA" ]; then
-              echo "Live edge serves $EXPECTED_SHA."
-              exit 0
-            fi
-            sleep 5
-          done
-          echo "::error::Timed out after 120s waiting for https://gvdgclub.com/version.json to match $EXPECTED_SHA"
-          exit 1
+        run: node scripts/wait-live-edge.mjs --dist .pages-dist --sha "$EXPECTED_SHA" --site https://gvdgclub.com
       - name: Install Playwright Chromium
         if: ${{ env.HAS_CF_TOKEN == 'true' && env.HAS_CF_ACCOUNT == 'true' && (env.HAS_QA_TOKEN == 'true' || env.HAS_QA_LOGIN == 'true') }}
         run: npx playwright install --with-deps chromium
