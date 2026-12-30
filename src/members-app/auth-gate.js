@@ -1,7 +1,13 @@
 import React from "react";
-import { ApplyForm, AuthIcon, EmailForm, LoginForm, PinChangeForm, ProfileForm, ResetPinForm } from "./auth-forms.js";
+import { AuthIcon, LoginForm } from "./auth-forms.js";
 
 const h = React.createElement;
+const secondaryForms = () => import("./auth-secondary-forms.js");
+const ApplyForm = React.lazy(() => secondaryForms().then((m) => ({ default: m.ApplyForm })));
+const PinChangeForm = React.lazy(() => secondaryForms().then((m) => ({ default: m.PinChangeForm })));
+const ProfileForm = React.lazy(() => secondaryForms().then((m) => ({ default: m.ProfileForm })));
+const EmailForm = React.lazy(() => secondaryForms().then((m) => ({ default: m.EmailForm })));
+const ResetPinForm = React.lazy(() => secondaryForms().then((m) => ({ default: m.ResetPinForm })));
 const SHELL_EVENT = "gvdg:member-shell-view";
 const AUTH_FORM_STATE_EVENT = "gvdg:member-auth-form-state";
 const AUTH_FORMS = new Set(["login", "pin", "profile", "apply", "email", "reset"]);
@@ -113,12 +119,14 @@ export function MemberAuthGate() {
     h("h1", { className: "login-title", key: "title" }, titles[mode]),
     mode === "login" ? h("p", { className: "login-subtitle", key: "subtitle" }, "Sign in with the details you registered with the club.") : null,
     h(LoginForm, { active: mode === "login", supportsPasskeys, state: formStates.login, onValuesChange: setFormValues, key: "login" }),
-    h(ApplyForm, { active: mode === "apply", state: formStates.apply, onValuesChange: setFormValues, key: "apply" }),
-    h(PinChangeForm, { active: mode === "pin", state: formStates.pin, onValuesChange: setFormValues, key: "pin" }),
-    h(ProfileForm, { active: mode === "profile", state: formStates.profile, onValuesChange: setFormValues, key: "profile" }),
-    // Mounted only while showing, so their fields never duplicate the sign-in form's labels or autofill targets.
-    mode === "email" ? h(EmailForm, { active: true, supportsPasskeys, state: formStates.email, onValuesChange: setFormValues, key: "email" }) : null,
-    mode === "reset" ? h(ResetPinForm, { active: true, state: formStates.reset, onValuesChange: setFormValues, key: "reset" }) : null,
+    mode !== "login" ? h(React.Suspense, { fallback: null, key: "secondary-forms" }, [
+      mode === "apply" ? h(ApplyForm, { active: true, state: formStates.apply, onValuesChange: setFormValues, key: "apply" }) : null,
+      mode === "pin" ? h(PinChangeForm, { active: true, state: formStates.pin, onValuesChange: setFormValues, key: "pin" }) : null,
+      mode === "profile" ? h(ProfileForm, { active: true, state: formStates.profile, onValuesChange: setFormValues, key: "profile" }) : null,
+      // Mounted only while showing, so their fields never duplicate the sign-in form's labels or autofill targets.
+      mode === "email" ? h(EmailForm, { active: true, supportsPasskeys, state: formStates.email, onValuesChange: setFormValues, key: "email" }) : null,
+      mode === "reset" ? h(ResetPinForm, { active: true, state: formStates.reset, onValuesChange: setFormValues, key: "reset" }) : null,
+    ]) : null,
     mode === "login" ? h("div", { className: "member-auth-alternate", key: "play" }, [
       h("p", { className: "login-subtitle", key: "hint" }, "Casual scoring is open to everyone."),
       h("a", { className: "dashboard-action", href: "score.html", key: "start" }, "Start a round"),

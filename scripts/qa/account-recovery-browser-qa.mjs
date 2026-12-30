@@ -122,6 +122,7 @@ for (const dark of [false, true]) {
   });
   await signIn(page);
   await gate(page).and(page.locator('[data-react-auth-gate="email"]')).waitFor();
+  await page.locator("#emailForm").waitFor();
   assert.equal(await page.locator(".login-title").textContent(), "Add your email");
   assert.ok(await page.locator('[data-react-auth-action="email-signout"]').isVisible(), "the required step offers Sign out");
   assert.equal(await page.locator('[data-react-auth-action="email-cancel"]').count(), 0, "the required step can't be cancelled");
@@ -166,6 +167,7 @@ for (const dark of [false, true]) {
   await shellIs(page, "members");
   await page.locator("[data-react-email-reminder]").click();
   await page.locator('[data-react-auth-gate="email"]').waitFor();
+  await page.locator("#emailForm").waitFor();
   assert.ok(await page.locator('[data-react-auth-action="email-cancel"]').isVisible(), "an existing account can cancel");
   await page.locator('[data-react-auth-action="email-cancel"]').click();
   await shellIs(page, "members");

@@ -22,9 +22,7 @@ test('admin import controls are rendered by React from request events', () => {
   assert.match(html, /import \{ installImportController \} from "\.\/import-controller\.js"/);
   assert.match(html, /installImportController\(adminControllerDeps\)/);
   assert.match(importController, /gvdg:admin-csv-import-request/);
-  assert.match(main, /import \{ AdminImportControls \} from "\.\/import-controls\.js"/);
-  assert.match(main, /const importControlsMount = document\.getElementById\("adminImportControlsReactApp"\)/);
-  assert.match(main, /createRoot\(importControlsMount\)\.render\(h\(AdminImportControls\)\)/);
+  assert.match(main, /id: "adminImportControlsReactApp", load: \(\) => import\("\.\/import-controls\.js"\)\.then\(\(m\) => m\.AdminImportControls\)/);
   assert.match(controls, /export function AdminImportControls/);
   assert.match(controls, /data-react-admin-import-controls/);
   assert.match(controls, /gvdg:admin-csv-import-request/);

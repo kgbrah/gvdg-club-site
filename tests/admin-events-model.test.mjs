@@ -70,7 +70,7 @@ test("admin today, more, and player theme are wired into the admin shell", () =>
   assert.match(more, /PlayerThemeToggle/);
   assert.match(more, /paintPlayerTheme\(null, themeRoot\(\)\)/);
   assert.match(main, /import \{ AdminTodayDashboard \} from "\.\/today-dashboard\.js"/);
-  assert.match(main, /import \{ AdminMorePage \} from "\.\/more-page\.js"/);
+  assert.match(main, /mountLazyPane\("adminMoreReactApp", "more", \(\) => import\("\.\/more-page\.js"\)\.then\(\(m\) => m\.AdminMorePage\)\)/);
   assert.match(today, /export function AdminTodayDashboard/);
   assert.match(today, /Start scoring/);
   assert.match(today, /Live scoring/);

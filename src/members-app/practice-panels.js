@@ -14,6 +14,7 @@ import {
   puttingMakeTotals, SHOT_TYPES, stagePutting,
 } from "./practice-model.js";
 import { AutocompleteInput } from "../shared/autocomplete.js";
+import { usePracticeWorkspace } from "./practice-workspace.js";
 
 const h = React.createElement;
 const EMPTY_DISC = { brand: "", model: "", plastic: "", weightGrams: "", notes: "", inBag: true, archived: false, color: "", ink: "" };
@@ -609,5 +610,13 @@ export function MemberPracticePage({ workspace }) {
     putting ? h(PuttingSummary, { data: workspace.data, key: "summary-putts" }) : h(FieldworkSummary, { data: workspace.data, key: "summary-throws" }),
     h(PracticeHistory, { kind, workspace, key: "history-" + kind }),
     h(ExportPractice, { workspace, key: "export" }),
+  ]);
+}
+
+export function MemberPracticeShell({ token, tab }) {
+  const workspace = usePracticeWorkspace(token, tab === "practice" || tab === "my-bag");
+  return h(React.Fragment, null, [
+    tab === "practice" ? h(MemberPracticePage, { workspace, key: "practice" }) : null,
+    tab === "my-bag" ? h(MemberBagPage, { workspace, key: "my-bag" }) : null,
   ]);
 }

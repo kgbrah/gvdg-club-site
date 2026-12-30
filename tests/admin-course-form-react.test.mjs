@@ -21,9 +21,7 @@ test('admin course add form is rendered by React from request events', () => {
   assert.doesNotMatch(`${html}\n${clubContentController}`, /\$\('adminCourseForm'\)\.addEventListener\('submit', adminAddCourse\)/);
   assert.match(clubContentController, /gvdg:admin-course-create-request/);
   assert.match(clubContentController, /adminAddCourseFromReact\(event\.detail \|\| \{\}\)/);
-  assert.match(main, /import \{ AdminCourseForm \} from "\.\/course-form\.js"/);
-  assert.match(main, /const courseFormMount = document\.getElementById\("adminCourseFormReactApp"\)/);
-  assert.match(main, /createRoot\(courseFormMount\)\.render\(h\(AdminCourseForm\)\)/);
+  assert.match(main, /id: "adminCourseFormReactApp", load: \(\) => import\("\.\/course-form\.js"\)\.then\(\(m\) => m\.AdminCourseForm\)/);
   assert.match(form, /export function AdminCourseForm/);
   assert.match(form, /data-react-admin-course-form/);
   assert.match(form, /gvdg:admin-course-create-request/);

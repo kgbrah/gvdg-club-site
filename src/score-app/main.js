@@ -2,10 +2,11 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { CircleHelp, Moon, Sun, Trophy, UsersRound } from "lucide-react";
 
-import { ScorecardView } from "./scorecard-view.js";
-import { OfflineRoundView, offlineScoreRoute } from "./offline-round-view.js";
+import { offlineScoreRoute } from "./offline-route.js";
 import { ApplyForClubLogin, StatusView } from "./status-view.js";
 
+const ScorecardView = React.lazy(() => import("./scorecard-view.js").then((m) => ({ default: m.ScorecardView })));
+const OfflineRoundView = React.lazy(() => import("./offline-round-view.js").then((m) => ({ default: m.OfflineRoundView })));
 const ScoreAuthFlow = React.lazy(() => import("./auth-flow.js").then((m) => ({ default: m.ScoreAuthFlow })));
 const ScoreSetupFlow = React.lazy(() => import("./setup-flow.js").then((m) => ({ default: m.ScoreSetupFlow })));
 const WatchView = React.lazy(() => import("./watch-view.js").then((m) => ({ default: m.WatchView })));
@@ -121,6 +122,8 @@ function ScoreShell() {
   React.useEffect(() => {
     if (previewSolo || offline) return undefined;
     let cancelled = false;
+    void import("./scorecard-view.js").catch(() => {});
+    void import("./offline-round-view.js").catch(() => {});
     void import("./score-controller.js").then(({ startScoreApp }) => {
       if (cancelled) return;
       startScoreApp({

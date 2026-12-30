@@ -19,11 +19,9 @@ import { EventScheduleFacts } from "../shared/event-schedule.js";
 import { EventFieldRoster } from "../shared/event-field-roster.js";
 import { AddToCalendarButton } from "../shared/add-to-calendar.js";
 import { EmailReminderCard, WelcomeCard } from "./welcome-card.js";
-import { BagTagPanel } from "./bag-tag-panel.js";
 import { InboxHomeAlert } from "./inbox-home-alert.js";
 import { useInboxSummary } from "./inbox-summary.js";
 import { AnnouncementsHomeCard } from "./announcements-home-card.js";
-import { WorkdaysHomeCard } from "./workdays-home-card.js";
 import { calendarEventFromClub, calendarEventFromPdga, calendarEventFromPdgaRegistration } from "../shared/event-calendar.js";
 import { GoingLine, pdgaEventMeta, readPdgaRegistrations } from "./pdga-registrations.js";
 import { KarmaChip } from "../shared/karma.js";
@@ -38,6 +36,8 @@ const h = React.createElement;
 
 const PlayStatsPanel = lazyPanel(() => import("./play-stats-panel.js"), "PlayStatsPanel");
 const OnDemandPdgaLiveDrawer = lazyPanel(() => import("../shared/pdga-live-panel.js"), "OnDemandPdgaLiveDrawer");
+const BagTagPanel = lazyPanel(() => import("./bag-tag-panel.js"), "BagTagPanel");
+const WorkdaysHomeCard = lazyPanel(() => import("./workdays-home-card.js"), "WorkdaysHomeCard");
 
 // "Recently returned" (Lost & Found): data from the inbox summary Home already loads; code only when needed.
 const ReturnedHomeCard = React.lazy(() => import("./returned-home-card.js").then((module) => ({ default: module.ReturnedHomeCard })));
@@ -412,11 +412,11 @@ export function MemberOverviewDashboard() {
           ]),
           h(ChevronRight, { className: "member-account-chevron", size: 18, "aria-hidden": true, key: "arrow" }),
         ]),
-        h(BagTagPanel, { key: "bag-tags", token, compact: true }),
+        h(React.Suspense, { fallback: null, key: "bag-tags" }, h(BagTagPanel, { token, compact: true })),
       ]),
     ]),
     h(AnnouncementsHomeCard, { token, key: "announcements" }),
-    h(WorkdaysHomeCard, { token, key: "workdays" }),
+    h(React.Suspense, { fallback: null, key: "workdays" }, h(WorkdaysHomeCard, { token })),
     h(HomeJobs, {
       events: registration.state.events,
       registrations: registration.state.registrations,
