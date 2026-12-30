@@ -58,8 +58,15 @@ test("CI shards member/admin QA and waits for edge propagation with diagnostics"
   const waitIdx = deploy.indexOf("Wait for live edge propagation");
   const e2eIdx = deploy.indexOf("qa:staging-live-scoring");
   assert.ok(deployIdx > 0 && waitIdx > deployIdx && e2eIdx > waitIdx, "edge wait must sit between pages deploy and post-deploy E2E");
-  assert.match(deploy, /https:\/\/gvdgclub\.com\/version\.json\?t=/);
+  assert.match(deploy, /node scripts\/wait-live-edge\.mjs --dist \.pages-dist --sha "\$EXPECTED_SHA" --site https:\/\/gvdgclub\.com/);
   assert.match(deploy, /EXPECTED_SHA:\s*\$\{\{\s*github\.sha\s*\}\}/);
+
+  const edgeWait = readFileSync("scripts/wait-live-edge.mjs", "utf8");
+  assert.match(edgeWait, /version\.json\?t=/);
+  assert.match(edgeWait, /gvdg-build/);
+  assert.match(edgeWait, /"css"/);
+  assert.match(edgeWait, /"javascript"/);
+  assert.match(edgeWait, /chunks/);
 
   const liveE2e = readFileSync("scripts/qa/staging-live-scoring-e2e.mjs", "utf8");
   assert.match(liveE2e, /page\.on\("requestfailed"/);
