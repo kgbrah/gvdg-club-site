@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import test from "node:test";
 
 const pages = readdirSync(".").filter((name) => name.endsWith(".html") && !name.startsWith("design"));
@@ -45,4 +45,11 @@ test("the worker precaches one logo mark and the small logo, not the full logo o
   assert.doesNotMatch(sw, /"img\/logo\.png"|"img\/logo-mark-117\.png"|forest-bg/);
   const manifest = JSON.parse(readFileSync("site.webmanifest", "utf8"));
   for (const icon of manifest.icons) assert.ok(existsSync(icon.src), icon.src);
+});
+
+test("sized Crotts avatar assets exist and stay under 15 KB", () => {
+  for (const file of ["img/crotts-avatar.webp", "img/crotts-avatar.jpg"]) {
+    assert.ok(existsSync(file), file);
+    assert.ok(statSync(file).size < 15 * 1024, `${file} should be < 15 KB`);
+  }
 });
