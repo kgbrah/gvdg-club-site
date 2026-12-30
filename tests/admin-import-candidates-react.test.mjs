@@ -25,9 +25,7 @@ test('admin import candidates are rendered by React from direct import result ev
   assert.match(clubContentController, /gvdg:admin-import-candidate-create-request/);
   assert.match(clubContentController, /adminApi\('\/admin\/events', \{ method: 'POST', body: \{ type: candidate\.type \|\| 'tournament'/);
   assert.match(clubContentController, /gvdg:admin-import-candidate-create-result/);
-  assert.match(main, /import \{ AdminImportCandidatesList \} from "\.\/import-candidates-list\.js"/);
-  assert.match(main, /const importCandidatesMount = document\.getElementById\("adminImportCandidatesReactApp"\)/);
-  assert.match(main, /createRoot\(importCandidatesMount\)\.render\(h\(AdminImportCandidatesList\)\)/);
+  assert.match(main, /id: "adminImportCandidatesReactApp", load: \(\) => import\("\.\/import-candidates-list\.js"\)\.then\(\(m\) => m\.AdminImportCandidatesList\)/);
   assert.match(candidates, /export function AdminImportCandidatesList/);
   assert.doesNotMatch(candidates, /currentAdminState\("importCandidates"|admin-state-store/);
   assert.match(candidates, /gvdg:admin-import-candidates/);

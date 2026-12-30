@@ -2,17 +2,18 @@ import React from "react";
 
 import { MemberDashboardShell } from "./dashboard-shell.js";
 import { MemberOverviewDashboard } from "./overview-dashboard.js";
-import { BagTagPanel } from "./bag-tag-panel.js";
-import { LeagueSchedule, CompletedLeagueRounds } from "./club-leagues.js";
 import { LazyGroup, lazyPanel, warmPanels } from "./lazy-panel.js";
 import { useSessionToken } from "./session-token.js";
 import { currentDashboardRoute } from "./dashboard-router.js";
 import { RegistrationProvider } from "./registration-data.js";
-import { usePracticeWorkspace } from "./practice-workspace.js";
 
 const h = React.createElement;
 
 const PersonalPlayHistory = lazyPanel(() => import("./personal-play-history.js"), "PersonalPlayHistory");
+const BagTagPanel = lazyPanel(() => import("./bag-tag-panel.js"), "BagTagPanel");
+const clubLeagues = () => import("./club-leagues.js");
+const LeagueSchedule = lazyPanel(clubLeagues, "LeagueSchedule");
+const CompletedLeagueRounds = lazyPanel(clubLeagues, "CompletedLeagueRounds");
 
 // Home, the shell and the nav ship in the entry bundle. Every other screen loads its code the first time
 // it is opened (or in idle time after Home settles) and then stays mounted, as before.
@@ -42,12 +43,11 @@ const ActiveStandingsPanel = lazyPanel(() => import("./active-standings-panel.js
 const DoublesLeaguePanel = lazyPanel(() => import("./doubles-league-panel.js"), "DoublesLeaguePanel");
 const MemberCommunityPage = lazyPanel(() => import("./community-panel.js"), "MemberCommunityPage");
 const MemberCourseDiscovery = lazyPanel(() => import("./community-courses-panel.js"), "MemberCourseDiscovery");
-const MemberPracticePage = lazyPanel(practicePanels, "MemberPracticePage");
-const MemberBagPage = lazyPanel(practicePanels, "MemberBagPage");
+const MemberPracticeShell = lazyPanel(practicePanels, "MemberPracticeShell");
 
 // The main tabs' code is fetched in idle time once Home has settled.
 const WARM_PANELS = [MemberPlayPage, MemberSeasonPage, PersonalPlayHistory, MemberRegistrationPanel, MemberMorePage];
-const RESULTS_PANELS = [MemberCompletedEvents, MemberSeasonPage];
+const RESULTS_PANELS = [MemberCompletedEvents, CompletedLeagueRounds, MemberSeasonPage];
 const TAB_PRELOADERS = {
   play: [MemberPlayPage],
   season: [MemberSeasonPage, PersonalPlayHistory],
@@ -61,17 +61,18 @@ const TAB_PRELOADERS = {
   appearance: [MemberAppearancePage],
   install: [MemberInstallPage],
   "field-test": [MemberFieldTestPage],
+  tags: [BagTagPanel],
   messages: [MemberMessagesPanel],
   notices: [MemberNoticesPanel],
   marketplace: [MemberMarketplacePage],
   "lost-found": [MemberLostFoundPage],
   standings: [ActiveStandingsPanel],
-  leagues: [DoublesLeaguePanel],
+  leagues: [LeagueSchedule, DoublesLeaguePanel],
   results: RESULTS_PANELS,
   community: [MemberCommunityPage],
   "course-discovery": [MemberCourseDiscovery],
-  practice: [MemberPracticePage],
-  "my-bag": [MemberBagPage],
+  practice: [MemberPracticeShell],
+  "my-bag": [MemberPracticeShell],
   imports: [UdiscHistory],
 };
 
@@ -93,7 +94,6 @@ export function MemberDashboardApp() {
   // Tabs that have been opened stay mounted, so switching back keeps their state and data.
   const [visited, setVisited] = React.useState(() => new Set([currentDashboardRoute().tab]));
   const tab = route.tab;
-  const practice = usePracticeWorkspace(token, tab === "practice" || tab === "my-bag");
   React.useEffect(() => {
     const update = () => {
       const next = currentDashboardRoute();
@@ -165,8 +165,7 @@ export function MemberDashboardApp() {
     ])) : null,
     tab === "community" && token ? h(MemberCommunityPage, { token, key: "community" }) : null,
     tab === "course-discovery" && token ? h(MemberCourseDiscovery, { token, courseId: route.courseId, key: "course-discovery" }) : null,
-    tab === "practice" && token ? h(MemberPracticePage, { workspace: practice, key: "practice" }) : null,
-    tab === "my-bag" && token ? h(MemberBagPage, { workspace: practice, key: "my-bag" }) : null,
+    (opened("practice") || opened("my-bag")) && token ? h(MemberPracticeShell, { key: "practice-shell", token, tab }) : null,
     tab === "imports" && token ? h(UdiscHistory, { key: "imports", token }) : null,
   ]);
 }

@@ -24,9 +24,7 @@ test('admin wallet adjustment form is rendered by React from request events', ()
   assert.match(shopController, /adminPostWalletAdjustmentFromReact\(event\.detail \|\| \{\}\)/);
   assert.doesNotMatch(`${html}\n${shopController}`, /if \(tab === 'wallets'\) adminLoadWalletRecent\(\)/);
   assert.doesNotMatch(`${html}\n${shopController}`, /\$\('adminWalletForm'\)\.addEventListener/);
-  assert.match(main, /import \{ AdminWalletAdjustmentForm \} from "\.\/wallet-form\.js"/);
-  assert.match(main, /const walletFormMount = document\.getElementById\("adminWalletFormReactApp"\)/);
-  assert.match(main, /createRoot\(walletFormMount\)\.render\(h\(AdminWalletAdjustmentForm\)\)/);
+  assert.match(main, /id: "adminWalletFormReactApp", load: \(\) => import\("\.\/wallet-form\.js"\)\.then\(\(m\) => m\.AdminWalletAdjustmentForm\)/);
   assert.match(walletForm, /export function AdminWalletAdjustmentForm/);
   assert.match(walletForm, /data-react-admin-wallet-form/);
   assert.match(walletForm, /gvdg:admin-wallet-adjustment-request/);

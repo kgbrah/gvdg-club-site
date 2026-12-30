@@ -53,7 +53,7 @@ test('member dashboard mounts a React-owned dashboard app without legacy fallbac
   const app = readFileSync('src/members-app/main.js', 'utf8');
   const api = readFileSync('src/members-app/api.js', 'utf8');
   const authGate = readFileSync('src/members-app/auth-gate.js', 'utf8');
-  const authForms = readFileSync('src/members-app/auth-forms.js', 'utf8');
+  const authForms = `${readFileSync('src/members-app/auth-forms.js', 'utf8')}\n${readFileSync('src/members-app/auth-secondary-forms.js', 'utf8')}`;
   const authController = readFileSync('src/members-app/member-auth-controller.js', 'utf8');
   const authDom = readFileSync('src/members-app/member-auth-dom.js', 'utf8');
   const authState = readFileSync('src/members-app/member-auth-state.js', 'utf8');

@@ -4,22 +4,11 @@ import { createRoot } from "react-dom/client";
 
 import { AdminDialogs } from "./admin-dialogs.js";
 import { AdminAuthGate } from "./auth-gate.js";
-import { AdminFundraiserForm, AdminLeagueForm, AdminMeetingForm } from "./club-content-forms.js";
-import { AdminFundraisersList, AdminLeaguesList, AdminMeetingsList } from "./club-content-lists.js";
-import { AdminCourseForm } from "./course-form.js";
-import { AdminCoursesList } from "./courses-list.js";
-import { AdminEventsList } from "./events-list.js";
-import { AdminImportCandidatesList } from "./import-candidates-list.js";
-import { AdminImportControls } from "./import-controls.js";
 import { AdminMessage } from "./message.js";
-import { AdminMorePage } from "./more-page.js";
 import { AdminNavigation } from "./navigation.js";
-import { AdminOrdersList } from "./orders-list.js";
 import { AdminPageChrome } from "./page-chrome.js";
 import { AdminPaneVisibility } from "./pane-visibility.js";
 import { AdminTodayDashboard } from "./today-dashboard.js";
-import { AdminWalletAdjustmentForm } from "./wallet-form.js";
-import { AdminWalletRecentList } from "./wallet-recent-list.js";
 import { currentAdminActiveTab } from "./admin-shell-state.js";
 import { destination } from "../shared/app-navigation.js";
 import { startAdminController } from "./admin-controller.js";
@@ -120,20 +109,22 @@ if (dialogsMount) {
   flushSync(() => createRoot(dialogsMount).render(h(AdminDialogs)));
 }
 
-const eventsListMount = document.getElementById("adminEventsListReactApp");
-if (eventsListMount) {
-  flushSync(() => createRoot(eventsListMount).render(h(AdminEventsList)));
-}
+mountLazyTab("events", [
+  { id: "adminEventsListReactApp", load: () => import("./events-list.js").then((m) => m.AdminEventsList) },
+], {
+  replayEvents: [
+    "gvdg:admin-events-list",
+    "gvdg:admin-fundraisers-list",
+    "gvdg:admin-meetings-list",
+  ],
+});
 
 const todayMount = document.getElementById("adminTodayReactApp");
 if (todayMount) {
   flushSync(() => createRoot(todayMount).render(h(AdminTodayDashboard)));
 }
 
-const moreMount = document.getElementById("adminMoreReactApp");
-if (moreMount) {
-  flushSync(() => createRoot(moreMount).render(h(AdminMorePage)));
-}
+mountLazyPane("adminMoreReactApp", "more", () => import("./more-page.js").then((m) => m.AdminMorePage));
 
 mountLazyTab("create", [
   { id: "adminEventFormReactApp", load: () => import("./event-form.js").then((m) => m.AdminEventForm) },
@@ -153,25 +144,29 @@ mountLazyTab("create", [
 mountLazyPane("adminDonationsReactApp", "donations", () => import("./donations-panel.js").then((m) => m.AdminDonationsPanel));
 mountLazyPane("adminSheetImportReactApp", "sheets", () => import("./sheet-import-panel.js").then((m) => m.AdminSheetImport));
 
-const importControlsMount = document.getElementById("adminImportControlsReactApp");
-if (importControlsMount) {
-  flushSync(() => createRoot(importControlsMount).render(h(AdminImportControls)));
-}
+mountLazyTab("import", [
+  { id: "adminImportControlsReactApp", load: () => import("./import-controls.js").then((m) => m.AdminImportControls) },
+  { id: "adminImportCandidatesReactApp", load: () => import("./import-candidates-list.js").then((m) => m.AdminImportCandidatesList) },
+], {
+  replayEvents: [
+    "gvdg:admin-csv-import-result",
+    "gvdg:admin-udisc-events-import-result",
+    "gvdg:admin-import-candidates",
+    "gvdg:admin-import-candidate-create-result",
+    "gvdg:admin-udisc-save-result",
+  ],
+});
 
-const importCandidatesMount = document.getElementById("adminImportCandidatesReactApp");
-if (importCandidatesMount) {
-  flushSync(() => createRoot(importCandidatesMount).render(h(AdminImportCandidatesList)));
-}
-
-const coursesListMount = document.getElementById("adminCoursesListReactApp");
-if (coursesListMount) {
-  flushSync(() => createRoot(coursesListMount).render(h(AdminCoursesList)));
-}
-
-const courseFormMount = document.getElementById("adminCourseFormReactApp");
-if (courseFormMount) {
-  flushSync(() => createRoot(courseFormMount).render(h(AdminCourseForm)));
-}
+mountLazyTab("courses", [
+  { id: "adminCoursesListReactApp", load: () => import("./courses-list.js").then((m) => m.AdminCoursesList) },
+  { id: "adminCourseFormReactApp", load: () => import("./course-form.js").then((m) => m.AdminCourseForm) },
+], {
+  replayEvents: [
+    "gvdg:admin-courses-list",
+    "gvdg:admin-course-create-result",
+    "gvdg:admin-nearby-courses-import-result",
+  ],
+});
 
 mountLazyTab("layouts", [
   { id: "adminLayoutsReactApp", load: () => import("./layouts-manager.js").then((m) => m.AdminLayoutsManager) },
@@ -205,50 +200,43 @@ mountLazyTab("tee-signs", [
   ],
 });
 
-const leagueFormMount = document.getElementById("adminLeagueFormReactApp");
-if (leagueFormMount) {
-  flushSync(() => createRoot(leagueFormMount).render(h(AdminLeagueForm)));
-}
-
 mountLazyTab("leagues-mgmt", [
+  { id: "adminLeagueFormReactApp", load: () => import("./club-content-forms.js").then((m) => m.AdminLeagueForm) },
   { id: "adminLeagueNightFormReactApp", load: () => import("./league-night-form.js").then((m) => m.AdminLeagueNightForm) },
+  { id: "adminLeaguesListReactApp", load: () => import("./club-content-lists.js").then((m) => m.AdminLeaguesList) },
 ], {
   replayEvents: [
     "gvdg:admin-courses-list",
     "gvdg:admin-leagues-list",
     "gvdg:admin-event-form-layouts",
     "gvdg:admin-league-night-result",
+    "gvdg:admin-league-create-result",
   ],
 });
-
-const leaguesListMount = document.getElementById("adminLeaguesListReactApp");
-if (leaguesListMount) {
-  flushSync(() => createRoot(leaguesListMount).render(h(AdminLeaguesList)));
-}
 
 mountLazyPane("adminWorkdaysReactApp", "workdays", () => import("./workdays-panel.js").then((m) => m.AdminWorkdaysPanel));
 mountLazyPane("adminAnnouncementsReactApp", "announcements", () => import("./announcements-panel.js").then((m) => m.AdminAnnouncementsPanel));
 mountLazyPane("adminBagTagsReactApp", "bag-tags", () => import("./bag-tags-panel.js").then((m) => m.AdminBagTagsPanel));
 
-const fundraiserFormMount = document.getElementById("adminFundraiserFormReactApp");
-if (fundraiserFormMount) {
-  flushSync(() => createRoot(fundraiserFormMount).render(h(AdminFundraiserForm)));
-}
+mountLazyTab("fundraisers", [
+  { id: "adminFundraiserFormReactApp", load: () => import("./club-content-forms.js").then((m) => m.AdminFundraiserForm) },
+  { id: "adminFundraisersListReactApp", load: () => import("./club-content-lists.js").then((m) => m.AdminFundraisersList) },
+], {
+  replayEvents: [
+    "gvdg:admin-fundraisers-list",
+    "gvdg:admin-fundraiser-create-result",
+  ],
+});
 
-const fundraisersListMount = document.getElementById("adminFundraisersListReactApp");
-if (fundraisersListMount) {
-  flushSync(() => createRoot(fundraisersListMount).render(h(AdminFundraisersList)));
-}
-
-const meetingFormMount = document.getElementById("adminMeetingFormReactApp");
-if (meetingFormMount) {
-  flushSync(() => createRoot(meetingFormMount).render(h(AdminMeetingForm)));
-}
-
-const meetingsListMount = document.getElementById("adminMeetingsListReactApp");
-if (meetingsListMount) {
-  flushSync(() => createRoot(meetingsListMount).render(h(AdminMeetingsList)));
-}
+mountLazyTab("meetings", [
+  { id: "adminMeetingFormReactApp", load: () => import("./club-content-forms.js").then((m) => m.AdminMeetingForm) },
+  { id: "adminMeetingsListReactApp", load: () => import("./club-content-lists.js").then((m) => m.AdminMeetingsList) },
+], {
+  replayEvents: [
+    "gvdg:admin-meetings-list",
+    "gvdg:admin-meeting-create-result",
+  ],
+});
 
 mountLazyTab("members", [
   { id: "adminMemberApplicationsReactApp", load: () => import("./members-list.js").then((m) => m.AdminMembershipApplications) },
@@ -282,25 +270,29 @@ mountLazyTab("shop", [
 
 mountLazyTab("orders", [
   { id: "adminOrderControlsReactApp", load: () => import("./shop-controls.js").then((m) => m.AdminOrderControls) },
+  { id: "adminOrdersListReactApp", load: () => import("./orders-list.js").then((m) => m.AdminOrdersList) },
 ], {
-  replayEvents: ["gvdg:admin-orders-list"],
+  replayEvents: [
+    "gvdg:admin-orders-list",
+    "gvdg:admin-order-action-result",
+  ],
 });
 
-const ordersListMount = document.getElementById("adminOrdersListReactApp");
-if (ordersListMount) {
-  flushSync(() => createRoot(ordersListMount).render(h(AdminOrdersList)));
-}
-
-const walletRecentMount = document.getElementById("adminWalletRecentReactApp");
-if (walletRecentMount) {
-  flushSync(() => createRoot(walletRecentMount).render(h(AdminWalletRecentList)));
-}
-
-mountLazyPane("adminWalletBalancesReactApp", "wallets", () => import("./wallet-balances.js").then((m) => m.AdminWalletBalances));
-const walletFormMount = document.getElementById("adminWalletFormReactApp");
-if (walletFormMount) {
-  flushSync(() => createRoot(walletFormMount).render(h(AdminWalletAdjustmentForm)));
-}
+mountLazyTab("wallets", [
+  { id: "adminWalletBalancesReactApp", load: () => import("./wallet-balances.js").then((m) => m.AdminWalletBalances) },
+  { id: "adminWalletRecentReactApp", load: () => import("./wallet-recent-list.js").then((m) => m.AdminWalletRecentList) },
+  { id: "adminWalletFormReactApp", load: () => import("./wallet-form.js").then((m) => m.AdminWalletAdjustmentForm) },
+], {
+  replayEvents: [
+    "gvdg:admin-wallet-roster",
+    "gvdg:admin-auth-gate",
+    "gvdg:admin-active-tab",
+    "gvdg:admin-wallet-adjustment-result",
+    "gvdg:admin-wallet-balances-refresh",
+    "gvdg:admin-wallet-member",
+  ],
+  wakeEvents: ["gvdg:admin-wallet-member"],
+});
 
 mountLazyPane("adminCommunityReactApp", "review-queue", () => import("./community-panel.js").then((m) => m.AdminCommunityPanel));
 mountLazyPane("adminMarketplaceReactApp", "marketplace", () => import("./marketplace-panel.js").then((m) => m.AdminMarketplacePanel));

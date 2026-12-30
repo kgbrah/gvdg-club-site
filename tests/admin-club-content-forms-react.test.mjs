@@ -39,13 +39,9 @@ test('admin club content add forms are rendered by React from request events', (
   assert.match(clubContentController, /adminAddFundraiserFromReact\(event\.detail \|\| \{\}\)/);
   assert.match(clubContentController, /gvdg:admin-meeting-create-request/);
   assert.match(clubContentController, /adminAddMeetingFromReact\(event\.detail \|\| \{\}\)/);
-  assert.match(main, /import \{ AdminFundraiserForm, AdminLeagueForm, AdminMeetingForm \} from "\.\/club-content-forms\.js"/);
-  assert.match(main, /const leagueFormMount = document\.getElementById\("adminLeagueFormReactApp"\)/);
-  assert.match(main, /createRoot\(leagueFormMount\)\.render\(h\(AdminLeagueForm\)\)/);
-  assert.match(main, /const fundraiserFormMount = document\.getElementById\("adminFundraiserFormReactApp"\)/);
-  assert.match(main, /createRoot\(fundraiserFormMount\)\.render\(h\(AdminFundraiserForm\)\)/);
-  assert.match(main, /const meetingFormMount = document\.getElementById\("adminMeetingFormReactApp"\)/);
-  assert.match(main, /createRoot\(meetingFormMount\)\.render\(h\(AdminMeetingForm\)\)/);
+  assert.match(main, /id: "adminLeagueFormReactApp", load: \(\) => import\("\.\/club-content-forms\.js"\)\.then\(\(m\) => m\.AdminLeagueForm\)/);
+  assert.match(main, /id: "adminFundraiserFormReactApp", load: \(\) => import\("\.\/club-content-forms\.js"\)\.then\(\(m\) => m\.AdminFundraiserForm\)/);
+  assert.match(main, /id: "adminMeetingFormReactApp", load: \(\) => import\("\.\/club-content-forms\.js"\)\.then\(\(m\) => m\.AdminMeetingForm\)/);
   assert.match(forms, /export function AdminLeagueForm/);
   assert.match(forms, /export function AdminFundraiserForm/);
   assert.match(forms, /export function AdminMeetingForm/);
