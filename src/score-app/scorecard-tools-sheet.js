@@ -3,18 +3,31 @@ import { createPortal } from "react-dom";
 import { ClipboardList, Eye, HandHeart, Link2, ListChecks, Lock, Ruler, Search, Settings2, Share2, UserPlus, Watch } from "lucide-react";
 
 import { useAccessibleDialog } from "../shared/a11y.js";
-import { ThrowFilm } from "./throw-film.js";
-import { RoundTalk } from "./round-talk.js";
 import { FieldTestToolSwitch } from "./field-test-chip.js";
 import { ScorecardOwner } from "./scorecard-pad.js";
 import { ShotLedgerPanel } from "./shot-ledger-view.js";
 
+const ThrowFilm = React.lazy(() => import("./throw-film.js").then((m) => ({ default: m.ThrowFilm })));
+const RoundTalk = React.lazy(() => import("./round-talk.js").then((m) => ({ default: m.RoundTalk })));
 const RoundSharing = React.lazy(() => import("./round-sharing.js").then((m) => ({ default: m.RoundSharing })));
 const WatchSharingDetails = React.lazy(() => import("./round-sharing.js").then((m) => ({ default: m.WatchSharingDetails })));
 const WatchPairing = React.lazy(() => import("./watch-pairing.js").then((m) => ({ default: m.WatchPairing })));
 const PhoneActivityPairing = React.lazy(() => import("../shared/phone-activity-view.js").then((m) => ({ default: m.PhoneActivityPairing })));
 
 const h = React.createElement;
+
+class OptionalToolBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { failed: false };
+  }
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
 
 function icon(Icon) {
   return h(Icon, {
@@ -196,12 +209,12 @@ export function RoundTools(props) {
   }
   return h(React.Fragment, null,
     h("div", { className: "score-glove-tools round-quick-tools" },
-      h(ThrowFilm, { hole: props.hole, offline: props.offline, putting: props.putting, recovery: props.clipDrafts, rows: props.rows, offlineRows: props.clipRows }),
+      h(OptionalToolBoundary, { key: "film" }, h(React.Suspense, { fallback: null }, h(ThrowFilm, { hole: props.hole, offline: props.offline, putting: props.putting, recovery: props.clipDrafts, rows: props.rows, offlineRows: props.clipRows }))),
       (props.roundSharingApi || props.onWatchShare) && h("button", {
         type: "button", className: "score-glove-tool", "aria-label": "Share watch link",
         "aria-haspopup": props.roundSharingApi ? "dialog" : undefined, onClick: openSharing,
       }, icon(Eye), h("span", null, "Watch link")),
-      !props.offline && h(RoundTalk, {
+      !props.offline && h(OptionalToolBoundary, { key: "talk" }, h(React.Suspense, { fallback: null }, h(RoundTalk, {
         inline: true,
         key: "talk",
         live: props.status !== "final" && !(props.finish && props.finish.status === "final"),
@@ -209,7 +222,7 @@ export function RoundTools(props) {
         karmaKeys: Object.fromEntries((Array.isArray(props.rows) ? props.rows : []).filter((row) => row && row.label).map((row) => [row.label, row.karmaKey || ""])),
         viewer: "card",
         viewerName: ((Array.isArray(props.rows) ? props.rows : []).find((row) => row && row.isMe) || {}).label || "",
-      }),
+      }))),
       h("button", { type: "button", className: "score-glove-tool", "aria-label": "Round tools", "aria-haspopup": "dialog", onClick: () => setOpen(true) },
         icon(Settings2), h("span", null, "Tools")),
     ),

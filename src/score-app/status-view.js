@@ -34,6 +34,12 @@ function MessageView(props) {
   ]);
 }
 
+export const CLUB_LOGIN_APPLY_HREF = "gvdg-members.html#apply";
+
+export function ApplyForClubLogin({ className = "btn ghost" }) {
+  return h("a", { className, href: CLUB_LOGIN_APPLY_HREF }, "Apply for a club login");
+}
+
 export function StatusView(props) {
   if (props.mode === "loading") return h(LoadingView);
   return h(MessageView, props);

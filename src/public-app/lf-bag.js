@@ -58,11 +58,12 @@ export function BagPhoto({ id, alt }) {
 /** The bag's photos, each with "Show on the post" (on until unticked). `room`: how many more the post can take. */
 export function BagPhotoChooser({ photos, chosen, setChosen, room }) {
   if (!photos.length) return null;
+  const chosenSet = new Set(chosen);
   return h("fieldset", { className: "market-fieldset lf-bag-photos", "data-lf-bag-photos": photos.length }, [
     h("legend", { key: "legend" }, "Photos from your bag"),
     h("p", { className: "market-hint", key: "why" }, "Ticked photos go on the post, where anyone can see them. Untick any you'd rather keep private."),
     h("ul", { className: "market-photo-list", key: "list" }, photos.map((id, index) => {
-      const on = chosen.includes(id);
+      const on = chosenSet.has(id);
       return h("li", { className: "market-photo-item", key: id }, [
         h(BagPhoto, { alt: "Bag photo " + (index + 1), id, key: "img" }),
         h("label", { className: "market-check", key: "pick" }, [
@@ -125,14 +126,23 @@ export function useBagChoices(enabled) {
   React.useEffect(() => {
     const token = readMemberToken();
     if (!enabled || !token) { setState({ status: "none", discs: [] }); return undefined; }
+    let cancelled = false;
     const controller = new AbortController();
     Promise.all([memberGet("/me/practice", token, controller.signal), memberGet("/me/bag", token, controller.signal).catch(() => null)])
       .then(([practice, bag]) => {
+        if (cancelled) return;
+        if (controller.signal.aborted) return;
         const discs = bagPickChoices(practice, bag);
         setState({ status: discs.length ? "ready" : "none", discs });
       })
-      .catch((error) => { if (error?.name !== "AbortError") setState({ status: "none", discs: [] }); });
-    return () => controller.abort();
+      .catch((error) => {
+        if (cancelled) return;
+        if (error?.name !== "AbortError") setState({ status: "none", discs: [] });
+      });
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
   }, [enabled]);
   return state;
 }

@@ -5,7 +5,7 @@ import { adminJson } from "./admin-api.js";
 import { adminConfirm } from "./admin-dialogs.js";
 import { useSettledWhileLoading } from "../shared/settled-state.js";
 import { currentAdminActiveTab, currentAdminAuthGateState } from "./admin-shell-state.js";
-import { describeWalletTx, signedMoney, WalletLedger } from "./wallet-balances.js";
+import { describeWalletTx, signedMoney, WalletLedger } from "./wallet-ledger.js";
 
 const h = React.createElement;
 

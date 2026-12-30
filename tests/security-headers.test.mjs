@@ -43,3 +43,11 @@ test("GitHub Actions workflows use Node 24 compatible major action versions", ()
     assert.doesNotMatch(text, /cloudflare\/wrangler-action@v[1-3]\b/, `${file} still uses legacy wrangler-action`);
   }
 });
+
+test("live-authed-drive monitors enforced CSP headers and securitypolicyviolation events", () => {
+  const drive = readFileSync("scripts/qa/live-authed-drive.mjs", "utf8");
+  assert.match(drive, /securitypolicyviolation/);
+  assert.match(drive, /__gvdgCspViolations/);
+  assert.match(drive, /content-security-policy/);
+  assert.match(drive, /content-security-policy-report-only/);
+});

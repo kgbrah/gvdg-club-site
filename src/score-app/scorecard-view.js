@@ -4,8 +4,7 @@ import { addThrow, currentRangeHud, HOLE_MAP_COMPACT_SIZE, lastThrow, lastThrowH
 import { preloadRoundMaps } from "../shared/satellite-preload.js";
 import { holePlayStats, holeStatChips, liveRoundStatsFromCard } from "../shared/play-stats.js";
 import { PotsStrip } from "./pots-strip.js";
-import { WeatherStrip } from "./weather-strip.js";
-import { RoundHighlights, useClipRecovery } from "./throw-film.js";
+import { useClipRecovery } from "./use-clip-recovery.js";
 import { FieldTestBadge } from "./field-test-chip.js";
 import { closeRangeLock, postRangeLock, rangeLockChanged, rangeLockNote, readRangeLockEnabled, writeRangeLockEnabled } from "../shared/range-lock.js";
 
@@ -18,10 +17,25 @@ import { ConfirmScoresSheet, FinishCard, FinishDockBar, RecoveryStatus, useShowR
 export { lostFoundHref } from "./scorecard-tools-sheet.js";
 export { scoreNameParts } from "./scorecard-pad.js";
 
+const WeatherStrip = React.lazy(() => import("./weather-strip.js").then((m) => ({ default: m.WeatherStrip })));
+const RoundHighlights = React.lazy(() => import("./throw-film-gallery.js").then((m) => ({ default: m.RoundHighlights })));
 const WristScore = React.lazy(() => import("./wrist-score.js").then((m) => ({ default: m.WristScore })));
 const RoundDonatePrompt = React.lazy(() => import("../shared/donate-prompt.js").then((m) => ({ default: m.RoundDonatePrompt })));
 
 const h = React.createElement;
+
+class OptionalWidgetBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { failed: false };
+  }
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
 
 function JoinRequestBanner(props) {
   const rows = Array.isArray(props.requests) ? props.requests.filter((request) => request && request.id) : [];
@@ -258,7 +272,9 @@ export function ScorecardView(props) {
       : turn,
     h(JoinRequestBanner, { key: "joins", onApprove: props.onApproveJoin, onDecline: props.onDeclineJoin, requests: props.joinRequests }),
   ];
-  const weather = h(WeatherStrip, { compact: true, key: "weather", scorecard: true, title: "Round weather", weather: props.weather });
+  const weather = props.weather
+    ? h(OptionalWidgetBoundary, { key: "weather" }, h(React.Suspense, { fallback: null }, h(WeatherStrip, { compact: true, scorecard: true, title: "Round weather", weather: props.weather })))
+    : null;
   const map = props.putting ? null : h(HoleMedia, {
     ...props, activeHoleIndex, key: "hole-media", gpsFix: gps.fix, gpsStatus: gps.status, lastThrow: lastThrowLine, lie, mapFocus,
     measureFrom: measure && measure.a, measureTo, nextTee, rangeHud: hud, scoreFlight, throws,
@@ -275,7 +291,7 @@ export function ScorecardView(props) {
       key: "live-stats", formatLabel: props.formatLabel, holeGrid: props.holeGrid, holes: statsHoles, stats,
       playingDelta: props.playingDelta, playingRating: props.playingRating, putting: props.putting, ratingUsesPdga: props.ratingUsesPdga,
     }),
-    !props.offline && h(RoundHighlights, { canStar: true, generation: props.clipGeneration, holes: props.holeGrid, key: "clips", putting: props.putting === true }),
+    !props.offline && h(OptionalWidgetBoundary, { key: "clips" }, h(React.Suspense, { fallback: null }, h(RoundHighlights, { canStar: true, generation: props.clipGeneration, holes: props.holeGrid, putting: props.putting === true }))),
     props.putting ? null : h(HoleStatChips, { key: "hole-stats", chips: holeStatChips(holePlayStats(statsHole, statsRows, ((props.holeGrid || []).find((hole) => hole.current) || {}).score)) }),
     props.showPots ? h(PotsStrip, { key: "pots", pots: props.pots }) : null,
     props.potsAceHint ? h("p", { className: "pots-ace-hint", key: "ace-hint" }, props.potsAceHint) : null,

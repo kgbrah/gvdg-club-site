@@ -54,29 +54,33 @@ function seekVideo(video, time) {
   });
 }
 
-export async function videoFrames(file) {
-  const url = URL.createObjectURL(file);
-  const video = document.createElement("video");
+async function readVideoFrames(video, url) {
   video.muted = true;
   video.playsInline = true;
   video.preload = "auto";
   video.src = url;
+  await new Promise((resolve, reject) => {
+    video.onloadeddata = () => resolve();
+    video.onerror = () => reject(new Error("video"));
+  });
+  const duration = Number.isFinite(video.duration) ? video.duration : 0;
+  const times = [Math.min(0.15, Math.max(0, duration - 0.05))];
+  if (duration > 0.8) times.push(duration * 0.5);
+  if (duration > 1.6) times.push(Math.max(0, duration - 0.15));
+  const frames = [];
+  for (const time of times.slice(0, 3)) {
+    await seekVideo(video, time);
+    const frame = jpegCanvas(video, 960);
+    if (frame) frames.push(frame);
+  }
+  return frames;
+}
+
+export async function videoFrames(file) {
+  const video = document.createElement("video");
+  const url = URL.createObjectURL(file);
   try {
-    await new Promise((resolve, reject) => {
-      video.onloadeddata = () => resolve();
-      video.onerror = () => reject(new Error("video"));
-    });
-    const duration = Number.isFinite(video.duration) ? video.duration : 0;
-    const times = [Math.min(0.15, Math.max(0, duration - 0.05))];
-    if (duration > 0.8) times.push(duration * 0.5);
-    if (duration > 1.6) times.push(Math.max(0, duration - 0.15));
-    const frames = [];
-    for (const time of times.slice(0, 3)) {
-      await seekVideo(video, time);
-      const frame = jpegCanvas(video, 960);
-      if (frame) frames.push(frame);
-    }
-    return frames;
+    return await readVideoFrames(video, url);
   } finally {
     video.removeAttribute("src");
     video.load();

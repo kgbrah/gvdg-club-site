@@ -11,8 +11,10 @@ import { SIGNUP_LINK } from "../shared/outside-link.js";
 const h = React.createElement;
 const DAY = 24 * 60 * 60 * 1000;
 
+const CLUB_DAY_FORMAT = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" });
+
 function clubDay(date) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(date);
+  return CLUB_DAY_FORMAT.format(date);
 }
 
 function isCurrentLeague(detail) {
@@ -60,7 +62,8 @@ export function BagTagLeagueOrder({ compact = false, skipIds = [] }) {
       active = false;
     };
   }, []);
-  const shown = leagues.filter((detail) => !skipIds.includes(String(detail.league && detail.league.id)));
+  const skipped = new Set(skipIds);
+  const shown = leagues.filter((detail) => !skipped.has(String(detail.league && detail.league.id)));
   if (!shown.length) return null;
   return h(React.Fragment, null, shown.map((detail) => {
     const league = detail.league || {};

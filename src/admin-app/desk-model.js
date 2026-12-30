@@ -2,7 +2,8 @@ export function holdDeskOrder(players, previousIds) {
   const list = Array.isArray(players) ? players : [];
   const previous = Array.isArray(previousIds) ? previousIds : [];
   const ids = list.map((player) => String(player && (player.id != null ? player.id : player.name) || ""));
-  const samePeople = previous.length === ids.length && previous.every((id) => ids.includes(String(id)));
+  const idSet = new Set(ids);
+  const samePeople = previous.length === ids.length && previous.every((id) => idSet.has(String(id)));
   if (!samePeople) return deskLine(list).map((player) => String(player && (player.id != null ? player.id : player.name) || ""));
   return previous;
 }

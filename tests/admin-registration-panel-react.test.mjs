@@ -44,9 +44,7 @@ test('admin registration panel owns selector, settings, assignments, CTP add, an
   assert.match(registrationController, /gvdg:admin-registration-ace-pot-action-request/);
   assert.doesNotMatch(`${html}\n${registrationController}`, /\$\('rgEvent'\)\.addEventListener|\$\('rgSaveBtn'\)\.addEventListener|\$\('rgAssignCards'\)\.addEventListener|\$\('rgCtpAdd'\)\.addEventListener|\$\('rgAce/);
 
-  assert.match(main, /import \{ AdminRegistrationPanel \} from "\.\/registration-panel\.js"/);
-  assert.match(main, /const registrationMount = document\.getElementById\("adminRegistrationReactApp"\)/);
-  assert.match(main, /createRoot\(registrationMount\)\.render\(h\(AdminRegistrationPanel\)\)/);
+  assert.match(main, /id: "adminRegistrationReactApp", load: \(\) => import\("\.\/registration-panel\.js"\)\.then\(\(m\) => m\.AdminRegistrationPanel\)/);
   assert.doesNotMatch(main, /adminRegistrationRosterReactApp|adminRegistrationManualPlayerFormReactApp|adminRegistrationCtpsReactApp|adminRegistrationCreditsReactApp|adminRegistrationAcePotReactApp/);
 
   assert.match(panel, /export function AdminRegistrationPanel/);

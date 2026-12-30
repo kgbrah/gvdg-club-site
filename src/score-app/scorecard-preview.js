@@ -98,10 +98,11 @@ export function SoloScorecardPreview() {
     onPrevious: () => setHoleIdx((index) => Math.max(0, index - 1)),
     onScore: function (_row, holeNumber, value) {
       setScores((current) => {
-        const next = Object.assign({}, current);
-        if (value == null) delete next[holeNumber];
-        else next[holeNumber] = value;
-        return next;
+        if (value == null) {
+          const { [holeNumber]: _removed, ...rest } = current;
+          return rest;
+        }
+        return { ...current, [holeNumber]: value };
       });
     },
     onShare: function () {},

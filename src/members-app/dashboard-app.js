@@ -9,9 +9,10 @@ import { useSessionToken } from "./session-token.js";
 import { currentDashboardRoute } from "./dashboard-router.js";
 import { RegistrationProvider } from "./registration-data.js";
 import { usePracticeWorkspace } from "./practice-workspace.js";
-import { PersonalPlayHistory } from "./play-stats-panel.js";
 
 const h = React.createElement;
+
+const PersonalPlayHistory = lazyPanel(() => import("./personal-play-history.js"), "PersonalPlayHistory");
 
 // Home, the shell and the nav ship in the entry bundle. Every other screen loads its code the first time
 // it is opened (or in idle time after Home settles) and then stays mounted, as before.

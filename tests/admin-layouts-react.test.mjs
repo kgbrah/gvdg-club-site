@@ -49,9 +49,7 @@ test('admin course layouts tab is rendered by React from direct loader events', 
   assert.match(layoutsController, /gvdg:admin-course-layout-delete-request/);
   assert.doesNotMatch(html, /\$\('alCourse'\)\.addEventListener|\$\('alPosAddBtn'\)\.addEventListener|\$\('alUdiscBtn'\)\.addEventListener|\$\('alAddHole'\)\.addEventListener|\$\('alSaveLayout'\)\.addEventListener|\$\('alResetLayout'\)\.addEventListener/);
 
-  assert.match(main, /import \{ AdminLayoutsManager \} from "\.\/layouts-manager\.js"/);
-  assert.match(main, /const layoutsMount = document\.getElementById\("adminLayoutsReactApp"\)/);
-  assert.match(main, /createRoot\(layoutsMount\)\.render\(h\(AdminLayoutsManager\)\)/);
+  assert.match(main, /id: "adminLayoutsReactApp", load: \(\) => import\("\.\/layouts-manager\.js"\)\.then\(\(m\) => m\.AdminLayoutsManager\)/);
   assert.match(manager, /export function AdminLayoutsManager/);
   assert.match(manager, /data-react-admin-layouts/);
   assert.match(manager, /React\.useLayoutEffect/);

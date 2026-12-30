@@ -2,7 +2,7 @@ import React from "react";
 
 import { counterHandoff, deskSummary, handoffLabel, holdDeskOrder } from "./desk-model.js";
 import { useSettledWhileLoading } from "../shared/settled-state.js";
-import { repeatSavePayload } from "./event-form.js";
+import { repeatSavePayload } from "./event-form-model.js";
 import {
   bucketAdminEvents,
   formatAdminEventPlace,

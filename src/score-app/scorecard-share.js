@@ -54,21 +54,24 @@ function displayName(label) {
   return String(label || "").replace(/\s+\(you\)$/i, "").trim() || "Player";
 }
 
+const SHARE_DISPLAY_DATE_FORMAT = new Intl.DateTimeFormat("en-US", {
+  timeZone: EASTERN,
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
+const SHARE_ISO_DATE_FORMAT = new Intl.DateTimeFormat("en-CA", {
+  timeZone: EASTERN,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
 export function shareCardDate(now = new Date()) {
   const date = now instanceof Date ? now : new Date();
   return {
-    display: new Intl.DateTimeFormat("en-US", {
-      timeZone: EASTERN,
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    }).format(date),
-    iso: new Intl.DateTimeFormat("en-CA", {
-      timeZone: EASTERN,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(date),
+    display: SHARE_DISPLAY_DATE_FORMAT.format(date),
+    iso: SHARE_ISO_DATE_FORMAT.format(date),
   };
 }
 

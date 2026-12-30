@@ -251,7 +251,15 @@ async function checkHome(page, profile) {
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "hidden" });
   assert.equal(await courseCards.last().evaluate((element) => element === document.activeElement), true);
+  const beforeSlideIndex = await activeSlide.evaluate((el) => Array.from(el.parentElement.children).indexOf(el));
   await page.locator("#coursesNextBtn").click();
+  await page.waitForFunction((prev) => {
+    const slides = Array.from(document.querySelectorAll(".carousel-slide-courses"));
+    const active = slides.filter((el) => !el.hasAttribute("inert"));
+    return active.length === 1
+      && slides.indexOf(active[0]) !== prev
+      && document.querySelectorAll(".carousel-slide-courses[inert]").length === 2;
+  }, beforeSlideIndex, { timeout: 10_000 });
   assert.equal(await page.locator(".carousel-slide-courses[inert]").count(), 2);
   assert.equal(await activeSlide.getByRole("button", { name: /course details/i }).count(), 2);
   await page.waitForFunction(() => {

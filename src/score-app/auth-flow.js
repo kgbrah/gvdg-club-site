@@ -1,6 +1,10 @@
 import React from "react";
 import { KeyRound } from "lucide-react";
 
+import { ApplyForClubLogin, CLUB_LOGIN_APPLY_HREF } from "./status-view.js";
+
+export { ApplyForClubLogin, CLUB_LOGIN_APPLY_HREF };
+
 const h = React.createElement;
 
 function icon(Icon) {
@@ -218,12 +222,6 @@ function SetPinView(props) {
     h("p", { className: "muted auth-error", key: "error", role: "alert" }, error),
     h("button", { className: "btn", disabled: pending, key: "submit", type: "submit" }, pending ? "Saving..." : "Save PIN & continue"),
   ]);
-}
-
-export const CLUB_LOGIN_APPLY_HREF = "gvdg-members.html#apply";
-
-export function ApplyForClubLogin({ className = "btn ghost" }) {
-  return h("a", { className, href: CLUB_LOGIN_APPLY_HREF }, "Apply for a club login");
 }
 
 export function ScoreAuthFlow(props) {

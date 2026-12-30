@@ -27,7 +27,7 @@ import {
   watchPuttingStationChips,
   scoreMixRows,
 } from "./score-view-model.js";
-import { RoundHighlights, useThrowClips } from "./throw-film.js";
+import { RoundHighlights, useThrowClips } from "./throw-film-gallery.js";
 import { RoundTalk } from "./round-talk.js";
 
 const h = React.createElement;

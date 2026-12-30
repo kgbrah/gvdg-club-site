@@ -214,10 +214,8 @@ function PlayExport({ token }) {
     } catch (error) {
       if (!controller.signal.aborted) setStatus(error.message === "401" ? "Sign in again to download your history." : "Could not download your full history. Try again.");
     } finally {
-      if (!controller.signal.aborted) {
-        setBusy(false);
-        fetching.current = null;
-      }
+      setBusy(false);
+      if (fetching.current === controller) fetching.current = null;
     }
   }
   return h("details", { key: "export", style: { marginBlock: ".75rem" } }, h("summary", null, "Download my play data"),

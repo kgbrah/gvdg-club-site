@@ -16,9 +16,7 @@ test('admin live start area sends normalized scoring config', () => {
   assert.match(adminController, /installScoringController\(/);
 
   assert.match(html, /id="adminScoringReactApp"/);
-  assert.match(main, /import \{ AdminScoringPanel \} from "\.\/scoring-panel\.js"/);
-  assert.match(main, /const scoringMount = document\.getElementById\("adminScoringReactApp"\)/);
-  assert.match(main, /createRoot\(scoringMount\)\.render\(h\(AdminScoringPanel\)\)/);
+  assert.match(main, /id: "adminScoringReactApp", load: \(\) => import\("\.\/scoring-panel\.js"\)\.then\(\(m\) => m\.AdminScoringPanel\)/);
   assert.match(html, /function setAdminScoringEventsState\(state\) \{[\s\S]*new CustomEvent\('gvdg:admin-scoring-events-state', \{ detail: scEventsState \}\)/);
   assert.match(html, /function setAdminScoringState\(state\) \{[\s\S]*new CustomEvent\('gvdg:admin-scoring-state', \{ detail: scState \}\)/);
   assert.doesNotMatch(html, /publishAdminState\('scoringEvents'|publishAdminState\('scoring'|currentAdminState\('scoringEvents'|currentAdminState\('scoring'/);

@@ -77,8 +77,9 @@ function savingData() {
 
 export function preloadRoundMaps(holes, options = {}) {
   const now = satelliteUrlsForRound(holes, { ...options, all: false });
+  const nowSet = new Set(now);
   const rest = options.all && !(options.saveData ?? savingData())
-    ? satelliteUrlsForRound(holes, { ...options, all: true }).filter((url) => !now.includes(url))
+    ? satelliteUrlsForRound(holes, { ...options, all: true }).filter((url) => !nowSet.has(url))
     : [];
   preloadSatelliteUrls(now, options.loader);
   scheduleIdle(() => preloadSatelliteUrls(rest, options.loader), options.scheduleIdle);

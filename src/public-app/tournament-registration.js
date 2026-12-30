@@ -39,12 +39,16 @@ async function api(path, { method = "GET", body, token } = {}) {
   if (token) headers.Authorization = "Bearer " + token;
   try {
     const response = await fetch(publicApiBase() + path, { method, headers, cache: "no-store", body: body ? JSON.stringify(body) : undefined });
+    if (!response.ok) {
+      const errData = await response.json().catch(() => ({}));
+      return { ok: false, status: response.status, data: errData };
+    }
     const data = await response.json().catch(() => ({}));
-    if (response.ok && method !== "GET") {
+    if (method !== "GET") {
       invalidatePublicApiCache("/events");
       invalidatePublicApiCache("/registration/open");
     }
-    return { ok: response.ok, status: response.status, data };
+    return { ok: true, status: response.status, data };
   } catch {
     return { ok: false, status: 0, data: { error: "network" } };
   }

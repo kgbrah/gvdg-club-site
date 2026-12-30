@@ -16,9 +16,7 @@ test('admin data archive export result is rendered by React from direct result e
   assert.match(setExportResult, /dispatchAdminEvent\('gvdg:admin-data-archive-export-result', state\)/);
   assert.doesNotMatch(setExportResult, /publishAdminState\('dataArchiveExportResult'/);
   assert.doesNotMatch(setExportResult, /dxExportResult|textContent|className|querySelector|classList|document\.createElement|appendChild|URL\.createObjectURL|revokeObjectURL|new Blob/);
-  assert.match(main, /import \{ AdminDataArchiveDestinationsList, AdminDataArchiveExportResult \} from "\.\/data-archive-destinations-list\.js"/);
-  assert.match(main, /const dataArchiveExportResultMount = document\.getElementById\("adminDataArchiveExportResultReactApp"\)/);
-  assert.match(main, /createRoot\(dataArchiveExportResultMount\)\.render\(h\(AdminDataArchiveExportResult\)\)/);
+  assert.match(main, /id: "adminDataArchiveExportResultReactApp", load: \(\) => import\("\.\/data-archive-destinations-list\.js"\)\.then\(\(m\) => m\.AdminDataArchiveExportResult\)/);
   assert.match(dataArchive, /export function AdminDataArchiveExportResult/);
   assert.doesNotMatch(dataArchive, /currentAdminState\("dataArchiveExportResult"|admin-state-store/);
   assert.match(dataArchive, /gvdg:admin-data-archive-export-result/);

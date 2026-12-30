@@ -44,8 +44,9 @@ test("Batch 7 product lock, event form refs/putting preservation & finalize dele
   const products = read("src/admin-app/products-list.js");
   assert.match(products, /disabled:\s*sellBusy \|\| Number\(stockValue\) < 1/);
 
+  const eventFormModel = read("src/admin-app/event-form-model.js");
+  assert.match(eventFormModel, /existingPutting \|\| \{ stations: defaultPuttingStations\(\) \}/);
   const eventForm = read("src/admin-app/event-form.js");
-  assert.match(eventForm, /existingPutting \|\| \{ stations: defaultPuttingStations\(\) \}/);
   assert.match(eventForm, /const formRef = React\.useRef\(form\);[\s\S]*formRef\.current = form;/);
   assert.match(eventForm, /applyEventVoice\(latestForm, fields, coursesRef\.current\)/);
 });

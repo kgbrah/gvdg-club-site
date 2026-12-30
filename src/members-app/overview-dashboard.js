@@ -11,7 +11,7 @@ import { useMemberContext } from "./member-context.js";
 import { historyLocked } from "./membership-needed.js";
 import { membershipHomeHint } from "../shared/membership-status.js";
 import { PdgaAnnualStats, PdgaEventLinkForm, pdgaEventTitle, usePdgaStats } from "./pdga-dashboard.js";
-import { PlayStatsPanel } from "./play-stats-panel.js";
+import { lazyPanel } from "./lazy-panel.js";
 import { useRegistrationData } from "./registration-data.js";
 import { eventMeta, pickUpNext } from "./registration-utils.js";
 import { latestHomeRound } from "./play-page-model.js";
@@ -27,15 +27,17 @@ import { WorkdaysHomeCard } from "./workdays-home-card.js";
 import { calendarEventFromClub, calendarEventFromPdga, calendarEventFromPdgaRegistration } from "../shared/event-calendar.js";
 import { GoingLine, pdgaEventMeta, readPdgaRegistrations } from "./pdga-registrations.js";
 import { KarmaChip } from "../shared/karma.js";
-import { PdgaCredit, PdgaLink, pdgaEventHref, pdgaPlayerHistoryHref, pdgaPlayerHref } from "../shared/pdga-credit.js";
+import { PdgaCredit, PdgaLink, extractPdgaEventId, pdgaEventHref, pdgaPlayerHistoryHref, pdgaPlayerHref } from "../shared/pdga-credit.js";
 import { PdgaMembershipCard, pdgaMembershipNeedsAttention } from "../shared/pdga-membership.js";
 import { checkPdgaMembershipAgain, usePdgaMembership } from "./pdga-membership.js";
-import { OnDemandPdgaLiveDrawer, extractPdgaEventId } from "../shared/pdga-live-panel.js";
 import { resolveApiBase } from "../shared/api-base.js";
 import { SIGNUP_LINK } from "../shared/outside-link.js";
 import { shownProfilePhoto } from "../shared/profile-photo.js";
 
 const h = React.createElement;
+
+const PlayStatsPanel = lazyPanel(() => import("./play-stats-panel.js"), "PlayStatsPanel");
+const OnDemandPdgaLiveDrawer = lazyPanel(() => import("../shared/pdga-live-panel.js"), "OnDemandPdgaLiveDrawer");
 
 // "Recently returned" (Lost & Found): data from the inbox summary Home already loads; code only when needed.
 const ReturnedHomeCard = React.lazy(() => import("./returned-home-card.js").then((module) => ({ default: module.ReturnedHomeCard })));
@@ -197,14 +199,13 @@ function NextPdgaCard({ token }) {
         h(AddToCalendarButton, { className: "player-btn", item: calendarEventFromPdgaRegistration(mine), key: "cal", label: "Calendar" }),
         h("button", { className: "player-btn", key: "all", type: "button", onClick: () => selectDashboardTab("events") }, "All events"),
       ]),
-      liveId ? h(OnDemandPdgaLiveDrawer, {
+      liveId ? h(React.Suspense, { fallback: null, key: "live" }, h(OnDemandPdgaLiveDrawer, {
         apiBase: resolveApiBase(),
         eventId: liveId,
         pdgaUrl: mine.url,
         division: mine.division || "",
         buttonClassName: "player-btn",
-        key: "live",
-      }) : null,
+      })) : null,
     ].filter(Boolean));
   }
   if (!event) return null;
@@ -231,13 +232,12 @@ function NextPdgaCard({ token }) {
         onClick: () => selectDashboardTab("events"),
       }, "All events"),
     ]),
-    liveId ? h(OnDemandPdgaLiveDrawer, {
+    liveId ? h(React.Suspense, { fallback: null, key: "live" }, h(OnDemandPdgaLiveDrawer, {
       apiBase: resolveApiBase(),
       eventId: liveId,
       pdgaUrl: event.pdgaUrl,
       buttonClassName: "player-btn",
-      key: "live",
-    }) : null,
+    })) : null,
   ].filter(Boolean));
 }
 
@@ -443,7 +443,7 @@ export function MemberOverviewDashboard() {
         ? h("div", { className: "player-story-block", key: "pdga-membership" }, h(PdgaMembershipCard, { data: pdgaMembership, compact: true, credit: false, onCheckAgain: checkPdgaMembershipAgain })) : null,
       h(PdgaCredit, { key: "pdga-credit" }),
     ]),
-    h(PlayStatsPanel, { compact: true, key: "play-stats", pdgaStats: pdgaState.stats, onPdgaReload: pdgaState.reload }),
+    h(React.Suspense, { fallback: null, key: "play-stats" }, h(PlayStatsPanel, { compact: true, pdgaStats: pdgaState.stats, onPdgaReload: pdgaState.reload })),
     h(HomeReturned, { key: "returned", token }),
   ]);
 }

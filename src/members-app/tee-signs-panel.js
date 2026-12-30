@@ -33,18 +33,22 @@ function TeeSignThumb({ id, token }) {
 
   React.useEffect(() => {
     if (!id || !token) return undefined;
+    let cancelled = false;
     const controller = new AbortController();
     let objectUrl = "";
     request(`/tee-signs/${encodeURIComponent(id)}/image`, { token, signal: controller.signal })
       .then(async (response) => {
-        if (!response.ok) return;
-        objectUrl = URL.createObjectURL(await response.blob());
+        if (!response.ok || cancelled) return;
+        const blob = await response.blob();
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(blob);
         setUrl(objectUrl);
       })
       .catch((error) => {
-        if (error.name !== "AbortError") setUrl("");
+        if (!cancelled && error.name !== "AbortError") setUrl("");
       });
     return () => {
+      cancelled = true;
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
@@ -102,12 +106,15 @@ export function MemberTeeSignsPanel({ routeCourseId } = {}) {
       setState({ status: "idle", courses: [], signs: [] });
       return undefined;
     }
+    let cancelled = false;
     const controller = new AbortController();
     setState((current) => ({ ...current, status: "loading" }));
     Promise.all([
       requestJson("/courses", { signal: controller.signal }).catch(() => ({ courses: [] })),
       requestJson("/my-tee-signs", { signal: controller.signal, token }).catch(() => ({ teeSigns: [] })),
     ]).then(([courseData, signData]) => {
+      if (cancelled) return;
+      if (controller.signal.aborted) return;
       const courses = Array.isArray(courseData.courses) ? courseData.courses : [];
       const requested = requestedCourseId();
       setState({
@@ -121,12 +128,16 @@ export function MemberTeeSignsPanel({ routeCourseId } = {}) {
         return String(courses[0]?.id || "");
       });
     }).catch((error) => {
+      if (cancelled) return;
       if (error.name !== "AbortError") {
         setState({ status: "error", courses: [], signs: [] });
         setMessage({ text: "Tee signs are temporarily unavailable. Please refresh or try again in a minute.", tone: "error" });
       }
     });
-    return () => controller.abort();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
   }, [token, version]);
 
   async function onFileChange(event) {

@@ -37,11 +37,8 @@ test('admin tee-sign review queue is rendered by React from direct loader events
   assert.match(teeSignController, /gvdg:admin-tee-sign-review-delete-request/);
   assert.doesNotMatch(html, /\$\('tsStatusFilter'\)\.addEventListener|\$\('tsRefresh'\)\.addEventListener/);
 
-  assert.match(main, /import \{ AdminTeeSignReviewControls, AdminTeeSignReviewList \} from "\.\/tee-sign-review\.js"/);
-  assert.match(main, /const teeSignReviewControlsMount = document\.getElementById\("adminTeeSignReviewControlsReactApp"\)/);
-  assert.match(main, /createRoot\(teeSignReviewControlsMount\)\.render\(h\(AdminTeeSignReviewControls\)\)/);
-  assert.match(main, /const teeSignReviewMount = document\.getElementById\("adminTeeSignReviewReactApp"\)/);
-  assert.match(main, /createRoot\(teeSignReviewMount\)\.render\(h\(AdminTeeSignReviewList\)\)/);
+  assert.match(main, /id: "adminTeeSignReviewControlsReactApp", load: \(\) => import\("\.\/tee-sign-review\.js"\)\.then\(\(m\) => m\.AdminTeeSignReviewControls\)/);
+  assert.match(main, /id: "adminTeeSignReviewReactApp", load: \(\) => import\("\.\/tee-sign-review\.js"\)\.then\(\(m\) => m\.AdminTeeSignReviewList\)/);
 
   assert.match(review, /export function AdminTeeSignReviewControls/);
   assert.match(review, /export function AdminTeeSignReviewList/);

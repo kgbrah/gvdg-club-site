@@ -53,8 +53,9 @@ export async function consumeGuestLink(location = window.location, history = win
     const response = await fetch(marketBase() + "/market/guest/link", {
       method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify({ token: link }),
     });
+    if (!response.ok) return false;
     const data = await response.json().catch(() => null);
-    if (!response.ok || typeof data?.token !== "string") return false;
+    if (typeof data?.token !== "string") return false;
     writeGuest({ token: data.token, key: data.guest?.key || "", name: data.guest?.name || "Guest" });
     return true;
   } catch {
@@ -98,9 +99,13 @@ export async function marketRequest(path, { method = "GET", body, signal } = {})
     if (error?.name === "AbortError") throw error;
     return { ok: false, status: 0, data: { error: "network" } };
   }
+  if (!response.ok) {
+    if (response.status === 401 && credential.kind === "guest") clearGuest();
+    const errData = await response.json().catch(() => ({}));
+    return { ok: false, status: response.status, data: errData && typeof errData === "object" ? errData : {} };
+  }
   const data = await response.json().catch(() => ({}));
-  if (response.status === 401 && credential.kind === "guest") clearGuest();
-  return { ok: response.ok, status: response.status, data: data && typeof data === "object" ? data : {} };
+  return { ok: true, status: response.status, data: data && typeof data === "object" ? data : {} };
 }
 
 /** Photo paths come from the Worker as "/market/photos/<id>"; only those are turned into image URLs. */

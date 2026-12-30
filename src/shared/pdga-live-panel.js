@@ -1,6 +1,8 @@
 import React from "react";
 
-import { PdgaCredit, PdgaLink, pdgaLiveEventHref } from "./pdga-credit.js";
+import { extractPdgaEventId, PdgaCredit, PdgaLink, pdgaLiveEventHref } from "./pdga-credit.js";
+
+export { extractPdgaEventId };
 
 const h = React.createElement;
 
@@ -18,13 +20,6 @@ function fmtToPar(value) {
   if (value == null || !Number.isFinite(Number(value))) return "-";
   const n = Number(value);
   return n === 0 ? "E" : n > 0 ? `+${n}` : String(n);
-}
-
-export function extractPdgaEventId(eventId, pdgaUrl) {
-  const numeric = Number(eventId);
-  if (Number.isInteger(numeric) && numeric > 0) return numeric;
-  const match = String(pdgaUrl || "").match(/pdga\.com\/(?:tour|live)\/event\/([1-9]\d{0,7})(?:[/?#]|$)/i);
-  return match ? Number(match[1]) : null;
 }
 
 export function pdgaLivePositionText(row) {

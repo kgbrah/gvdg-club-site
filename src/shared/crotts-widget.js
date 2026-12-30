@@ -351,7 +351,7 @@ export function CrottsWidget() {
       if (current.length) return current;
       return [{
         content: "Ask me about club events, courses, scoring, or rules questions. Share a photo or short video of a lie for help with a ruling. I can also open the page you need.",
-        id: messageId(idCounter),
+        id: "crotts-welcome",
         kind: "them",
       }];
     });
@@ -432,10 +432,9 @@ export function CrottsWidget() {
       const data = await response.json();
       const reply = data?.reply ? String(data.reply) : "Hmm, I didn't catch that.";
       const actions = sanitizeCrottsActions(data?.actions);
-      setMessages((current) => current.concat(
-        { content: shown, id: messageId(idCounter), kind: "me" },
-        { actions, content: reply, id: messageId(idCounter), kind: "them" },
-      ));
+      const userMessage = { content: shown, id: messageId(idCounter), kind: "me" };
+      const botMessage = { actions, content: reply, id: messageId(idCounter), kind: "them" };
+      setMessages((current) => current.concat(userMessage, botMessage));
       setDraft("");
       setShot(null);
       historyRef.current = historyRef.current.concat(

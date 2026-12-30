@@ -16,7 +16,11 @@ import {
   spectatorClipRequest,
   usePhoneLandscape,
   withGuest,
+  clipsForStanding,
+  filmPlaceLabel,
 } from "./throw-film-media.js";
+
+export { clipsForStanding, filmPlaceLabel };
 
 const h = React.createElement;
 
@@ -40,6 +44,7 @@ export function useThrowClips(options = {}) {
       setFeed(null);
       return undefined;
     }
+    let cancelled = false;
     const controller = new AbortController();
     let ticket = 0;
     async function load() {
@@ -50,6 +55,7 @@ export function useThrowClips(options = {}) {
       try {
         const response = await fetch(api + path, { cache: "no-store", headers, signal: controller.signal });
         const data = response.ok ? await response.json() : null;
+        if (cancelled) return;
         if (controller.signal.aborted || current !== ticket || spectatorClipRequest(scope.listPath, spectator).identity !== owner) return;
         if (Array.isArray(data?.clips)) setFeed({ owner, spectator, clips: data.clips });
         else if (response.status === 401 || response.status === 403 || response.status === 404) setFeed(null);
@@ -63,6 +69,7 @@ export function useThrowClips(options = {}) {
     let timer = null;
     if (refresh) timer = window.setInterval(load, CLIP_POLL_MS);
     return () => {
+      cancelled = true;
       controller.abort();
       window.removeEventListener(CLIPS_EVENT, load);
       document.removeEventListener("visibilitychange", load);
@@ -93,30 +100,6 @@ function clipCaption(clip, holes, putting) {
   if (!clip.highlight) return place;
   if (putting) return "Highlight · " + place;
   return momentLabel(clip.moment) + " · " + place;
-}
-
-export function clipsForStanding(clips, standing, generation) {
-  const names = new Set();
-  function add(value) {
-    const name = String(value || "").trim().toLowerCase().replace(/\s+\(you\)$/i, "");
-    if (name) names.add(name);
-  }
-  add(standing && standing.name);
-  add(standing && standing.label);
-  const members = standing && Array.isArray(standing.members) ? standing.members : [];
-  members.forEach(add);
-  const playerIndexes = standing?.clipPlayerIndexes ?? standing?.playerIndexes ?? [];
-  const indexes = new Set(playerIndexes.map(Number));
-  return (Array.isArray(clips) ? clips : []).filter((clip) => {
-    if (!clip || !clip.mediaPath) return false;
-    if (clip.generation) {
-      return clip.generation === generation && clip.playerIndex != null && indexes.has(Number(clip.playerIndex));
-    }
-    if (Array.isArray(standing?.clipPlayerIndexes)) return false;
-    const name = String(clip.playerName || "").trim().toLowerCase();
-    if (clip.playerIndex != null && indexes.size && !indexes.has(Number(clip.playerIndex))) return false;
-    return Boolean(name) && names.has(name);
-  });
 }
 
 function ClipPlayer({ api, clip, label }) {
@@ -154,7 +137,7 @@ function ClipPlayer({ api, clip, label }) {
         window.dispatchEvent(new CustomEvent(CLIPS_EVENT));
       }
     } finally {
-      if (!controller.signal.aborted) setBusy(false);
+      setBusy(false);
     }
   }
 
@@ -196,13 +179,6 @@ export function HighlightClipList(props) {
       h("figcaption", { key: "cap" }, clipCaption(clip, holes, putting)),
     ]),
   ));
-}
-
-export function filmPlaceLabel(hole, putting) {
-  if (!putting) return "Hole " + (hole && hole.hole) + " throw";
-  const distance = Number(hole && (hole.distance_ft != null ? hole.distance_ft : hole.distanceFt));
-  if (Number.isFinite(distance) && distance > 0) return distance + " ft putt";
-  return "Station " + (hole && hole.hole) + " putt";
 }
 
 export function RoundHighlights(props) {

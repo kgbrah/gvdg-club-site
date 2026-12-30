@@ -96,15 +96,16 @@ function matchSpoken(text, values) {
 }
 
 const units = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+const UNIT_VALUES = new Map(units.map((word, index) => [word, index]));
 const teens = ["ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
 const tens = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
 
 function integerWords(words) {
   if (!words.length) return null;
   if (words.length === 1 && /^\d+$/.test(words[0])) return Number(words[0]);
-  if (words.every((word) => units.includes(word))) return Number(words.map((word) => units.indexOf(word)).join(""));
+  if (words.every((word) => UNIT_VALUES.has(word))) return Number(words.map((word) => UNIT_VALUES.get(word)).join(""));
   let hundreds = 0;
-  const hundredsDigit = units.indexOf(words[0]);
+  const hundredsDigit = UNIT_VALUES.get(words[0]) ?? -1;
   if (hundredsDigit > 0 && words[1] === "hundred") {
     hundreds = hundredsDigit * 100;
     words = words.slice(words[2] === "and" ? 3 : 2);
@@ -113,10 +114,10 @@ function integerWords(words) {
     words = words.slice(1);
   }
   if (!words.length) return hundreds;
-  if (words.length === 1 && units.includes(words[0])) return hundreds + units.indexOf(words[0]);
+  if (words.length === 1 && UNIT_VALUES.has(words[0])) return hundreds + UNIT_VALUES.get(words[0]);
   if (words.length === 1 && teens.includes(words[0])) return hundreds + 10 + teens.indexOf(words[0]);
   const tensDigit = tens.indexOf(words[0]);
-  const onesDigit = words.length === 2 ? units.indexOf(words[1]) : 0;
+  const onesDigit = words.length === 2 ? (UNIT_VALUES.get(words[1]) ?? -1) : 0;
   return tensDigit >= 2 && onesDigit >= 0 && words.length <= 2 ? hundreds + tensDigit * 10 + onesDigit : null;
 }
 
@@ -124,9 +125,10 @@ function grams(text) {
   const cleaned = text.trim().replace(/(?:\s*(?:grams?|g))\.?$/i, "").trim();
   const [whole, fraction, extra] = spokenWords(cleaned).split(" point ");
   let number = /^-?\d+(?:\.\d+)?$/.test(cleaned) ? Number(cleaned) : integerWords(whole.split(" "));
-  if (extra || (fraction && !fraction.split(" ").every((word) => units.includes(word) || /^\d$/.test(word)))) return null;
-  if (number != null && fraction) number += Number("0." + fraction.split(" ").map((word) =>
-    units.includes(word) ? units.indexOf(word) : word).join(""));
+  const fractionWords = fraction ? fraction.split(" ") : [];
+  if (extra || (fraction && !fractionWords.every((word) => UNIT_VALUES.has(word) || /^\d$/.test(word)))) return null;
+  if (number != null && fraction) number += Number("0." + fractionWords.map((word) =>
+    UNIT_VALUES.has(word) ? UNIT_VALUES.get(word) : word).join(""));
   return number;
 }
 

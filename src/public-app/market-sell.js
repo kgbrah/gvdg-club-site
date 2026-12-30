@@ -185,11 +185,17 @@ export function MarketSell({ editId = null, fromBag = false }) {
     }
     setDraft((current) => (key === "brand" ? withBrand(current, value) : { ...current, [key]: value }));
   };
-  const heard = (fields) => setDraft((current) => {
-    const next = fields.brand ? withBrand(current, fields.brand) : { ...current };
-    for (const key of ["mold", "plastic", "color", "weightG"]) if (fields[key]) next[key] = fields[key];
-    return next;
-  });
+  const heard = (fields) => {
+    const picked = Object.fromEntries(
+      ["mold", "plastic", "color", "weightG"]
+        .filter((key) => fields[key])
+        .map((key) => [key, fields[key]]),
+    );
+    setDraft((current) => ({
+      ...(fields.brand ? withBrand(current, fields.brand) : current),
+      ...picked,
+    }));
+  };
 
   async function addPhotos(files) {
     setPhotoBusy(true);
@@ -223,10 +229,13 @@ export function MarketSell({ editId = null, fromBag = false }) {
       return;
     }
     setPhotoBusy(true);
-    const { ok, data } = await marketRequest(`/market/listings/${editId}/photos/${photo.remote.id}`, { method: "DELETE" });
-    setPhotoBusy(false);
-    if (ok && data.listing) setPhotos((data.listing.photos || []).map((row) => ({ key: "remote-" + row.id, remote: row })));
-    else action.setMessage({ text: errorMessage(data, "That photo couldn't be removed."), tone: "error" });
+    try {
+      const { ok, data } = await marketRequest(`/market/listings/${editId}/photos/${photo.remote.id}`, { method: "DELETE" });
+      if (ok && data.listing) setPhotos((data.listing.photos || []).map((row) => ({ key: "remote-" + row.id, remote: row })));
+      else action.setMessage({ text: errorMessage(data, "That photo couldn't be removed."), tone: "error" });
+    } finally {
+      setPhotoBusy(false);
+    }
   }
 
   async function submit(event) {

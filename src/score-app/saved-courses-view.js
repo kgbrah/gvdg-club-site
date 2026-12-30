@@ -28,10 +28,12 @@ export function useCoursePacks() {
   return { ...result, refresh };
 }
 
+const COURSE_PACK_DATE_FORMAT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
+
 export function coursePackDate(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(value)) return "";
   const date = new Date(value.slice(0, 10) + "T12:00:00Z");
-  return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" }).format(date) : "";
+  return Number.isFinite(date.getTime()) ? COURSE_PACK_DATE_FORMAT.format(date) : "";
 }
 
 function SchematicHole({ hole }) {

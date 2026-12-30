@@ -143,7 +143,6 @@ export function AdminLeagueNightForm() {
       const next = { ...current, [field]: value };
       if (field === "courseId") {
         next.layoutId = "";
-        if (value) dispatchRequest("gvdg:admin-event-form-layouts-load-request", { courseId: value });
       }
       if (field === "leagueId") {
         const league = leagues.find((item) => item.id === value);
@@ -156,6 +155,9 @@ export function AdminLeagueNightForm() {
       if (field === "format" && !String(value).endsWith("stroke")) next.handicap = false;
       return next;
     });
+    if (field === "courseId" && value) {
+      dispatchRequest("gvdg:admin-event-form-layouts-load-request", { courseId: value });
+    }
   }
 
   function submit(event) {

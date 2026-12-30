@@ -7,6 +7,7 @@ test('admin new event form is rendered by React and saved through bridge events'
   const clubContentController = readFileSync('src/admin-app/club-content-controller.js', 'utf8');
   const main = readFileSync('src/admin-app/main.js', 'utf8');
   const eventForm = readFileSync('src/admin-app/event-form.js', 'utf8');
+  const eventFormModel = readFileSync('src/admin-app/event-form-model.js', 'utf8');
   const adminLoadCourses = clubContentController.match(/async function adminLoadCourses\(\) \{[\s\S]*?\n  \}/)?.[0];
   const adminLoadLeagues = clubContentController.match(/async function adminLoadLeagues\(\) \{[\s\S]*?\n  \}/)?.[0];
   const aeEditEvent = clubContentController.match(/function aeEditEvent\(ev\) \{[\s\S]*?\n  \}/)?.[0];
@@ -38,19 +39,17 @@ test('admin new event form is rendered by React and saved through bridge events'
   assert.match(clubContentController, /gvdg:admin-event-edit-cancel-request/);
   assert.doesNotMatch(`${html}\n${clubContentController}`, /\$\('adminCreateForm'\)\.addEventListener|\$\('aeCourse'\)\.addEventListener|\$\('aeLayout'\)\.addEventListener|\$\('aeCancelEdit'\)\.addEventListener/);
 
-  assert.match(main, /import \{ AdminEventForm \} from "\.\/event-form\.js"/);
-  assert.match(main, /const eventFormMount = document\.getElementById\("adminEventFormReactApp"\)/);
-  assert.match(main, /createRoot\(eventFormMount\)\.render\(h\(AdminEventForm\)\)/);
+  assert.match(main, /id: "adminEventFormReactApp", load: \(\) => import\("\.\/event-form\.js"\)\.then\(\(m\) => m\.AdminEventForm\)/);
   assert.match(eventForm, /export function AdminEventForm/);
   assert.match(eventForm, /data-react-admin-event-form/);
-  assert.match(eventForm, /clubWallClockToIso/);
-  assert.match(eventForm, /isoToClubWallClock/);
+  assert.match(eventFormModel, /clubWallClockToIso/);
+  assert.match(eventFormModel, /isoToClubWallClock/);
   assert.match(eventForm, /React\.useLayoutEffect/);
   assert.match(eventForm, /id: "adminCreateForm"/);
   assert.match(eventForm, /id: "aeName"/);
   assert.match(eventForm, /const courseId = primary \? "aeCourse" : `aeCourse-\$\{row\.key\}`/);
   assert.match(eventForm, /const layoutId = primary \? "aeLayout" : `aeLayout-\$\{row\.key\}`/);
-  assert.match(eventForm, /body\.event_courses = eventCourses/);
+  assert.match(eventFormModel, /body\.event_courses = eventCourses/);
   assert.match(eventForm, /courseRowsFromEvent/);
   assert.match(eventForm, /Add course\/layout/);
   assert.match(eventForm, /id: "aeFormat"/);
@@ -60,8 +59,8 @@ test('admin new event form is rendered by React and saved through bridge events'
   assert.match(eventForm, /Singles matchplay/);
   assert.match(eventForm, /Doubles matchplay/);
   assert.match(eventForm, /Handicap enabled/);
-  assert.match(eventForm, /play_format/);
-  assert.match(eventForm, /liveScoringConfig/);
+  assert.match(eventFormModel, /play_format/);
+  assert.match(eventFormModel, /liveScoringConfig/);
   assert.doesNotMatch(eventForm, /option\("doubles", "Doubles"\)/);
   assert.doesNotMatch(eventForm, /option\("live", "Live"\)/);
   assert.match(eventForm, /"Live \(from scoring\)"/);

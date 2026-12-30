@@ -85,12 +85,15 @@ export function LiveScoringPanel({ token, compact = false, variant = "home", onC
       setState({ status: "idle", items: [] });
       return undefined;
     }
+    let cancelled = false;
     const controller = new AbortController();
     setState({ status: "loading", items: [] });
     Promise.all([
       requestJson("/my-live-rounds", { token, signal: controller.signal }).catch(() => ({ rounds: [] })),
       loadRecentCasualRows(token, controller.signal),
     ]).then(([events, casualRows]) => {
+      if (cancelled) return;
+      if (controller.signal.aborted) return;
       const eventRows = (Array.isArray(events.rounds) ? events.rounds : []).map((event) => ({
         kind: "event",
         title: event.name || "Live club event",
@@ -98,13 +101,16 @@ export function LiveScoringPanel({ token, compact = false, variant = "home", onC
         href: `score.html?event=${encodeURIComponent(event.id)}`,
         sort: Date.parse(event.date || "") || 0,
       }));
-      if (controller.signal.aborted) return;
       onCasualActive?.(casualRows.length > 0);
       setState({ status: "ready", items: eventRows.concat(casualRows).sort((a, b) => (b.sort || 0) - (a.sort || 0)) });
     }).catch((error) => {
+      if (cancelled) return;
       if (error.name !== "AbortError") setState({ status: "ready", items: [] });
     });
-    return () => controller.abort();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
   }, [token, onCasualActive]);
 
   if (!token) return null;

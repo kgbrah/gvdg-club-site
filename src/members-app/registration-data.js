@@ -30,6 +30,7 @@ export function RegistrationProvider({ children }) {
       setState({ ...idleState });
       return undefined;
     }
+    let cancelled = false;
     const controller = new AbortController();
     setState((current) => ({ ...current, status: "loading" }));
     Promise.all([
@@ -41,6 +42,8 @@ export function RegistrationProvider({ children }) {
       // PDGA events members are registered for (checked hourly via PDGA's official API + PDGA Live); optional.
       requestJson("/pdga-registrations", { signal: controller.signal, token }).catch(() => EMPTY_PDGA_REGISTRATIONS),
     ]).then(([paymentsConfig, eventData, allEventData, registrationData, casualData, pdgaData]) => {
+      if (cancelled) return;
+      if (controller.signal.aborted) return;
       const openEvents = Array.isArray(eventData.events) ? eventData.events : [];
       const openIds = new Set(openEvents.map((row) => row?.id));
       const allEvents = Array.isArray(allEventData.events) ? allEventData.events : [];
@@ -57,9 +60,13 @@ export function RegistrationProvider({ children }) {
         pdga: readPdgaRegistrations(pdgaData),
       });
     }).catch((error) => {
+      if (cancelled) return;
       if (error.name !== "AbortError") setState((current) => ({ ...current, status: "error" }));
     });
-    return () => controller.abort();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
   }, [token, version]);
 
   const reload = React.useCallback(() => {

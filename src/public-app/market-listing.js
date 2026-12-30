@@ -190,10 +190,13 @@ function TradeOfferForm({ listing, viewer, onSent, onClose }) {
     listing.tradeFor ? h(Note, { key: "wants" }, "The seller would trade for: " + listing.tradeFor) : null,
     mine.length ? h("fieldset", { className: "market-fieldset", key: "mine" }, [
       h("legend", { key: "legend" }, "Offer your listed discs"),
-      ...mine.slice(0, 12).map((row) => h("label", { className: "market-check", key: row.id }, [
-        h("input", { checked: picked.includes(row.id), key: "input", onChange: (event) => toggle(row.id, event.target.checked), type: "checkbox" }),
-        listingTitle(row),
-      ])),
+      ...(() => {
+        const pickedSet = new Set(picked);
+        return mine.slice(0, 12).map((row) => h("label", { className: "market-check", key: row.id }, [
+          h("input", { checked: pickedSet.has(row.id), key: "input", onChange: (event) => toggle(row.id, event.target.checked), type: "checkbox" }),
+          listingTitle(row),
+        ]));
+      })(),
     ]) : null,
     h("label", { key: "text" }, ["What you'd offer", h("textarea", {
       key: "input", maxLength: 300, onChange: (event) => setText(event.target.value), placeholder: "e.g. A 174g Champion Thunderbird plus $5", rows: 3, value: text,

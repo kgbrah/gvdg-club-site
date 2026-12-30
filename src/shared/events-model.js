@@ -120,16 +120,18 @@ export function clubCivilInstant(raw) {
   return new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12, 0, 0));
 }
 
+const EASTERN_PARTS_FORMAT = new Intl.DateTimeFormat('en-US', {
+  timeZone: CLUB_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
 function easternParts(date) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: CLUB_TIME_ZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(date);
+  const parts = EASTERN_PARTS_FORMAT.formatToParts(date);
   const get = (type) => parts.find((part) => part.type === type)?.value || '';
   return {
     year: get('year'),
