@@ -138,7 +138,7 @@ export default defineConfig({
       input: resolve(root, "src/members-app/main.js"),
       output: {
         entryFileNames: "members-app.js",
-        chunkFileNames: "chunks/[name]-[hash].js",
+        chunkFileNames: "chunks/[name]-[hash]-v2.js",
         assetFileNames: "assets/[name]-[hash][extname]",
         // Everything Home needs stays in the entry; only screens opened later become chunks.
         codeSplitting: { groups: [{ name: "members-app", tags: ["$initial"] }] },

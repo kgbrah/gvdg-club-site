@@ -42,7 +42,7 @@ export default defineConfig({
       input: resolve(root, "src/admin-app/main.js"),
       output: {
         entryFileNames: "admin-app.js",
-        chunkFileNames: "chunks/[name]-[hash].js",
+        chunkFileNames: "chunks/[name]-[hash]-v2.js",
         assetFileNames: "assets/[name]-[hash][extname]",
         codeSplitting: { groups: [{ name: "admin-app", tags: ["$initial"] }] },
       },
