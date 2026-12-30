@@ -8,6 +8,9 @@ import { liveWatchHref } from "../shared/live-watch.js";
 import { displayEventTitle } from "../shared/events-model.js";
 import { LiveStandings } from "./live-standings.js";
 import { PdgaCredit } from "../shared/pdga-credit.js";
+import { CourseConditionAlert } from "../shared/course-condition-alert.js";
+import { matchEventCourseCondition, useRecentCourseConditions } from "../shared/course-conditions-model.js";
+import { publicApiBase } from "./public-api.js";
 
 const h = React.createElement;
 
@@ -73,11 +76,14 @@ function feedKey(item, index) {
   ].filter(Boolean).join("|");
 }
 
-function EventCard({ event }) {
+function EventCard({ conditions = [], event }) {
   const href = safeHref(event && event.href);
   const typeClass = cleanClassName(event && event.typeClass);
   const statusClass = cleanClassName(event && event.status);
   const live = event && event.status === "live";
+  const conditionAlert = event && (live || event.status === "scheduled")
+    ? matchEventCourseCondition(event, conditions)
+    : null;
   const watchHref = live ? liveWatchHref({ eventId: event && event.id }) : "";
   const tag = href && !watchHref ? "a" : "div";
 
@@ -98,6 +104,7 @@ function EventCard({ event }) {
         : null,
     ]),
     h(EventScheduleFacts, { event, key: "schedule" }),
+    conditionAlert ? h(CourseConditionAlert, { compact: true, condition: conditionAlert, key: "condition" }) : null,
     h(EventFieldRoster, { compact: true, key: "field", players: event.field }),
     event && event.statusLabel ? h("div", { className: "event-card-top", key: "status" }, h(Badge, {
       className: `status-badge ${statusClass}`,
@@ -140,7 +147,7 @@ function FeedCard({ item }) {
   ]);
 }
 
-function EventSection({ events, hubRegion, live = false, title }) {
+function EventSection({ conditions = [], events, hubRegion, live = false, title }) {
   if (!events.length) return null;
   return h("section", { className: `events-section${live ? " live" : ""}`, "data-react-events-hub": hubRegion }, [
     h("div", { className: "events-section-head", key: "head" }, [
@@ -149,7 +156,7 @@ function EventSection({ events, hubRegion, live = false, title }) {
       h("span", { className: "events-section-count", key: "count" }, `${events.length} event${events.length === 1 ? "" : "s"}`),
     ]),
     h("div", { className: "events-grid", key: "grid" }, events.map((event, index) =>
-      h(EventCard, { event, key: eventKey(event, index) }))),
+      h(EventCard, { conditions, event, key: eventKey(event, index) }))),
     events.some((event) => event && event.pdga) ? h(PdgaCredit, { key: "pdga-credit" }) : null,
   ]);
 }
@@ -162,7 +169,8 @@ function FeedGrid({ items }) {
 
 export function EventsLiveNowApp() {
   const hub = useEventsHub();
-  return h(EventSection, { events: hub.live, hubRegion: "live", live: true, title: "Live Now" });
+  const conditions = useRecentCourseConditions(publicApiBase(), { enabled: hub.live.length > 0 });
+  return h(EventSection, { conditions, events: hub.live, hubRegion: "live", live: true, title: "Live Now" });
 }
 
 export function EventsScheduleFeedApp() {
@@ -178,7 +186,8 @@ export function EventsScheduleFeedApp() {
 
 export function EventsUpcomingApp() {
   const hub = useEventsHub();
-  return h(EventSection, { events: hub.upcoming, hubRegion: "upcoming", title: "Upcoming" });
+  const conditions = useRecentCourseConditions(publicApiBase(), { enabled: hub.upcoming.length > 0 });
+  return h(EventSection, { conditions, events: hub.upcoming, hubRegion: "upcoming", title: "Upcoming" });
 }
 
 export function EventsClubFeedApp() {

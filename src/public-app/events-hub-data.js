@@ -228,7 +228,10 @@ function dedupePreviousResults(items) {
 
 function eventHubItem(raw, courseIndex) {
   const event = normalizeEvent(raw);
+  const firstCourse = Array.isArray(raw?.event_courses) && raw.event_courses[0] ? raw.event_courses[0] : null;
+  const courseId = Number(raw?.course_id ?? event.course_id ?? firstCourse?.course_id) || null;
   return {
+    courseId,
     courseName: eventCourseSummary(courseIndex, event),
     dateText: formatEventDate(event.date || event.starts_at),
     href: `#event/${encodeURIComponent(event.id)}`,

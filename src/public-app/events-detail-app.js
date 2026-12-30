@@ -29,6 +29,9 @@ import { DonateDollar } from "../shared/donate-prompt.js";
 import { PdgaCredit, PdgaLink, pdgaEventHref } from "../shared/pdga-credit.js";
 import { PdgaLivePanel } from "./pdga-live-panel.js";
 import { buildEventJsonLd, serializeJsonLd, syncEventJsonLd } from "../shared/seo-jsonld.js";
+import { CourseConditionAlert } from "../shared/course-condition-alert.js";
+import { matchEventCourseCondition, useRecentCourseConditions } from "../shared/course-conditions-model.js";
+import { publicApiBase } from "./public-api.js";
 
 const h = React.createElement;
 
@@ -419,6 +422,9 @@ export function EventsEventDetailApp() {
   const data = useEventsEventDetail();
   const detailEvent = data?.event || null;
   const detailCourse = data?.course || null;
+  const activeConditionEvent = Boolean(detailEvent && (detailEvent.status === "scheduled" || detailEvent.status === "live"));
+  const conditions = useRecentCourseConditions(data?.apiBase || publicApiBase(), { enabled: activeConditionEvent });
+  const conditionAlert = activeConditionEvent ? matchEventCourseCondition(detailEvent, conditions, detailCourse) : null;
   const jsonLdText = React.useMemo(() => {
     const payload = buildEventJsonLd(detailEvent, detailCourse);
     return payload ? serializeJsonLd(payload) : "";
@@ -444,6 +450,7 @@ export function EventsEventDetailApp() {
             ? h(PdgaLink, { href: pdgaEventHref(event.pdga_event_id) }, displayEventTitle(event.name || "Event", event.league_name))
             : displayEventTitle(event.name || "Event", event.league_name)),
       ]),
+      conditionAlert ? h(CourseConditionAlert, { condition: conditionAlert, key: "condition" }) : null,
       h(DetailWhen, { course, event, key: "when" }),
       event.status === "live" ? h(LivePanel, { data, key: "live" }) : null,
       event.status === "final" ? h(FinalResults, { course, data, event, key: "final" }) : null,

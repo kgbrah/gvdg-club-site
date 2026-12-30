@@ -119,3 +119,30 @@ export function localDateTimeValue(ms) {
   const pad = (value) => String(value).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
+
+const EVENT_DAY_WINDOW_MS = 24 * 60 * 60 * 1000;
+let easternDayFmt = null;
+
+function easternCalendarDay(ms) {
+  easternDayFmt ??= new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/New_York",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  return easternDayFmt.format(new Date(ms));
+}
+
+export function isEventDayReady(event, now = Date.now()) {
+  if (!event || event.status === "final" || event.status === "cancelled") return false;
+  if (event.status === "live") return true;
+  const raw = String(event.starts_at || event.date || "").trim();
+  if (!raw) return false;
+  const today = easternCalendarDay(now);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw === today;
+  const startMs = Date.parse(raw);
+  if (!Number.isFinite(startMs)) return false;
+  if (easternCalendarDay(startMs) === today) return true;
+  const diff = startMs - now;
+  return diff >= 0 && diff <= EVENT_DAY_WINDOW_MS;
+}

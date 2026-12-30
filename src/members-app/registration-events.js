@@ -15,6 +15,9 @@ import { PayPalButtons, WalletPayButton } from "./registration-payments.js";
 import { clientOwed, eventFromRegistration, eventMeta, isDoublesRegistration, isTeamRegistration, parseArray, parseObject, sortRegistrations } from "./registration-utils.js";
 import { AutocompleteInput, useMemberNameSuggestions } from "../shared/autocomplete.js";
 import { EventPreRoundPack } from "./event-pre-round-pack.js";
+import { CourseConditionAlert } from "../shared/course-condition-alert.js";
+import { matchEventCourseCondition, useRecentCourseConditions } from "../shared/course-conditions-model.js";
+import { resolveApiBase } from "../shared/api-base.js";
 
 const h = React.createElement;
 
@@ -203,11 +206,14 @@ function OpenEventForm({ event, token, onReload }) {
   ]);
 }
 
-export function EventRegistrationCard({ event, registration, token, paymentsConfig, onReload }) {
+export function EventRegistrationCard({ conditions = [], event, registration, token, paymentsConfig, onReload }) {
   const addons = registration ? parseObject(registration.addons) : {};
   const owed = registration ? clientOwed(event, addons) : 0;
   // A club-run PDGA event registers and pays on its event page (PDGA number check, fees, Zelle, waitlist).
   const tournament = Boolean(event.pdga_event_id);
+  const conditionAlert = event.status === "scheduled" || event.status === "live"
+    ? matchEventCourseCondition(event, conditions)
+    : null;
   return h("div", {
     className: `register-card${event.status === "live" ? " live" : ""}`,
     "data-member-event-id": event.id,
@@ -224,6 +230,7 @@ export function EventRegistrationCard({ event, registration, token, paymentsConf
     ]),
     eventMeta(event) ? h("div", { className: "register-fee", key: "meta" }, eventMeta(event)) : null,
     h(EventScheduleFacts, { event, key: "schedule" }),
+    conditionAlert ? h(CourseConditionAlert, { compact: true, condition: conditionAlert, key: "condition" }) : null,
     event.status === "final" ? null : h(AddToCalendarButton, { item: calendarEventFromClub(event), key: "cal" }),
     !event._synth ? h(EventFieldRoster, { compact: true, key: "field", players: event.field }) : null,
     !event._synth ? h("div", { className: "register-fee", key: "fee" }, `${event.entry_fee_cents ? `${dollars(event.entry_fee_cents)} entry` : "Free entry"}${event.play_format ? ` - ${formatLabel(event.play_format)}` : ""}`) : null,
@@ -300,6 +307,7 @@ function Section({ title, children }) {
 }
 
 export function EventRegistrationSections({ events, scheduledEvents = [], registrations, token, paymentsConfig, onReload, pdgaMine = [] }) {
+  const conditions = useRecentCourseConditions(resolveApiBase(), { enabled: events.length > 0 || registrations.length > 0 });
   const byEvent = new Map(registrations.map((row) => [row.event_id, row]));
   const openById = new Map(events.map((event) => [event.id, event]));
   const openToJoin = events.filter((event) => !byEvent.has(event.id));
@@ -315,6 +323,7 @@ export function EventRegistrationSections({ events, scheduledEvents = [], regist
   const pdgaCards = pdgaMine.map((event) => h(PdgaRegistrationCard, { event, mine: true, key: `pdga-${event.eventId}` }));
   if (upcoming.length || pdgaCards.length) {
     sections.push(h(Section, { title: "My events", key: "mine" }, [...sortRegistrations(upcoming).map((row) => h(EventRegistrationCard, {
+      conditions,
       event: openById.get(row.event_id) || eventFromRegistration(row),
       registration: row,
       token,
@@ -333,10 +342,10 @@ export function EventRegistrationSections({ events, scheduledEvents = [], regist
     ]));
   }
   if (liveToJoin.length) {
-    sections.push(h(Section, { title: "Live now", key: "live" }, liveToJoin.map((event) => h(EventRegistrationCard, { event, token, paymentsConfig, onReload, key: `live-${event.id}` }))));
+    sections.push(h(Section, { title: "Live now", key: "live" }, liveToJoin.map((event) => h(EventRegistrationCard, { conditions, event, token, paymentsConfig, onReload, key: `live-${event.id}` }))));
   }
   if (scheduledToJoin.length) {
-    sections.push(h(Section, { title: "Open for registration", key: "open" }, scheduledToJoin.map((event) => h(EventRegistrationCard, { event, token, paymentsConfig, onReload, key: `open-${event.id}` }))));
+    sections.push(h(Section, { title: "Open for registration", key: "open" }, scheduledToJoin.map((event) => h(EventRegistrationCard, { conditions, event, token, paymentsConfig, onReload, key: `open-${event.id}` }))));
   }
   if (upcomingNoReg.length) {
     sections.push(h(Section, { title: "Upcoming club events", key: "upcoming-club" }, upcomingNoReg.map((event) => h("div", {

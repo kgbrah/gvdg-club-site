@@ -1,7 +1,7 @@
 import React from "react";
 import { ChevronRight, ShieldCheck } from "lucide-react";
 
-import { TOKEN_KEY, requestJson, storageGet } from "./api.js";
+import { TOKEN_KEY, request, requestJson, storageGet } from "./api.js";
 import { LiveScoringPanel, WalletPanel } from "./activity-panels.js";
 import { FirstUseGuide } from "./first-use-guide.js";
 import { selectDashboardTab } from "./dashboard-shell.js";
@@ -13,7 +13,10 @@ import { membershipHomeHint } from "../shared/membership-status.js";
 import { PdgaAnnualStats, PdgaEventLinkForm, pdgaEventTitle, usePdgaStats } from "./pdga-dashboard.js";
 import { lazyPanel } from "./lazy-panel.js";
 import { useRegistrationData } from "./registration-data.js";
-import { eventMeta, pickUpNext } from "./registration-utils.js";
+import { eventMeta, isEventDayReady, pickUpNext } from "./registration-utils.js";
+import { memberAlert } from "./member-dialogs.js";
+import { CourseConditionAlert } from "../shared/course-condition-alert.js";
+import { matchEventCourseCondition, useRecentCourseConditions } from "../shared/course-conditions-model.js";
 import { latestHomeRound } from "./play-page-model.js";
 import { EventScheduleFacts } from "../shared/event-schedule.js";
 import { EventFieldRoster } from "../shared/event-field-roster.js";
@@ -38,6 +41,7 @@ const PlayStatsPanel = lazyPanel(() => import("./play-stats-panel.js"), "PlaySta
 const OnDemandPdgaLiveDrawer = lazyPanel(() => import("../shared/pdga-live-panel.js"), "OnDemandPdgaLiveDrawer");
 const BagTagPanel = lazyPanel(() => import("./bag-tag-panel.js"), "BagTagPanel");
 const WorkdaysHomeCard = lazyPanel(() => import("./workdays-home-card.js"), "WorkdaysHomeCard");
+const EventPreRoundPack = lazyPanel(() => import("./event-pre-round-pack.js"), "EventPreRoundPack");
 
 // "Recently returned" (Lost & Found): data from the inbox summary Home already loads; code only when needed.
 const ReturnedHomeCard = React.lazy(() => import("./returned-home-card.js").then((module) => ({ default: module.ReturnedHomeCard })));
@@ -108,8 +112,11 @@ function HomeHero({ context, pdgaState }) {
   ]);
 }
 
-function UpNextCard({ events, registrations }) {
+function UpNextCard({ events, registrations, token, onReload }) {
+  const [checkingIn, setCheckingIn] = React.useState(false);
   const { event, registration } = pickUpNext(events, registrations);
+  const activeConditionEvent = Boolean(event && (event.status === "scheduled" || event.status === "live"));
+  const conditions = useRecentCourseConditions(resolveApiBase(), { enabled: activeConditionEvent });
   if (!event) {
     return h("section", { className: "player-story-block", "data-react-home-next": "empty" }, [
       h("h3", { key: "title" }, "Up next"),
@@ -129,19 +136,57 @@ function UpNextCard({ events, registrations }) {
   const fee = event.entry_fee_cents ? dollars(event.entry_fee_cents) : null;
   const meta = [when, eventMeta(event), fee].filter(Boolean).join(" · ");
   const live = event.status === "live";
+  const eventDay = isEventDayReady(event);
+  const conditionAlert = activeConditionEvent ? matchEventCourseCondition(event, conditions) : null;
+  const canCheckIn = Boolean(registration && token && eventDay && activeConditionEvent && !registration.checked_in);
+  const hasPackTarget = Boolean(
+    registration
+    && (live || eventDay)
+    && ((event.course_id && event.layout_id) || (Array.isArray(event.event_courses) && event.event_courses.length)),
+  );
   const chip = live ? "Live" : registration ? "You're in" : "Open";
   const actionLabel = live && registration ? "Open scorecard" : registration ? "View event" : "Register";
 
-  return h("div", { className: "player-story-block", "data-react-home-next": registration ? "registered" : "ready" }, [
+  async function handleCheckIn() {
+    if (checkingIn || !canCheckIn) return;
+    setCheckingIn(true);
+    try {
+      const response = await request(`/events/${encodeURIComponent(event.id)}/checkin`, { method: "POST", token });
+      if (response.ok) onReload?.();
+      else {
+        await memberAlert({
+          message: "Check-in failed. Please try again or see an admin.",
+          title: "Check-in failed",
+        });
+      }
+    } catch {
+      await memberAlert({
+        message: "Check-in failed. Please try again or see an admin.",
+        title: "Check-in failed",
+      });
+    } finally {
+      setCheckingIn(false);
+    }
+  }
+
+  return h("div", {
+    className: "player-story-block",
+    "data-react-home-next": registration ? "registered" : "ready",
+    "data-event-day": eventDay ? "true" : undefined,
+  }, [
     h("h3", { key: "title" }, "Up next"),
     h("div", { className: "player-event-name", key: "name" }, event.name || "Club event"),
     meta ? h("div", { className: "player-card-meta", key: "meta" }, meta) : null,
     h(EventScheduleFacts, { event, key: "schedule" }),
+    conditionAlert ? h(CourseConditionAlert, { compact: true, condition: conditionAlert, key: "condition" }) : null,
     h(EventFieldRoster, { compact: true, key: "field", players: event.field }),
     h("div", { className: "player-chip-row", key: "chips" }, [
       h("span", { className: `player-chip${live ? " live" : ""}`, key: "status" }, chip),
+      eventDay && !live ? h("span", { className: "player-chip", key: "event-day" }, "Event day") : null,
+      registration?.checked_in ? h("span", { className: "player-chip", key: "checked-in" }, "Checked in") : null,
       event.play_format === "doubles" ? h("span", { className: "player-chip", key: "format" }, "Doubles") : null,
     ].filter(Boolean)),
+    hasPackTarget ? h(React.Suspense, { fallback: null, key: "pre-round-pack" }, h(EventPreRoundPack, { event })) : null,
     h("div", { className: "member-action-grid", key: "actions" }, [
       h("button", {
         type: "button",
@@ -155,8 +200,16 @@ function UpNextCard({ events, registrations }) {
         },
         key: "register",
       }, actionLabel),
+      canCheckIn ? h("button", {
+        type: "button",
+        className: "player-btn",
+        "data-home-checkin": "true",
+        disabled: checkingIn,
+        onClick: () => { void handleCheckIn(); },
+        key: "checkin",
+      }, checkingIn ? "Checking in…" : "Check in") : null,
       h(AddToCalendarButton, { className: "player-btn", item: calendarEventFromClub(event), key: "cal", label: "Calendar" }),
-    ]),
+    ].filter(Boolean)),
   ]);
 }
 
@@ -435,7 +488,13 @@ export function MemberOverviewDashboard() {
         key: "rating",
       }),
       h(LastRoundCard, { token, onCasualHistory: setPlayedCasual, key: "recent" }),
-      h(UpNextCard, { events: registration.state.events, registrations: registration.state.registrations, key: "up-next" }),
+      h(UpNextCard, {
+        events: registration.state.events,
+        registrations: registration.state.registrations,
+        token,
+        onReload: registration.reload,
+        key: "up-next",
+      }),
       h(NextPdgaCard, { key: "next-pdga", token }),
       h(PdgaHistory, { stats: pdgaState.stats, pdgaNo: context.pdgaNo, token, onReload: pdgaState.reload, key: "history" }),
       // Renewal nudge: only when the member's PDGA membership has lapsed or ends soon.

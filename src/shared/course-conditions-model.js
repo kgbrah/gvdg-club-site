@@ -1,4 +1,7 @@
+import React from "react";
+
 export const COURSE_CONDITION_STATUSES = ["dry", "playable", "wet", "flooded", "closed"];
+export const ALERT_CONDITION_STATUSES = new Set(["wet", "flooded", "closed"]);
 
 export const COURSE_CONDITION_LABELS = {
   dry: "Dry",
@@ -156,4 +159,98 @@ export async function fetchRecentCourseConditions(apiBase, { signal, fetchImpl =
   if (!response || !response.ok) return [];
   const data = await response.json().catch(() => null);
   return latestConditionsByCourse(data?.reports, now).filter((row) => !row.stale);
+}
+
+export function isAlertCondition(report, now = Date.now()) {
+  const row = report && typeof report === "object" && report.status ? normalizeCondition(report, now) : null;
+  if (!row) return false;
+  if (row.stale || isStaleCondition(row.createdAt, now)) return false;
+  return ALERT_CONDITION_STATUSES.has(row.status);
+}
+
+export function matchEventCourseCondition(event, reports, course = null, now = Date.now()) {
+  if (!event || !Array.isArray(reports) || !reports.length) return null;
+  const normalized = reports
+    .map((report) => (report && report.courseId !== undefined && report.createdAt !== undefined ? report : normalizeCondition(report, now)))
+    .filter(Boolean);
+  if (!normalized.length) return null;
+  const firstCourse = Array.isArray(event.event_courses) && event.event_courses[0] ? event.event_courses[0] : null;
+  const candidates = [
+    course,
+    {
+      id: event.courseId ?? event.course_id ?? firstCourse?.course_id ?? firstCourse?.courseId ?? null,
+      courseName: event.courseName || event.course_name || firstCourse?.course_name || firstCourse?.courseName || "",
+    },
+    firstCourse ? {
+      id: firstCourse.course_id ?? firstCourse.courseId ?? null,
+      courseName: firstCourse.course_name || firstCourse.courseName || "",
+    } : null,
+  ].filter(Boolean);
+  for (const candidate of candidates) {
+    const matched = matchCourseCondition(candidate, normalized);
+    if (matched && isAlertCondition(matched, now)) return matched;
+  }
+  return null;
+}
+
+const EMPTY_CONDITIONS = [];
+const CONDITIONS_TTL_MS = 60 * 1000;
+const conditionsStore = new Map();
+let reportListenerInstalled = false;
+
+function conditionsEntry(base) {
+  let entry = conditionsStore.get(base);
+  if (!entry) {
+    entry = { data: EMPTY_CONDITIONS, fetchedAt: 0, inflight: null, listeners: new Set() };
+    conditionsStore.set(base, entry);
+  }
+  return entry;
+}
+
+function loadConditionsEntry(base, { force = false } = {}) {
+  if (!base || typeof globalThis.fetch !== "function") return;
+  const entry = conditionsEntry(base);
+  const now = Date.now();
+  if (entry.inflight) return;
+  if (!force && entry.fetchedAt > 0 && now - entry.fetchedAt < CONDITIONS_TTL_MS) return;
+  entry.inflight = fetchRecentCourseConditions(base, { now })
+    .then((rows) => {
+      entry.data = Array.isArray(rows) ? rows : EMPTY_CONDITIONS;
+      entry.fetchedAt = Date.now();
+      entry.listeners.forEach((listener) => listener());
+    })
+    .catch(() => {
+      entry.fetchedAt = Date.now();
+    })
+    .finally(() => {
+      entry.inflight = null;
+    });
+}
+
+function ensureReportListener() {
+  if (reportListenerInstalled || typeof window === "undefined") return;
+  reportListenerInstalled = true;
+  window.addEventListener("gvdg:course-condition-reported", () => {
+    for (const base of conditionsStore.keys()) loadConditionsEntry(base, { force: true });
+  });
+}
+
+export function resetRecentCourseConditionsCache() {
+  conditionsStore.clear();
+}
+
+export function useRecentCourseConditions(apiBase, { enabled = true } = {}) {
+  const base = enabled ? String(apiBase || "").replace(/\/+$/, "") : "";
+  const subscribe = React.useCallback((listener) => {
+    if (!base) return () => {};
+    ensureReportListener();
+    const entry = conditionsEntry(base);
+    entry.listeners.add(listener);
+    loadConditionsEntry(base);
+    return () => {
+      entry.listeners.delete(listener);
+    };
+  }, [base]);
+  const getSnapshot = React.useCallback(() => (base ? conditionsEntry(base).data : EMPTY_CONDITIONS), [base]);
+  return React.useSyncExternalStore(subscribe, getSnapshot, () => EMPTY_CONDITIONS);
 }
