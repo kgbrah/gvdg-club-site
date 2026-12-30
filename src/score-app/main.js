@@ -2,7 +2,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { CircleHelp, Moon, Sun, Trophy, UsersRound } from "lucide-react";
 
-import { offlineScoreRoute } from "./offline-route.js";
+import { offlineScoreRoute, readOfflineScoring, subscribeOfflineScoring } from "./offline-route.js";
 import { ApplyForClubLogin, StatusView } from "./status-view.js";
 
 const ScorecardView = React.lazy(() => import("./scorecard-view.js").then((m) => ({ default: m.ScorecardView })));
@@ -102,7 +102,7 @@ function useClubMember() {
 function ScoreShell() {
   const previewSolo = previewSoloRequested();
   const [offline] = React.useState(() => offlineScoreRoute(location.search));
-  const [offlineScoring, setOfflineScoring] = React.useState(false);
+  const offlineScoring = React.useSyncExternalStore(subscribeOfflineScoring, readOfflineScoring, () => false);
   const [header, setHeader] = React.useState({
     showLeaderboard: false,
     subtitle: previewSolo ? "Covenant Church · Covey" : "Greenville Disc Golf Club",
@@ -231,7 +231,7 @@ function ScoreShell() {
       : null,
     h("main", { key: "main", id: "app" }, h(React.Suspense, { fallback: h(StatusView, { mode: "loading" }) },
       previewSolo ? h(SoloScorecardPreview)
-        : offline ? h(OfflineRoundView, { route: offline, onScoring: setOfflineScoring }) : h(ScoreBody, { view: bodyView }))),
+        : offline ? h(OfflineRoundView, { route: offline }) : h(ScoreBody, { view: bodyView }))),
     h(CrottsWidget, { key: "help" }),
     h(UndoToastHost, { key: "undo-toast" }),
   ]);

@@ -17,6 +17,7 @@ test("Crotts can take a photo or video for a rules question", () => {
 test("a cardmate can film a throw and star a highlight", () => {
   const film = [
     "src/score-app/throw-film.js",
+    "src/score-app/throw-film-views.js",
     "src/score-app/throw-film-media.js",
     "src/score-app/throw-film-gallery.js",
   ].map((path) => readFileSync(path, "utf8")).join("\n");

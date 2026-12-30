@@ -155,7 +155,7 @@ test("Batch 5 UI components preserve hooks order, error retries, navigation clea
   assert.match(camera, /stopStream\(streamRef\.current\)/);
 
   const fields = readFileSync("src/public-app/disc-fields.js", "utf8");
-  assert.match(fields, /choosingOtherRef/);
+  assert.match(fields, /const typing = typingOther && !listed/);
   assert.match(fields, /setPhase\("starting"\)/);
   assert.match(fields, /disabled:\s*phase === "starting" \|\| phase === "sending"/);
   assert.match(fields, /mountedRef\.current = false/);

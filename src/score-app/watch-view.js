@@ -160,38 +160,34 @@ function WatchHoles(props) {
   const liveIndex = holes.length
     ? Math.min(Math.max(0, Number(props.activeHoleIndex) || 0), holes.length - 1)
     : 0;
-  const [index, setIndex] = React.useState(replay ? 0 : liveIndex);
+  const [manualIndex, setManualIndex] = React.useState(replay ? 0 : liveIndex);
   const [followLive, setFollowLive] = React.useState(!replay);
-  const lastFocusKeyRef = React.useRef(null);
+  const [handledFocusKey, setHandledFocusKey] = React.useState(null);
   const focusKey = props.focus
     ? (props.focus.token ?? `${props.focus.hole ?? ""}:${props.focus.playerIndex ?? ""}`)
     : null;
   const focusHole = props.focus?.hole ?? null;
   const focusPlayerIndex = props.focus?.playerIndex ?? null;
-  React.useEffect(() => {
-    if (followLive) setIndex(liveIndex);
-  }, [followLive, liveIndex]);
-  const safeIndex = holes.length ? Math.min(Math.max(0, index), holes.length - 1) : 0;
-  React.useEffect(() => {
-    if (focusKey == null || focusKey === lastFocusKeyRef.current) return;
-    lastFocusKeyRef.current = focusKey;
-    if (focusHole == null) return;
-    const next = holes.findIndex((hole) => hole && hole.hole === focusHole);
-    if (next >= 0) {
+  const focusHoleIdx = focusHole != null ? holes.findIndex((hole) => hole && hole.hole === focusHole) : -1;
+  const replayRoster = replay ? watchReplayPlayers(props.scorePlayers) : [];
+  const [pinnedState, setPinnedState] = React.useState(replay && replayRoster[0] ? replayRoster[0].index : null);
+  const [playing, setPlaying] = React.useState(replay);
+  const pendingFocus = focusKey != null && focusKey !== handledFocusKey;
+  if (pendingFocus) {
+    setHandledFocusKey(focusKey);
+    if (focusHoleIdx >= 0) {
       setFollowLive(false);
-      setIndex(next);
-      setStep(0);
+      setManualIndex(focusHoleIdx);
       setPlaying(false);
     }
-    if (focusPlayerIndex != null) setPinned(focusPlayerIndex);
-  }, [focusKey, focusHole, focusPlayerIndex, holes]);
+    if (focusPlayerIndex != null) setPinnedState(focusPlayerIndex);
+  }
+  const index = followLive ? liveIndex : manualIndex;
+  const safeIndex = holes.length ? Math.min(Math.max(0, index), holes.length - 1) : 0;
+  const setIndex = (next) => setManualIndex(next);
+  const pinned = pinnedState;
+  const setPinned = (next) => setPinnedState(next);
   const selected = holes[safeIndex] || null;
-  const replayRoster = replay ? watchReplayPlayers(props.scorePlayers) : [];
-  const [pinned, setPinned] = React.useState(replay && replayRoster[0] ? replayRoster[0].index : null);
-  const [step, setStep] = React.useState(0);
-  const [playing, setPlaying] = React.useState(replay);
-  const [scoreFlight, setScoreFlight] = React.useState(0);
-  const scoreSigRef = React.useRef("");
   const follow = selected
     ? watchFollowPlayer({
       followIndex: pinned,
@@ -199,6 +195,22 @@ function WatchHoles(props) {
       players: props.scorePlayers,
     })
     : null;
+  const followIndex = follow?.index ?? null;
+  const selectedHole = selected?.hole ?? null;
+  const scopeKey = `${followIndex}:${selectedHole}:${pendingFocus ? focusKey : ""}`;
+  const [stepState, setStepState] = React.useState({ scope: "", value: 0 });
+  const step = stepState.scope === scopeKey ? stepState.value : 0;
+  const setStep = (next) => setStepState((prev) => ({
+    scope: scopeKey,
+    value: typeof next === "function" ? next(prev.scope === scopeKey ? prev.value : 0) : next,
+  }));
+  const [scoreFlightState, setScoreFlightState] = React.useState({ scope: "", value: 0 });
+  const scoreFlight = scoreFlightState.scope === scopeKey ? scoreFlightState.value : 0;
+  const setScoreFlight = (next) => setScoreFlightState((prev) => ({
+    scope: scopeKey,
+    value: typeof next === "function" ? next(prev.scope === scopeKey ? prev.value : 0) : next,
+  }));
+  const scoreSigRef = React.useRef({ scope: "", sig: "" });
   const followOptions = replay
     ? replayRoster
     : (selected ? watchFollowOptions({ hole: selected.hole, players: props.scorePlayers }) : []);
@@ -209,45 +221,46 @@ function WatchHoles(props) {
     ? watchReplayVisibleThrows(plan, safeStep)
     : (follow && selected ? watchHoleThrows(follow, selected.hole) : []);
   const scoreSig = selected ? watchScoreSignature(follow, selected.hole) : "";
-  const followIndex = follow?.index ?? null;
-  const selectedHole = selected?.hole ?? null;
-  React.useEffect(() => {
-    scoreSigRef.current = "";
-    setScoreFlight(0);
-    setStep(0);
-  }, [followIndex, selectedHole]);
   React.useEffect(() => {
     if (replay) return;
-    const prev = scoreSigRef.current;
-    scoreSigRef.current = scoreSig;
+    if (scoreSigRef.current.scope !== scopeKey) {
+      scoreSigRef.current = { scope: scopeKey, sig: scoreSig };
+      return;
+    }
+    const prev = scoreSigRef.current.sig;
+    scoreSigRef.current.sig = scoreSig;
     if (!prev) return;
     const prevStrokes = prev.slice(prev.indexOf(":") + 1);
     const nextStrokes = scoreSig.slice(scoreSig.indexOf(":") + 1);
-    if (nextStrokes && nextStrokes !== prevStrokes) setScoreFlight((value) => value + 1);
-  }, [replay, scoreSig]);
+    if (nextStrokes && nextStrokes !== prevStrokes) setScoreFlightState((cur) => ({ scope: scopeKey, value: (cur.scope === scopeKey ? cur.value : 0) + 1 }));
+  }, [replay, scoreSig, scopeKey]);
   const scoreStep = replay && watchReplayIsScoreStep(plan, safeStep);
+  const scoreStepFlightRef = React.useRef("");
   React.useEffect(() => {
     if (!replay || !scoreStep) return;
-    setScoreFlight((value) => value + 1);
-  }, [replay, scoreStep, followIndex, selectedHole]);
+    const key = `${scopeKey}:${safeStep}`;
+    if (scoreStepFlightRef.current === key) return;
+    scoreStepFlightRef.current = key;
+    setScoreFlightState((cur) => ({ scope: scopeKey, value: (cur.scope === scopeKey ? cur.value : 0) + 1 }));
+  }, [replay, scoreStep, scopeKey, safeStep]);
   const planDelay = replay && playing && plan ? watchReplayDelayMs(plan, safeStep) : null;
   React.useEffect(() => {
     if (planDelay == null) return;
     const id = setTimeout(() => {
       if (safeStep < stepMax - 1) {
-        setStep(safeStep + 1);
+        setStepState({ scope: scopeKey, value: safeStep + 1 });
         return;
       }
       if (safeIndex < holes.length - 1) {
         setFollowLive(false);
-        setIndex(safeIndex + 1);
-        setStep(0);
+        setManualIndex(safeIndex + 1);
+        setStepState({ scope: "", value: 0 });
         return;
       }
       setPlaying(false);
     }, planDelay);
     return () => clearTimeout(id);
-  }, [planDelay, safeStep, stepMax, safeIndex, holes.length]);
+  }, [planDelay, safeStep, stepMax, safeIndex, holes.length, scopeKey]);
   React.useEffect(() => {
     if (props.isPutting) return undefined;
     preloadRoundMaps(holes, {

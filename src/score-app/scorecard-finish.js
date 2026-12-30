@@ -231,49 +231,47 @@ export function RecoveryStatus(props) {
   return h(RecoveryStatusInner, props);
 }
 
-function RecoveryStatusInner(props) {
-  const items = props.recoveryItems || [];
-  const [open, setOpen] = React.useState(false);
-  const titleId = React.useId();
-  const triggerRef = React.useRef(null);
-  const dialog = useAccessibleDialog({
-    open, onClose: () => setOpen(false), labelledBy: titleId,
-    returnFocus: () => triggerRef.current || props.scoreRegionRef?.current,
-  });
-  const failed = items.filter((item) => item.state === "error" || item.state === "auth");
-  const selectedHole = props.hole?.hole;
-  const marks = items.filter((item) => item.kind === "throws" && item.body.scorerIndex === props.scorerIndex && item.body.hole === selectedHole);
-  const mark = marks[marks.length - 1];
+function recoveryStatusText(props, items, mark) {
+  return [
+    props.recoveryStorageError ? "This phone’s card storage is unavailable. " : "",
+    props.recoveryUnavailable ? "Open this card online to enable saved edits. " : "",
+    items.length ? items.length + (items.length === 1 ? " change saved on this phone, awaiting sync. " : " changes saved on this phone, awaiting sync. ") : "",
+    mark ? (mark.state === "pending" ? "Lie changes pending." : "Lie changes need attention.") : "",
+  ].filter(Boolean).join(" ");
+}
 
-  const names = new Map((props.choices || []).map((row) => [row.index, row.name]));
-  const failureLabel = failed.length + (failed.length === 1 ? " change needs attention" : " changes need attention");
-  const content = [
-    h("p", { className: "muted", key: "status", role: "status" }, [
-      props.recoveryStorageError ? "This phone’s card storage is unavailable. " : "",
-      props.recoveryUnavailable ? "Open this card online to enable saved edits. " : "",
-      items.length ? items.length + (items.length === 1 ? " change saved on this phone, awaiting sync. " : " changes saved on this phone, awaiting sync. ") : "",
-      mark ? (mark.state === "pending" ? "Lie changes pending." : "Lie changes need attention.") : "",
-    ].filter(Boolean).join(" ")),
+function recoveryFailureItemText(item, putting, names) {
+  const kind = item.kind === "throws" ? "Lies" : item.kind === "shots" ? "Shot details" : "Score";
+  const reason = item.state === "auth" ? "Check that you’re signed in to this card."
+    : item.error === "recovery_edit_conflict" ? "This was edited on another device. Review the current value before re-entering."
+    : "The round could not accept this change.";
+  return `${kind} on ${putting ? "station " : "hole "}${item.body.hole} · ${names.get(item.body.scorerIndex) || "Card player"}. ${reason}`;
+}
+
+function recoveryCompactLabel(props, failed, items, failureLabel) {
+  if (props.recoveryStorageError) return "Card storage unavailable";
+  if (props.recoveryUnavailable) return "Open online to enable saved edits";
+  if (failed.length) return failureLabel;
+  return items.length + (items.length === 1 ? " change awaiting sync" : " changes awaiting sync");
+}
+
+function RecoveryContent({ props, items, failed, mark, names, failureLabel }) {
+  return [
+    h("p", { className: "muted", key: "status", role: "status" }, recoveryStatusText(props, items, mark)),
     failed.length ? h("details", { key: "errors", open: props.compact || undefined }, [
       h("summary", { key: "summary" }, failureLabel),
       h("ul", { key: "list" }, failed.map((item) => h("li", { key: item.id }, [
-        (item.kind === "throws" ? "Lies" : item.kind === "shots" ? "Shot details" : "Score") + " on " + (props.putting ? "station " : "hole ") + item.body.hole
-          + " · " + (names.get(item.body.scorerIndex) || "Card player") + ". "
-          + (item.state === "auth" ? "Check that you’re signed in to this card."
-            : item.error === "recovery_edit_conflict" ? "This was edited on another device. Review the current value before re-entering."
-            : "The round could not accept this change."),
+        recoveryFailureItemText(item, props.putting, names),
         h("button", { className: "btn secondary", key: "discard", type: "button", onClick: () => props.onDiscardRecovery(item.id) }, "Discard change"),
       ]))),
     ]) : null,
     items.length ? h("button", { className: "btn secondary", key: "retry", type: "button", onClick: props.onRetryRecovery }, "Retry sync") : null,
   ];
-  if (!props.compact) return h("section", { "aria-label": "Card sync" }, content);
-  const label = props.recoveryStorageError ? "Card storage unavailable"
-    : props.recoveryUnavailable ? "Open online to enable saved edits"
-    : failed.length ? failureLabel
-    : items.length + (items.length === 1 ? " change awaiting sync" : " changes awaiting sync");
+}
+
+function RecoveryCompactSummary({ props, items, failed, label, dialog, titleId, triggerRef, onOpen, onClose, content }) {
   return h("section", { className: "card-sync-summary", "aria-label": "Card sync", "data-sync-state": failed.length ? "error" : props.recoverySyncing ? "syncing" : "pending" }, [
-    h("button", { className: "card-sync-trigger", key: "trigger", type: "button", "aria-haspopup": "dialog", "aria-label": label, ref: triggerRef, onClick: () => setOpen(true) },
+    h("button", { className: "card-sync-trigger", key: "trigger", type: "button", "aria-haspopup": "dialog", "aria-label": label, ref: triggerRef, onClick: onOpen },
       h("span", { className: "card-sync-label", role: "status" }, [
         h("span", { className: "card-sync-dot", "aria-hidden": "true", key: "dot" }),
         h("span", { key: "text" }, label),
@@ -289,7 +287,7 @@ function RecoveryStatusInner(props) {
         type: "button",
       }, props.recoverySyncing ? "Syncing…" : "Retry sync")
       : null,
-    open && createPortal(h("dialog", {
+    dialog.open && createPortal(h("dialog", {
       className: "sheet score-sync-sheet", "data-a11y-dialog": "true",
       "aria-modal": dialog.isolated ? "true" : undefined,
       "aria-labelledby": titleId, tabIndex: -1, ref: dialog.panelRef,
@@ -297,7 +295,33 @@ function RecoveryStatusInner(props) {
       h("h2", { id: titleId, className: "section" }, "Card sync"),
       props.turnHint,
       ...content,
-      h("button", { className: "btn secondary sheet-close", type: "button", onClick: () => setOpen(false) }, "Back to round"),
+      h("button", { className: "btn secondary sheet-close", type: "button", onClick: onClose }, "Back to round"),
     ), document.body),
   ]);
+}
+
+function RecoveryStatusInner(props) {
+  const items = props.recoveryItems || [];
+  const [open, setOpen] = React.useState(false);
+  const titleId = React.useId();
+  const triggerRef = React.useRef(null);
+  const dialog = useAccessibleDialog({
+    open, onClose: () => setOpen(false), labelledBy: titleId,
+    returnFocus: () => triggerRef.current || props.scoreRegionRef?.current,
+  });
+  const failed = items.filter((item) => item.state === "error" || item.state === "auth");
+  const selectedHole = props.hole?.hole;
+  const marks = items.filter((item) => item.kind === "throws" && item.body.scorerIndex === props.scorerIndex && item.body.hole === selectedHole);
+  const mark = marks[marks.length - 1];
+  const names = new Map((props.choices || []).map((row) => [row.index, row.name]));
+  const failureLabel = failed.length + (failed.length === 1 ? " change needs attention" : " changes need attention");
+  const content = RecoveryContent({ props, items, failed, mark, names, failureLabel });
+  if (!props.compact) return h("section", { "aria-label": "Card sync" }, content);
+  const label = recoveryCompactLabel(props, failed, items, failureLabel);
+  return h(RecoveryCompactSummary, {
+    props, items, failed, label, titleId, triggerRef, content,
+    dialog: { ...dialog, open },
+    onOpen: () => setOpen(true),
+    onClose: () => setOpen(false),
+  });
 }

@@ -33,17 +33,18 @@ function normalizeState(state) {
 }
 
 function CourseRow({ course }) {
-  const [editing, setEditing] = React.useState(false);
-  const [name, setName] = React.useState(course.name);
-  const [location, setLocation] = React.useState(course.location);
-  const [udiscUrl, setUdiscUrl] = React.useState(course.udiscUrl);
+  const [draft, setDraft] = React.useState(null);
   const [busy, setBusy] = React.useState(false);
+  const editing = draft !== null;
+  const name = editing ? draft.name : course.name;
+  const location = editing ? draft.location : course.location;
+  const udiscUrl = editing ? draft.udiscUrl : course.udiscUrl;
 
   function save(event) {
     event.preventDefault();
     if (busy || !name.trim() || !course.id) return;
     setBusy(true);
-    setEditing(false);
+    setDraft(null);
     dispatchRequest("gvdg:admin-course-edit-request", {
       id: course.id,
       body: {
@@ -69,12 +70,12 @@ function CourseRow({ course }) {
 
   if (editing) {
     return h("form", { className: "admin-cand", onSubmit: save, style: { display: "grid", gap: "0.45rem" } }, [
-      h("input", { "aria-label": "Course name", key: "name", maxLength: 200, onChange: (e) => setName(e.target.value), placeholder: "Course name", required: true, value: name }),
-      h("input", { "aria-label": "Course location", key: "loc", maxLength: 200, onChange: (e) => setLocation(e.target.value), placeholder: "City / Park (optional)", value: location }),
-      h("input", { "aria-label": "UDisc course URL", key: "udisc", maxLength: 1000, onChange: (e) => setUdiscUrl(e.target.value), placeholder: "https://udisc.com/courses/… (optional)", type: "url", value: udiscUrl }),
+      h("input", { "aria-label": "Course name", key: "name", maxLength: 200, onChange: (e) => setDraft((prev) => ({ ...prev, name: e.target.value })), placeholder: "Course name", required: true, value: name }),
+      h("input", { "aria-label": "Course location", key: "loc", maxLength: 200, onChange: (e) => setDraft((prev) => ({ ...prev, location: e.target.value })), placeholder: "City / Park (optional)", value: location }),
+      h("input", { "aria-label": "UDisc course URL", key: "udisc", maxLength: 1000, onChange: (e) => setDraft((prev) => ({ ...prev, udiscUrl: e.target.value })), placeholder: "https://udisc.com/courses/… (optional)", type: "url", value: udiscUrl }),
       h("div", { className: "al-row", key: "actions" }, [
         h("button", { className: "admin-btn", disabled: busy, key: "save", type: "submit" }, "Save"),
-        h("button", { className: "admin-btn secondary", key: "cancel", onClick: () => setEditing(false), type: "button" }, "Cancel"),
+        h("button", { className: "admin-btn secondary", key: "cancel", onClick: () => setDraft(null), type: "button" }, "Cancel"),
       ]),
     ]);
   }
@@ -82,7 +83,7 @@ function CourseRow({ course }) {
   return h("div", { className: "admin-cand", style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" } }, [
     h("span", { key: "label" }, course.label),
     course.id ? h("span", { className: "al-row", key: "actions" }, [
-      h("button", { className: "admin-btn secondary", disabled: busy, key: "edit", onClick: () => setEditing(true), type: "button" }, "Edit"),
+      h("button", { className: "admin-btn secondary", disabled: busy, key: "edit", onClick: () => setDraft({ name: course.name, location: course.location, udiscUrl: course.udiscUrl }), type: "button" }, "Edit"),
       h("button", { className: "admin-btn danger", disabled: busy, key: "del", onClick: () => { void remove(); }, type: "button" }, "Delete"),
     ]) : null,
   ]);

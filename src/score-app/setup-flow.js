@@ -295,28 +295,38 @@ function useOnlineStatus() {
   return online;
 }
 
-function useCourseTraffic() {
-  const [courses, setCourses] = React.useState([]);
-  React.useEffect(() => {
-    const base = resolveApiBase({ datasetKeys: ["apiBase"] });
-    let dead = false;
-    let timer = 0;
-    function load() {
-      fetch(base + "/course-traffic", { cache: "no-store", headers: { Accept: "application/json" } })
-        .then((response) => (response.ok ? response.json() : { courses: [] }))
-        .then((data) => {
-          if (!dead) setCourses(Array.isArray(data && data.courses) ? data.courses : []);
-        })
-        .catch(() => {});
+const EMPTY_TRAFFIC = [];
+const trafficStore = { courses: EMPTY_TRAFFIC, listeners: new Set(), timer: 0 };
+
+function loadTrafficOnce() {
+  const base = resolveApiBase({ datasetKeys: ["apiBase"] });
+  fetch(base + "/course-traffic", { cache: "no-store", headers: { Accept: "application/json" } })
+    .then((response) => (response.ok ? response.json() : { courses: [] }))
+    .then((data) => {
+      if (!trafficStore.listeners.size) return;
+      trafficStore.courses = Array.isArray(data && data.courses) ? data.courses : EMPTY_TRAFFIC;
+      trafficStore.listeners.forEach((listener) => listener());
+    })
+    .catch(() => {});
+}
+
+function subscribeCourseTraffic(listener) {
+  trafficStore.listeners.add(listener);
+  if (trafficStore.listeners.size === 1) {
+    loadTrafficOnce();
+    trafficStore.timer = window.setInterval(loadTrafficOnce, 45000);
+  }
+  return () => {
+    trafficStore.listeners.delete(listener);
+    if (!trafficStore.listeners.size && trafficStore.timer) {
+      window.clearInterval(trafficStore.timer);
+      trafficStore.timer = 0;
     }
-    load();
-    timer = window.setInterval(load, 45000);
-    return () => {
-      dead = true;
-      window.clearInterval(timer);
-    };
-  }, []);
-  return courses;
+  };
+}
+
+function useCourseTraffic() {
+  return React.useSyncExternalStore(subscribeCourseTraffic, () => trafficStore.courses, () => EMPTY_TRAFFIC);
 }
 
 function useCourseConditions(online) {
@@ -366,18 +376,21 @@ function CoursePickView({ courses, initialOrigin, onOriginChange, onBack, onSele
   const sortByDistance = Boolean(device.origin);
   const allCourses = React.useMemo(() => mergeDiscoveredCourses(courses, nearby.courses), [courses, nearby.courses]);
   const filterOptions = { coverage, favoritesOnly, favoriteIds: favoriteState.favorites, savedOnly, savedIds, sortByDistance };
-  const filtered = coursesForPickScreen(allCourses, query, range, sortOrigin, {
+  const rawFiltered = coursesForPickScreen(allCourses, query, range, sortOrigin, {
     ...filterOptions, lastCourseId: browsing ? lastPlayed?.id : null,
   });
-  const hidden = browsing && range !== "all" && filterCoursesForPick(allCourses, "", range, sortOrigin, filterOptions).length > filtered.length;
   const wantMiles = targetSearchMiles(range);
-
-  React.useEffect(() => {
-    if (rangeTouched || !browsing || !device.origin || nearby.status !== "ready" || nearby.fetchedMiles < wantMiles) return;
-    if (filtered.length > 0) return;
-    if (range === "25") setRange("50");
-    else if (range === "50") setRange("100");
-  }, [rangeTouched, browsing, device.origin, nearby.status, nearby.fetchedMiles, wantMiles, filtered.length, range]);
+  let effectiveRange = range;
+  if (!rangeTouched && browsing && device.origin && nearby.status === "ready" && nearby.fetchedMiles >= wantMiles && rawFiltered.length === 0) {
+    if (range === "25") effectiveRange = "50";
+    else if (range === "50") effectiveRange = "100";
+  }
+  const filtered = effectiveRange === range
+    ? rawFiltered
+    : coursesForPickScreen(allCourses, query, effectiveRange, sortOrigin, {
+      ...filterOptions, lastCourseId: browsing ? lastPlayed?.id : null,
+    });
+  const hidden = browsing && effectiveRange !== "all" && filterCoursesForPick(allCourses, "", effectiveRange, sortOrigin, filterOptions).length > filtered.length;
 
   function onQuery(value) {
     setQuery(value);

@@ -92,10 +92,8 @@ export function SiteNavItems({ page, moreOpen, onNavigate, onToggleMore }) {
 }
 
 export function useSiteMoreMenu(menuOpen) {
-  const [moreOpen, setMoreOpen] = React.useState(false);
-  React.useEffect(() => {
-    if (menuOpen) setMoreOpen(false);
-  }, [menuOpen]);
+  const [moreOpenState, setMoreOpen] = React.useState(false);
+  const moreOpen = !menuOpen && moreOpenState;
   React.useEffect(() => {
     if (!moreOpen) return undefined;
     function close() {

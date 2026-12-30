@@ -95,26 +95,50 @@ export async function fetchHoleHeatmap(layoutId, hole, { apiBase, token } = {}) 
   return data;
 }
 
+const heatmapStore = new Map();
+
+function heatmapEntry(key) {
+  let entry = heatmapStore.get(key);
+  if (!entry) {
+    entry = { data: null, loaded: false, inflight: null, listeners: new Set() };
+    heatmapStore.set(key, entry);
+  }
+  return entry;
+}
+
+function loadHeatmapEntry(id, n, token, key) {
+  const entry = heatmapEntry(key);
+  if (entry.inflight || entry.loaded) return;
+  entry.inflight = fetchHoleHeatmap(id, n, { token })
+    .then((payload) => {
+      entry.data = payload;
+      entry.loaded = true;
+      entry.listeners.forEach((listener) => listener());
+    })
+    .catch(() => {
+      entry.data = null;
+      entry.loaded = true;
+    })
+    .finally(() => {
+      entry.inflight = null;
+    });
+}
+
 export function useHoleHeatmap(layoutId, hole) {
-  const [data, setData] = React.useState(null);
-  React.useEffect(() => {
-    let cancelled = false;
-    setData(null);
-    const id = Number(layoutId);
-    const n = Number(hole);
-    if (!Number.isInteger(id) || id <= 0 || !Number.isInteger(n) || n < 1) return undefined;
-    fetchHoleHeatmap(id, n, { token: readMemberToken() || "" })
-      .then((payload) => {
-        if (!cancelled) setData(payload);
-      })
-      .catch(() => {
-        if (!cancelled) setData(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [layoutId, hole]);
-  return data;
+  const id = Number(layoutId);
+  const n = Number(hole);
+  const valid = Number.isInteger(id) && id > 0 && Number.isInteger(n) && n >= 1;
+  const token = valid ? (readMemberToken() || "") : "";
+  const key = valid ? `${id}:${n}:${token ? "auth" : "pub"}` : "";
+  const subscribe = React.useCallback((listener) => {
+    if (!key) return () => {};
+    const entry = heatmapEntry(key);
+    entry.listeners.add(listener);
+    loadHeatmapEntry(id, n, token, key);
+    return () => { entry.listeners.delete(listener); };
+  }, [key, id, n, token]);
+  const getSnapshot = React.useCallback(() => (key ? heatmapEntry(key).data : null), [key]);
+  return React.useSyncExternalStore(subscribe, getSnapshot, () => null);
 }
 
 export function HeatmapLayer({ map, payload, enabled }) {

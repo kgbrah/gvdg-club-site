@@ -29,13 +29,19 @@ export const AutocompleteInput = React.forwardRef(function AutocompleteInput(pro
   const ownRef = React.useRef(null);
   const [listId] = React.useState(() => "ac-list-" + (++nextId));
   const [focused, setFocused] = React.useState(false);
-  const [dismissed, setDismissed] = React.useState(false);
-  const [active, setActive] = React.useState(-1);
+  const [dismissedQuery, setDismissedQuery] = React.useState(null);
+  const [activeState, setActiveState] = React.useState({ query: "", index: -1 });
   const [typed, setTyped] = React.useState(String(value ?? defaultValue ?? ""));
   const blurTimer = React.useRef(0);
   const [upward, setUpward] = React.useState(false);
-  const pickedRef = React.useRef(null);
   const query = value != null ? String(value) : typed;
+  const active = activeState.query === query ? activeState.index : -1;
+  const dismissed = dismissedQuery === query;
+  const setActive = (updater) => setActiveState((prev) => {
+    const current = prev.query === query ? prev.index : -1;
+    const next = typeof updater === "function" ? updater(current) : updater;
+    return { query, index: next };
+  });
 
   const setRef = React.useCallback((node) => {
     ownRef.current = node;
@@ -59,24 +65,14 @@ export const AutocompleteInput = React.forwardRef(function AutocompleteInput(pro
     const below = bottom - rect.bottom;
     setUpward(below < wanted && rect.top - TOP_BAR_ROOM > below);
   }, [open, matches.length]);
-  React.useEffect(() => {
-    setActive(-1);
-    if (pickedRef.current !== null && query === pickedRef.current) {
-      pickedRef.current = null;
-      return;
-    }
-    pickedRef.current = null;
-    setDismissed(false);
-  }, [query]);
   React.useEffect(() => () => window.clearTimeout(blurTimer.current), []);
 
   function pick(item) {
-    pickedRef.current = item.value;
     const input = ownRef.current;
     if (input) typeInto(input, item.value);
     setTyped(item.value);
-    setDismissed(true);
-    setActive(-1);
+    setDismissedQuery(item.value);
+    setActiveState({ query: item.value, index: -1 });
     onPick?.(item);
   }
 
@@ -94,6 +90,7 @@ export const AutocompleteInput = React.forwardRef(function AutocompleteInput(pro
       "aria-activedescendant": open && active >= 0 ? listId + "-" + active : undefined,
       onChange: (event) => {
         setTyped(event.target.value);
+        if (dismissedQuery !== null) setDismissedQuery(null);
         inputProps.onChange?.(event);
       },
       onFocus: (event) => { window.clearTimeout(blurTimer.current); setFocused(true); onFocus?.(event); },
@@ -103,8 +100,8 @@ export const AutocompleteInput = React.forwardRef(function AutocompleteInput(pro
         if (open && event.key === "ArrowDown") { event.preventDefault(); setActive((at) => (at + 1) % matches.length); return; }
         if (open && event.key === "ArrowUp") { event.preventDefault(); setActive((at) => (at <= 0 ? matches.length - 1 : at - 1)); return; }
         if (open && event.key === "Enter" && active >= 0) { event.preventDefault(); pick(matches[active]); return; }
-        if (open && event.key === "Escape") { event.preventDefault(); setDismissed(true); return; }
-        if (!open && event.key === "ArrowDown" && matches.length) { setDismissed(false); }
+        if (open && event.key === "Escape") { event.preventDefault(); setDismissedQuery(query); return; }
+        if (!open && event.key === "ArrowDown" && matches.length) { setDismissedQuery(null); }
         onKeyDown?.(event);
       },
     }),

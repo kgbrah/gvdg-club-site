@@ -101,26 +101,30 @@ function OrderItems({ items }) {
 
 function OrderCard({ order }) {
   const safeStatus = ORDER_STATUSES.includes(order.status) ? order.status : "submitted";
-  const [status, setStatus] = React.useState(safeStatus);
-  const [trackingCarrier, setTrackingCarrier] = React.useState(order.trackingCarrier);
-  const [trackingNumber, setTrackingNumber] = React.useState(order.trackingNumber);
-  const [pendingRequest, setPendingRequest] = React.useState("");
+  const orderKey = `${order.id}:${safeStatus}:${order.trackingCarrier}:${order.trackingNumber}`;
+  const [draftState, setDraftState] = React.useState({ key: orderKey, status: safeStatus, trackingCarrier: order.trackingCarrier, trackingNumber: order.trackingNumber, pendingRequest: "" });
   const pendingUndoRef = React.useRef(null);
+  const current = draftState.key === orderKey ? draftState : { key: orderKey, status: safeStatus, trackingCarrier: order.trackingCarrier, trackingNumber: order.trackingNumber, pendingRequest: "" };
+  const { status, trackingCarrier, trackingNumber, pendingRequest } = current;
+  const updateDraft = (changes) => setDraftState((prev) => ({
+    ...(prev.key === orderKey ? prev : { key: orderKey, status: safeStatus, trackingCarrier: order.trackingCarrier, trackingNumber: order.trackingNumber, pendingRequest: "" }),
+    ...changes,
+  }));
+  const setStatus = (value) => updateDraft({ status: value });
+  const setTrackingCarrier = (value) => updateDraft({ trackingCarrier: value });
+  const setTrackingNumber = (value) => updateDraft({ trackingNumber: value });
+  const setPendingRequest = (value) => updateDraft({ pendingRequest: value });
 
   React.useEffect(() => {
-    setStatus(safeStatus);
-    setTrackingCarrier(order.trackingCarrier);
-    setTrackingNumber(order.trackingNumber);
-    setPendingRequest("");
     pendingUndoRef.current = null;
-  }, [order.id, safeStatus, order.trackingCarrier, order.trackingNumber]);
+  }, [orderKey]);
 
   React.useEffect(() => {
     function update(event) {
       if (event.detail?.requestId !== pendingRequest) return;
       const pending = pendingUndoRef.current;
       pendingUndoRef.current = null;
-      setPendingRequest("");
+      setDraftState((prev) => (prev.pendingRequest === pendingRequest ? { ...prev, pendingRequest: "" } : prev));
       if (event.detail?.ok === true && pending) {
         showUndoToast({
           message: `Order #${pending.orderId} set to ${ORDER_STATUS_LABELS[pending.nextStatus] || pending.nextStatus}`,
