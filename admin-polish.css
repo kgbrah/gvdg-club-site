@@ -346,6 +346,10 @@ body.admin-page #adminPanel { padding: 0; border: 0; background: transparent; bo
 .admin-page .course-operator-metrics > div, .admin-page .course-operator-detail, .admin-page .putt-station { border-color: var(--admin-hairline); background: var(--admin-inset); }
 .admin-page .course-operator-detail > summary { padding-block: .35rem; }
 .admin-page .admin-dialog-overlay { padding: .65rem; }
+.admin-page dialog.admin-dialog {
+  width: min(calc(100% - 1.3rem), 28rem);
+  max-width: min(calc(100% - 1.3rem), 28rem);
+}
 .admin-page .admin-dialog {
   width: min(100%, 30rem);
   max-height: min(85dvh, 40rem);

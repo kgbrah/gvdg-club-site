@@ -116,30 +116,25 @@ async function openPage(path, width, { mode = "light", scale = 1, isAdmin = fals
     await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Crotts assistant");
     await page.waitForFunction(() => document.querySelector("#crotts-panel")?.getAttribute("aria-modal") === "true");
     assert.equal(await help.getAttribute("aria-modal"), "true");
-    assert.equal(await page.locator(".crotts-overlay").evaluate((overlay) => overlay.parentElement === document.body), true);
-    assert.equal(await page.evaluate(() => document.body.style.overflow), "hidden");
-    const inertBackground = await page.evaluate(() => [...document.body.children]
-      .filter((child) => !child.matches(".crotts-overlay,#gvdg-a11y-announcer,script,style,link"))
-      .every((child) => child.hasAttribute("inert")));
-    assert.equal(inertBackground, true);
+    assert.equal(await help.evaluate((panel) => panel.parentElement === document.body), true);
+    assert.equal(await help.evaluate((panel) => panel.matches(":modal")), true);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).overflow), "hidden");
+    assert.equal(await help.evaluate((panel) => getComputedStyle(panel).overscrollBehavior), "contain");
+    assert.equal(await page.evaluate(() => document.elementFromPoint(4, 4) === document.querySelector("#crotts-panel")), true);
     const frame = await help.evaluate((panel) => {
       const { top, bottom } = panel.getBoundingClientRect();
       const heading = panel.querySelector("#crotts-head").getBoundingClientRect();
       const composer = panel.querySelector("#crotts-form").getBoundingClientRect();
-      const overlay = Number(getComputedStyle(panel.parentElement).zIndex);
-      const dock = document.querySelector("body > .admin-dock, body > .member-nav-dock");
-      return { topGap: heading.top - top, bottomGap: bottom - composer.bottom, aboveDock: !dock || overlay > Number(getComputedStyle(dock).zIndex) };
+      return { topGap: heading.top - top, bottomGap: bottom - composer.bottom, aboveDock: panel.matches(":modal") };
     });
     assert.ok(frame.topGap <= 2 && frame.bottomGap <= 2 && frame.aboveDock, "dialog chrome fits its panel and stays above the dock");
     await page.evaluate(() => document.fonts.ready);
   }
   async function verifyClosed(opener) {
     await help.waitFor({ state: "detached" });
-    await page.waitForFunction(() => !document.body.style.overflow);
+    await page.waitForFunction(() => getComputedStyle(document.body).overflow !== "hidden");
     assert.equal(await focusSettled(opener), true);
-    // The dialog isolates body siblings. Inactive carousel slides intentionally
-    // remain inert after Help closes so offscreen course controls stay untabbable.
-    assert.equal(await page.evaluate(() => [...document.body.children].some((node) => node.hasAttribute("inert"))), false);
+    // Inactive carousel slides intentionally remain inert after Help closes so offscreen course controls stay untabbable.
     assert.equal(await page.evaluate(() => [...document.querySelectorAll(".carousel-slide-courses[aria-hidden='true']")]
       .every((node) => node.hasAttribute("inert"))), true);
   }
@@ -156,9 +151,19 @@ async function verifyMembers() {
     await opener.focus();
     await page.keyboard.press("Enter");
     await view.finishOpen();
+    await page.keyboard.press("Tab");
+    await view.focused(close);
     await page.keyboard.press("Shift+Tab");
+    assert.equal(await help.evaluate((panel) => document.activeElement === document.body || panel.contains(document.activeElement)), true);
+    if (await page.evaluate(() => document.activeElement === document.body)) {
+      await page.keyboard.press("Shift+Tab");
+    }
     await view.focused(input);
     await page.keyboard.press("Tab");
+    assert.equal(await help.evaluate((panel) => document.activeElement === document.body || panel.contains(document.activeElement)), true);
+    if (await page.evaluate(() => document.activeElement === document.body)) {
+      await page.keyboard.press("Tab");
+    }
     await view.focused(close);
     assert.equal(await send.isDisabled(), true);
     await view.screenshot("help-member-320-large-dark");
@@ -318,8 +323,9 @@ async function verifyOpeners() {
         await page.keyboard.press("Escape");
         await view.help.waitFor({ state: "detached" });
         await sheet.waitFor();
+        assert.equal(await sheet.evaluate((node) => node.matches(":modal")), true);
         await view.focused(cardLink);
-        assert.equal(await page.evaluate(() => document.body.style.overflow), "hidden");
+        assert.equal(await page.evaluate(() => getComputedStyle(document.body).overflow), "hidden");
         await page.keyboard.press("Escape");
         await view.verifyClosed(tools);
       }

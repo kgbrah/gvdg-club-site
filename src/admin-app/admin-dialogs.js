@@ -99,18 +99,13 @@ export function AdminDialogs() {
   }
 
   return createPortal(
-    h("div", {
-      className: "admin-dialog-overlay",
-      "data-a11y-overlay": "true",
-      ref: a11y.overlayRef,
-      role: "presentation",
-    }, h("div", {
+    h("dialog", {
       "aria-describedby": bodyId,
       "aria-labelledby": titleId,
       "aria-modal": a11y.isolated ? "true" : undefined,
       className: `admin-dialog${dialog.danger ? " danger" : ""}`,
+      "data-a11y-dialog": "true",
       ref: a11y.panelRef,
-      role: "dialog",
       tabIndex: -1,
     }, [
       h("h2", { className: "admin-dialog-title", id: titleId, key: "title" }, dialog.title),
@@ -122,7 +117,7 @@ export function AdminDialogs() {
         dialog.acknowledge ? null : h("button", { autoFocus: dialog.danger, className: "admin-btn secondary admin-dialog-btn", key: "cancel", onClick: () => settle(false), type: "button" }, dialog.cancelText),
         h("button", { className: confirmClass, key: "confirm", onClick: () => settle(true), type: "button" }, dialog.confirmText),
       ]),
-    ])),
+    ]),
     document.body,
   );
 }

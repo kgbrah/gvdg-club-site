@@ -292,7 +292,7 @@ test('admin confirmations render through a shared React dialog service', () => {
   assert.match(dialogs, /export function AdminDialogs\(\)/);
   assert.match(dialogs, /useAccessibleDialog/);
   assert.match(dialogs, /createPortal/);
-  assert.match(dialogs, /role: "dialog"/);
+  assert.match(dialogs, /h\(\s*"dialog"/);
   assert.match(dialogs, /aria-modal/);
   assert.match(dialogs, /subscribers/);
   assert.match(dialogs, /queue/);

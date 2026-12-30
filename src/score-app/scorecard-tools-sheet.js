@@ -226,11 +226,11 @@ export function RoundTools(props) {
       h("button", { type: "button", className: "score-glove-tool", "aria-label": "Round tools", "aria-haspopup": "dialog", onClick: () => setOpen(true) },
         icon(Settings2), h("span", null, "Tools")),
     ),
-    open && createPortal(h("div", { className: "overlay", "data-a11y-overlay": "true", role: "presentation", ref: dialog.overlayRef },
-      h("section", {
-        className: "sheet round-tools-sheet", role: "dialog", "aria-modal": dialog.isolated ? "true" : undefined,
-        "aria-labelledby": titleId, tabIndex: -1, ref: dialog.panelRef,
-      },
+    open && createPortal(h("dialog", {
+      className: "sheet round-tools-sheet", "data-a11y-dialog": "true",
+      "aria-modal": dialog.isolated ? "true" : undefined,
+      "aria-labelledby": titleId, tabIndex: -1, ref: dialog.panelRef,
+    },
         h("div", { className: "grab" }),
         h("h2", { id: titleId, className: "section", ref: titleRef, tabIndex: -1 }, shots ? `Shot details · Hole ${props.hole.hole}` : sharing ? "Share watch link" : details ? "Round details" : "Round tools"),
         h(React.Suspense, { fallback: null },
@@ -271,6 +271,6 @@ export function RoundTools(props) {
                 ? "Scores, lies, shots, and clips are saved on this device. Finished rounds can upload to your personal archive."
                 : "Saved scores, lies, and shots sync when connected. Watch pairing and sharing need internet. Distance alerts update while this screen stays active."))),
         h("button", { type: "button", className: "btn secondary sheet-close", onClick: close }, "Back to round"),
-      )), document.body),
+      ), document.body),
   );
 }

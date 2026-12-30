@@ -12,23 +12,27 @@ const AVATAR = "img/crotts.jpg";
 export const CROTTS_HELP_EVENT = "gvdg:help-request";
 
 const CROTTS_CSS = `
-.crotts-overlay {
-  position: fixed; z-index: 12000; left: 0; right: 0;
-  top: var(--crotts-vv-top, 0px); bottom: var(--crotts-keyboard, 0px);
-  display: grid; grid-template-rows: minmax(0, 1fr); justify-items: center; align-items: center;
+dialog#crotts-panel {
+  position: fixed;
+  inset: calc(var(--crotts-vv-top, 0px) + max(.8rem, var(--safe-top))) .8rem calc(var(--crotts-keyboard, 0px) + max(.8rem, var(--safe-bottom)));
+  margin: auto;
   box-sizing: border-box;
-  padding: max(.8rem, var(--safe-top)) .8rem max(.8rem, var(--safe-bottom));
-  background: color-mix(in srgb, var(--member-chrome-bg) 66%, transparent);
-  overscroll-behavior: contain;
-}
-body .crotts-overlay > #crotts-panel {
-  box-sizing: border-box; display: grid;
+  display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  width: min(100%, 28rem); height: min(100%, 33rem); min-height: 0; max-height: 100%;
+  width: min(calc(100% - 1.6rem), 28rem);
+  max-width: calc(100% - 1.6rem);
+  height: min(calc(100dvh - var(--crotts-vv-top, 0px) - var(--crotts-keyboard, 0px) - max(.8rem, var(--safe-top)) - max(.8rem, var(--safe-bottom))), 33rem);
+  max-height: calc(100dvh - var(--crotts-vv-top, 0px) - var(--crotts-keyboard, 0px) - max(.8rem, var(--safe-top)) - max(.8rem, var(--safe-bottom)));
+  min-height: 0;
   background: var(--bg-primary); color: var(--text-primary);
-  margin: 0; padding: 0; border: 1px solid var(--border-color); border-radius: 16px;
+  padding: 0; border: 1px solid var(--border-color); border-radius: 16px;
   box-shadow: 0 18px 54px var(--card-shadow-hover); overflow: hidden;
   font-family: Archivo, system-ui, sans-serif;
+  overscroll-behavior: contain;
+}
+dialog#crotts-panel:not([open]) { display: none; }
+dialog#crotts-panel::backdrop {
+  background: color-mix(in srgb, var(--member-chrome-bg) 66%, transparent);
 }
 #crotts-panel :is(button, a, textarea):focus-visible, #crotts-thread:focus-visible {
   outline: 2px solid var(--secondary-text); outline-offset: -3px;
@@ -109,16 +113,25 @@ body .crotts-overlay > #crotts-panel {
   background: var(--over-soft); color: var(--text-primary);
 }
 @media (max-width: 600px) {
-  .crotts-overlay { align-items: end; padding-inline: .45rem; padding-bottom: max(.45rem, var(--safe-bottom)); }
+  dialog#crotts-panel:not(.crotts-keyboard):not(.crotts-keyboard-guess) {
+    inset: max(.8rem, var(--safe-top)) .45rem max(.45rem, var(--safe-bottom)) .45rem;
+    margin: auto auto 0;
+    width: min(calc(100% - .9rem), 28rem);
+    max-width: calc(100% - .9rem);
+  }
 }
-.crotts-overlay.crotts-keyboard {
-  align-items: stretch; padding-top: .4rem; padding-bottom: .4rem;
+dialog#crotts-panel.crotts-keyboard {
+  inset: calc(var(--crotts-vv-top, 0px) + .4rem) .8rem calc(var(--crotts-keyboard, 0px) + .4rem);
+  height: calc(100dvh - var(--crotts-vv-top, 0px) - var(--crotts-keyboard, 0px) - .8rem);
+  max-height: calc(100dvh - var(--crotts-vv-top, 0px) - var(--crotts-keyboard, 0px) - .8rem);
 }
-.crotts-overlay.crotts-keyboard > #crotts-panel {
-  width: min(100%, 28rem); height: 100%; max-height: 100%; min-height: 0;
+dialog#crotts-panel.crotts-keyboard-guess {
+  inset: max(.4rem, var(--safe-top)) .8rem auto .8rem;
+  margin: 0 auto;
+  max-height: 46vh;
+  max-height: 46dvh;
+  min-height: 0;
 }
-.crotts-overlay.crotts-keyboard-guess { align-items: start; padding-top: max(.4rem, var(--safe-top)); }
-.crotts-overlay.crotts-keyboard-guess > #crotts-panel { max-height: 46vh; max-height: 46dvh; min-height: 0; }
 @media (max-width: 360px) { #crotts-send svg { display: none; } }
 `;
 
@@ -450,24 +463,18 @@ export function CrottsWidget() {
 
   if (!open) return null;
 
-  return createPortal(h("div", {
-    "data-a11y-overlay": "true",
-    className: "crotts-overlay" + (keyboard.bottom > 72 ? " crotts-keyboard" : keyboard.guess ? " crotts-keyboard-guess" : ""),
-    ref: dialog.overlayRef,
-    role: "presentation",
+  return createPortal(h("dialog", {
+    "aria-labelledby": titleId,
+    "aria-modal": dialog.isolated ? "true" : undefined,
+    className: "crotts-dialog" + (keyboard.bottom > 72 ? " crotts-keyboard" : keyboard.guess ? " crotts-keyboard-guess" : ""),
+    "data-a11y-dialog": "true",
+    id: "crotts-panel",
+    ref: dialog.panelRef,
     style: { "--crotts-vv-top": keyboard.top + "px", "--crotts-keyboard": keyboard.bottom + "px" },
+    tabIndex: -1,
   }, [
     h("style", { key: "style" }, CROTTS_CSS),
-    h("div", {
-      "aria-labelledby": titleId,
-      "aria-modal": dialog.isolated ? "true" : undefined,
-      id: "crotts-panel",
-      key: "panel",
-      ref: dialog.panelRef,
-      role: "dialog",
-      tabIndex: -1,
-    }, [
-      h("div", { id: "crotts-head", key: "head" }, [
+    h("div", { id: "crotts-head", key: "head" }, [
         h("img", { alt: "", key: "avatar", src: AVATAR }),
         h("div", { key: "titles" }, [
           h("h2", { "aria-label": "Crotts assistant", id: titleId, key: "title" }, "Crotts"),
@@ -551,6 +558,5 @@ export function CrottsWidget() {
           ]),
         ]),
       ]),
-    ]),
   ]), document.body);
 }

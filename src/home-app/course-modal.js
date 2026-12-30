@@ -83,17 +83,11 @@ export function CourseModal() {
 
   return createPortal(
     h(
-      "div",
+      "dialog",
       {
-        className: "course-modal-overlay active",
-        "data-a11y-overlay": "true",
-        "data-react-course-modal": "open",
-        role: "presentation",
-        ref: dialog.overlayRef,
-      },
-      h("div", {
         className: "course-modal",
-        role: "dialog",
+        "data-a11y-dialog": "true",
+        "data-react-course-modal": "open",
         "aria-modal": dialog.isolated ? "true" : undefined,
         "aria-labelledby": "course-modal-title",
         tabIndex: -1,
@@ -134,7 +128,6 @@ export function CourseModal() {
       ]),
       h("button", { className: "course-modal-close", type: "button", onClick: close, key: "close" }, "Close"),
     ]),
-    ),
     document.body,
   );
 }

@@ -322,7 +322,7 @@ test('member dashboard mounts a React-owned dashboard app without legacy fallbac
   assert.match(dialogs, /export function memberAlert\(options\)/);
   assert.match(dialogs, /export function memberConfirm\(options\)/);
   assert.match(dialogs, /useAccessibleDialog/);
-  assert.match(dialogs, /role: "dialog"/);
+  assert.match(dialogs, /h\(\s*"dialog"/);
   assert.match(dialogs, /aria-modal/);
   assert.match(overview, /data-react-overview-dashboard/);
   assert.match(overview, /data-react-home-hero/);

@@ -591,6 +591,8 @@
         }
         .admin-dialog-overlay { position: fixed; inset: 0; z-index: 11000; display: grid; place-items: center; padding: 1rem; background: rgba(15, 15, 30, 0.68); }
         .admin-dialog { width: min(100%, 28rem); border: 2px solid var(--border-color); border-radius: 8px; background: var(--bg-secondary); color: var(--text-primary); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3); padding: 1.25rem; }
+        dialog.admin-dialog { position: fixed; inset: 0; margin: auto; width: min(calc(100% - 2rem), 28rem); max-width: min(calc(100% - 2rem), 28rem); max-height: min(85dvh, 42rem); overflow-y: auto; }
+        dialog.admin-dialog::backdrop { background: rgba(15, 15, 30, 0.68); }
         .admin-dialog.danger { border-color: var(--over); }
         .admin-dialog-title { margin: 0 0 0.45rem; font-family: 'Bebas Neue', sans-serif; font-size: 1.7rem; line-height: 1.1; letter-spacing: 0.03em; color: var(--text-primary); }
         .admin-dialog-message { color: var(--text-secondary); font-size: 0.95rem; line-height: 1.5; margin-bottom: 1rem; }

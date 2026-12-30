@@ -356,7 +356,7 @@ test('score dialogs replace native score prompts and confirms', () => {
   assert.match(controller, /dialogs\.prompt\(\{/);
   assert.match(controller, /dialogs\.confirm\(\{/);
   assert.match(dialogs, /function ScoreDialog\(props\)/);
-  assert.match(dialogs, /role: "dialog"/);
+  assert.match(dialogs, /h\(\s*"dialog"/);
   assert.match(dialogs, /document\.getElementById\("scoreReactDialogsApp"\)/);
   assert.match(dialogs, /createRoot\(host\)/);
   assert.doesNotMatch(dialogs, /document\.createElement|document\.body\.appendChild|host\.remove\(\)/);
