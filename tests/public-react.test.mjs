@@ -281,9 +281,10 @@ test('Events league detail is rendered by the public React bundle', () => {
   assert.match(html, /id="leagueDetailSection"/);
   assert.doesNotMatch(html, /new CustomEvent\('gvdg:events-league-detail'|publishLeagueDetail\(data\)|loadLeague\(r\.id\)|async function loadLeague\(id\)/);
   assert.doesNotMatch(html, /function renderLeague\(data\)|function scrollTable\(table\)/);
-  assert.match(main, /import \{ EventsLeagueDetailApp \} from "\.\/events-league-detail-app\.js"/);
+  assert.match(main, /mountLazyRouteApp\(/);
+  assert.match(main, /import\("\.\/events-league-detail-app\.js"\)\.then\(\(mod\) => mod\.EventsLeagueDetailApp\)/);
   assert.match(main, /const eventsLeagueDetailMount = document\.getElementById\("leagueDetailSection"\)/);
-  assert.match(main, /createRoot\(eventsLeagueDetailMount\)\.render\(h\(EventsLeagueDetailApp\)\)/);
+  assert.match(main, /createRoot\(mountEl\)\.render\(h\(Component\)\)/);
   assert.match(app, /export function EventsLeagueDetailApp/);
   assert.match(app, /import \{ fetchPublicJson, publicApiBase \} from "\.\/public-api\.js"/);
   assert.match(app, /EVENTS_ROUTE_REQUEST_EVENT/);
@@ -315,9 +316,10 @@ test('Events event detail is rendered by the public React bundle', () => {
   assert.equal(existsSync('udisc-export.js'), false);
   assert.doesNotMatch(html, /udisc-export\.js|window\.UDiscExport/);
   assert.doesNotMatch(html, /function renderDetail|function renderFinalResults|function renderEventExtras|function renderTeeSigns|function renderStandings|detailEl\.appendChild|detailEl\.replaceChildren/);
-  assert.match(main, /import \{ EventsEventDetailApp \} from "\.\/events-detail-app\.js"/);
+  assert.match(main, /mountLazyRouteApp\(/);
+  assert.match(main, /import\("\.\/events-detail-app\.js"\)\.then\(\(mod\) => mod\.EventsEventDetailApp\)/);
   assert.match(main, /const eventsEventDetailMount = document\.getElementById\("detail"\)/);
-  assert.match(main, /createRoot\(eventsEventDetailMount\)\.render\(h\(EventsEventDetailApp\)\)/);
+  assert.match(main, /createRoot\(mountEl\)\.render\(h\(Component\)\)/);
   assert.match(app, /export function EventsEventDetailApp/);
   assert.match(app, /import \{ useEventsEventDetail \} from "\.\/events-detail-data\.js"/);
   assert.match(dataApp, /export function useEventsEventDetail/);

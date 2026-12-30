@@ -8,7 +8,8 @@ import { sanitizeCrottsActions } from "./crotts-actions.js";
 import { photoDataUrl, videoFrames } from "./ruling-media.js";
 
 const h = React.createElement;
-const AVATAR = "img/crotts.jpg";
+const AVATAR = "img/crotts-avatar.jpg";
+const AVATAR_WEBP = "img/crotts-avatar.webp";
 export const CROTTS_HELP_EVENT = "gvdg:help-request";
 
 const CROTTS_CSS = `
@@ -41,6 +42,7 @@ dialog#crotts-panel::backdrop {
   display: flex; align-items: center; gap: .7rem; padding: .65rem .8rem;
   background: var(--member-chrome-bg); color: var(--member-chrome-ink);
 }
+#crotts-head picture { display: contents; }
 #crotts-head img {
   flex: 0 0 42px; width: 42px; height: 42px; border-radius: 50%;
   object-fit: cover; object-position: center 28%; border: 1px solid var(--member-chrome-line);
@@ -470,7 +472,10 @@ export function CrottsWidget() {
   }, [
     h("style", { key: "style" }, CROTTS_CSS),
     h("div", { id: "crotts-head", key: "head" }, [
-        h("img", { alt: "", key: "avatar", src: AVATAR }),
+        h("picture", { key: "avatar" }, [
+          h("source", { key: "webp", srcSet: AVATAR_WEBP, type: "image/webp" }),
+          h("img", { alt: "", height: 42, key: "img", src: AVATAR, width: 42 }),
+        ]),
         h("div", { key: "titles" }, [
           h("h2", { "aria-label": "Crotts assistant", id: titleId, key: "title" }, "Crotts"),
           h("p", { key: "subtitle" }, "Club assistant"),

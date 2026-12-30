@@ -58,3 +58,11 @@ test("chunked apps emit sw-chunks.js referencing -v2.js hashed chunks", () => {
     assert.ok(matches.length > 0, `${manifestPath} should list at least one -v2.js chunk`);
   }
 });
+
+test("events-page-entry lazy chunk stays under 130 KiB", () => {
+  const chunksDir = join("public-app", "chunks");
+  const entryChunk = readdirSync(chunksDir).find((name) => /^events-page-entry-.*-v2\.js$/.test(name));
+  assert.ok(entryChunk, "expected built events-page-entry chunk in public-app/chunks");
+  const size = statSync(join(chunksDir, entryChunk)).size;
+  assert.ok(size < 130 * 1024, `${entryChunk} is ${(size / 1024).toFixed(2)} KiB (limit 130 KiB)`);
+});

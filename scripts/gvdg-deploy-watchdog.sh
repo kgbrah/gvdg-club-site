@@ -86,6 +86,10 @@ reassert() { # $1 = full origin/main sha, $2 = reason, $3 = dryrun(0/1)
     log "ERROR: static artifact build failed; cannot re-assert Pages."
     return
   fi
+  if ! node "$build/scripts/minify-dist-css.mjs" "$build/.pages-dist" >>"$LOG" 2>&1; then
+    log "ERROR: CSS minification failed; cannot re-assert Pages."
+    return
+  fi
   if ! node "$build/scripts/stamp-app-build.mjs" "$build/.pages-dist" "$sha" >>"$LOG" 2>&1; then
     log "ERROR: document release stamping failed; cannot re-assert Pages."
     return

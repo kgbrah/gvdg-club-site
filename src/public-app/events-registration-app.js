@@ -9,7 +9,9 @@ import { clientOwed, isDoublesRegistration, isTeamRegistration, parseArray, pars
 import { fetchPublicJson, invalidatePublicApiCache, publicApiBase } from "./public-api.js";
 import { clearMemberSession, readMemberToken } from "../shared/member-session.js";
 import { guestRegs, setGuestReg } from "./guest-registrations.js";
-import { TournamentRegistration } from "./tournament-registration.js";
+const LazyTournamentRegistration = React.lazy(() =>
+  import("./tournament-registration.js").then((mod) => ({ default: mod.TournamentRegistration })),
+);
 
 const h = React.createElement;
 const REGISTRATION_REFRESH_EVENT = "gvdg:events-registration-refresh";
@@ -425,7 +427,13 @@ export function EventRegistrationPanel({ eventId, event: detailEvent }) {
   const event = openEvent || (detailEvent && detailEvent.pdga_event_id && (detailEvent.status === "scheduled" || detailEvent.status === "live") ? detailEvent : null);
   if (!event) return null;
   // A club-run PDGA event registers with its PDGA rules, the paid field and waitlist, and payment on the page.
-  if (event.pdga_event_id) return h(TournamentRegistration, { event, onChanged: state.load });
+  if (event.pdga_event_id) {
+    return h(
+      React.Suspense,
+      { fallback: h("p", { className: "register-note", role: "status" }, "Loading tournament registration…") },
+      h(LazyTournamentRegistration, { event, onChanged: state.load }),
+    );
+  }
   return h("section", { className: "event-register-panel", "data-react-events-registration": "inline" }, [
     h("h2", { className: "roster-title", key: "title" }, "Register"),
     h(RegistrationCard, { ...cardProps(state, event), inline: true, key: "card" }),

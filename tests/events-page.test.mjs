@@ -266,8 +266,9 @@ test('public Events league detail keeps standings tables scroll-contained', () =
   assert.match(eventsHubDataSource(), /route\?\.view === "event" \|\| route\?\.view === "league"/);
   assert.doesNotMatch(source, /teardownLive\(\)|function teardownLive/);
   assert.doesNotMatch(source, /function renderLeague\(data\)|function scrollTable\(table\)/);
-  assert.match(main, /import \{ EventsLeagueDetailApp \} from "\.\/events-league-detail-app\.js"/);
-  assert.match(main, /createRoot\(eventsLeagueDetailMount\)\.render\(h\(EventsLeagueDetailApp\)\)/);
+  assert.match(main, /mountLazyRouteApp\(/);
+  assert.match(main, /import\("\.\/events-league-detail-app\.js"\)\.then\(\(mod\) => mod\.EventsLeagueDetailApp\)/);
+  assert.match(main, /createRoot\(mountEl\)\.render\(h\(Component\)\)/);
   assert.match(app, /export function EventsLeagueDetailApp/);
   assert.match(app, /EVENTS_ROUTE_REQUEST_EVENT/);
   assert.match(app, /fetchPublicJson\(api, `\/leagues\/\$\{encodeURIComponent\(routeId\)\}`\)/);
@@ -297,7 +298,9 @@ test('public Events event detail fetches in React', () => {
   assert.doesNotMatch(source, /udisc-export\.js|window\.UDiscExport/);
   assert.doesNotMatch(source, /function renderDetail|function renderFinalResults|function renderEventExtras|function renderTeeSigns|function renderStandings|function renderLiveSnapshot/);
   assert.match(eventsHubDataSource(), /route\?\.view === "event" \|\| route\?\.view === "league"/);
-  assert.match(main, /createRoot\(eventsEventDetailMount\)\.render\(h\(EventsEventDetailApp\)\)/);
+  assert.match(main, /mountLazyRouteApp\(/);
+  assert.match(main, /import\("\.\/events-detail-app\.js"\)\.then\(\(mod\) => mod\.EventsEventDetailApp\)/);
+  assert.match(main, /createRoot\(mountEl\)\.render\(h\(Component\)\)/);
   assert.match(app, /export function EventsEventDetailApp/);
   assert.match(app, /import \{ EventLiveChat \} from "\.\/events-live-chat\.js"/);
   assert.match(app, /h\(EventLiveChat,/);
