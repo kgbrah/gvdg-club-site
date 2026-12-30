@@ -24,7 +24,7 @@
   },
   "devDependencies": {
     "playwright": "^1.61.1",
-    "react-doctor": "^0.7.1",
+    "react-doctor": "^0.9.23",
     "react-grab": "^0.1.48",
     "react-scan": "^0.5.7",
     "vite": "^8.3.8"

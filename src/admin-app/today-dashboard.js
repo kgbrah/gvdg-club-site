@@ -18,7 +18,7 @@ import { AdminNeedsBadge, useAdminNeeds } from "./admin-needs.js";
 
 const h = React.createElement;
 const EMPTY_STATE = { status: "loading", events: [] };
-const EMPTY_DESK = { eventId: "", players: [], status: "idle" };
+const EMPTY_DESK = { eventId: "", players: [], order: [], status: "idle" };
 
 function dispatchRequest(name, detail = {}) {
   window.dispatchEvent(new CustomEvent(name, { detail }));
@@ -48,7 +48,6 @@ function DeskLine({ onTap, player }) {
 
 export function MorningDesk({ event }) {
   const [desk, setDesk] = React.useState(EMPTY_DESK);
-  const order = React.useRef([]);
   const deskPaidIds = React.useRef(new Set());
   const eventId = event && event.id ? String(event.id) : "";
 
@@ -61,11 +60,13 @@ export function MorningDesk({ event }) {
     function update(message) {
       const detail = message.detail && typeof message.detail === "object" ? message.detail : EMPTY_DESK;
       if (String(detail.eventId || "") !== eventId) return;
-      setDesk({
+      const players = Array.isArray(detail.players) ? detail.players : [];
+      setDesk((current) => ({
         eventId,
-        players: Array.isArray(detail.players) ? detail.players : [],
+        players,
+        order: holdDeskOrder(players, current.eventId === eventId ? current.order : []),
         status: detail.status === "loading" || detail.status === "error" ? detail.status : "ready",
-      });
+      }));
     }
     window.addEventListener("gvdg:admin-desk", update);
     setDesk({ ...EMPTY_DESK, eventId, status: "loading" });
@@ -82,10 +83,8 @@ export function MorningDesk({ event }) {
       h("button", { className: "admin-btn", key: "score", onClick: () => requestTab("scoring", { eventId }), type: "button" }, "Open scoring"),
     ]);
   }
-  const nextOrder = holdDeskOrder(desk.players, order.current);
-  if (nextOrder !== order.current) order.current = nextOrder;
   const byId = new Map(desk.players.map((player) => [String(player.id != null ? player.id : player.name), player]));
-  const line = order.current.map((id) => byId.get(id)).filter(Boolean);
+  const line = desk.order.map((id) => byId.get(id)).filter(Boolean);
   const summary = deskSummary(desk.players);
   const canStart = summary.ready || !summary.line.length;
   function tap(player, settle) {

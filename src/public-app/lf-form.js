@@ -292,7 +292,7 @@ export function NewPost({ kind, route, edit = null }) {
   }
 
   const sendRef = React.useRef(send);
-  sendRef.current = send;
+  React.useLayoutEffect(() => { sendRef.current = send; });
 
   function submit(event) {
     event.preventDefault();

@@ -62,8 +62,8 @@
   --secondary-text: #004E89;
 
   /* Live scoring (score.html) */
-  --over: #C8472E;
-  --under: #15743A;
+  --over: #A6301B;
+  --under: #0F5C2D;
   --even: #6A6A78;
   --over-soft: rgba(200, 71, 46, 0.10);
 
@@ -555,7 +555,7 @@ body.player-theme-glass[data-member-shell="members"] #members :is(.member-page-h
 }
 /* Grouped-list titles (Club hub, Account) sit straight on the lighter glass wallpaper: in dark glass their ink
    leans a little toward white so they keep AA contrast wherever the wallpaper falls behind them. */
-:root[data-theme="dark"] body.player-theme-glass[data-member-shell="members"] #members .member-link-section > h2 {
+:root[data-theme="dark"] body:is(.player-theme-active, .player-theme-glass)[data-member-shell="members"] #members :is(.member-page-heading .player-app-title, .member-link-section > h2) {
   color: white;
 }
 
@@ -664,6 +664,10 @@ body.score-glove.player-theme-glass #scoreRoot .scorecard-weather {
   backdrop-filter: var(--glass-filter);
 }
 /* Stats strip and hole strip: one blurred container each; the chips inside only tint. */
+body.score-glove.player-theme-active:not(.player-theme-glass) #scoreRoot .score-advanced {
+  background: var(--bg-secondary);
+  border-color: var(--score-line);
+}
 body.score-glove.player-theme-glass #scoreRoot :is(.score-advanced, .score-glove-stage .score-holestrip) {
   background: var(--glass-fill);
   border-color: var(--glass-line);

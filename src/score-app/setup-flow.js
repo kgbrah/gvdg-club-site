@@ -196,7 +196,7 @@ function useDeviceOrigin(initialOrigin = null, onOriginChange) {
   }));
   const request = React.useRef(0);
   const onChangeRef = React.useRef(onOriginChange);
-  onChangeRef.current = onOriginChange;
+  React.useLayoutEffect(() => { onChangeRef.current = onOriginChange; }, [onOriginChange]);
   React.useEffect(() => () => { request.current += 1; }, []);
   function locate() {
     const id = ++request.current;

@@ -110,7 +110,7 @@ export function CameraSheet({ max, hint, onDone, onClose, onNativeCamera, onChoo
   }, [shots]);
 
   const onCloseRef = React.useRef(onClose);
-  onCloseRef.current = onClose;
+  React.useLayoutEffect(() => { onCloseRef.current = onClose; }, [onClose]);
   // Lock the page behind the sheet, and give focus back to whatever opened it.
   React.useEffect(() => {
     const opener = document.activeElement;

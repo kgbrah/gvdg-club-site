@@ -337,7 +337,7 @@ function PdgaEventFields({ pdga, setPdga, form, onUse }) {
 export function AdminEventForm() {
   const [pdga, setPdga] = React.useState(NO_PDGA);
   const pdgaRef = React.useRef(pdga);
-  pdgaRef.current = pdga;
+  React.useLayoutEffect(() => { pdgaRef.current = pdga; }, [pdga]);
   const [courses, setCourses] = React.useState(() => coursesFromState(EMPTY_COURSES_STATE));
   const [leagues, setLeagues] = React.useState(() => leaguesFromState(EMPTY_LEAGUES_STATE));
   const [layoutsByCourse, setLayoutsByCourse] = React.useState({});
@@ -537,11 +537,13 @@ export function AdminEventForm() {
   }
 
   const formRef = React.useRef(form);
-  formRef.current = form;
   const courseRowsRef = React.useRef(courseRows);
-  courseRowsRef.current = courseRows;
   const coursesRef = React.useRef(courses);
-  coursesRef.current = courses;
+  React.useLayoutEffect(() => {
+    formRef.current = form;
+    courseRowsRef.current = courseRows;
+    coursesRef.current = courses;
+  }, [form, courseRows, courses]);
 
   function formForSave() {
     if (timesOpen || form.registrationDeadline || form.checkinDeadline || !form.startsAt) return form;

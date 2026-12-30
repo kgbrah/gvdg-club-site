@@ -745,7 +745,7 @@
         .live-stats-rating-delta.down { color: var(--over); }
         .live-stat-tile.tone-eagle b,
         .live-stat-tile.tone-birdie b { color: var(--under); }
-        .live-stat-tile.tone-par b { color: var(--accent); }
+        .live-stat-tile.tone-par b { color: var(--text-primary); }
         .live-stat-tile.tone-double b { color: var(--over); }
         @media (max-width: 760px) {
             .live-stats-grid { grid-auto-rows: auto; flex: 0 0 auto; }
@@ -986,12 +986,15 @@
         .holegrid button.over .holegrid-rel { color: var(--team-red); }
         .holegrid button.even { background: color-mix(in srgb, var(--accent) 18%, var(--bg-secondary)); border-color: var(--accent); }
         .holegrid button.even .holegrid-score,
-        .holegrid button.even .holegrid-rel { color: var(--accent); }
+        .holegrid button.even .holegrid-rel { color: var(--text-primary); }
         .holegrid button.cur.under { background: var(--under); border-color: var(--under); }
         .holegrid button.cur.over { background: var(--team-red); border-color: var(--team-red); }
         .holegrid button.cur.even { background: var(--accent); border-color: var(--accent); color: var(--dark); }
         .holegrid button.cur.even .holegrid-score,
         .holegrid button.cur.even .holegrid-rel { color: var(--dark); }
+        body.player-theme-page .holegrid button.cur.even,
+        body.player-theme-page .holegrid button.cur.even .holegrid-score,
+        body.player-theme-page .holegrid button.cur.even .holegrid-rel { color: white; }
         .holegrid button.conflict { border-color: var(--over); color: var(--over); box-shadow: inset 0 0 0 1px var(--over); }
         .holegrid button.conflict::before { content: "⚑"; position: absolute; right: 4px; top: 2px; font-size: 0.7rem; line-height: 1; }
         .holegrid button.cur.conflict { background: var(--over); border-color: var(--over); color: white; }

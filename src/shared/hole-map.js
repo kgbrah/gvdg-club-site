@@ -48,7 +48,7 @@ function SatelliteLayer({ url, bounds, width, height, cachedHole, focus, lazy = 
   const [backup, setBackup] = React.useState(null);
   const failed = attempt > 0;
   const holeRef = React.useRef(cachedHole);
-  holeRef.current = cachedHole;
+  React.useLayoutEffect(() => { holeRef.current = cachedHole; }, [cachedHole]);
   React.useEffect(() => {
     if (!failed || !holeRef.current) return;
     let active = true;

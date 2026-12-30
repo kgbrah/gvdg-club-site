@@ -16,7 +16,7 @@ export function RoundSharing({ api, onCopyWatch }) {
   const [note, setNote] = React.useState("");
   const [request, setRequest] = React.useState(0);
   const apiRef = React.useRef(api);
-  apiRef.current = api;
+  React.useLayoutEffect(() => { apiRef.current = api; }, [api]);
   React.useEffect(() => {
     let active = true;
     apiRef.current().then((result) => {

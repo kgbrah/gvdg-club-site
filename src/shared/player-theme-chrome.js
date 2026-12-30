@@ -62,14 +62,13 @@ export function usePlayerThemeSession() {
       const next = event.detail?.theme;
       if (next === "dark" || next === "light") setThemeState(next);
     }
-    window.addEventListener(THEME_EVENT, onThemeEvent);
-    window.addEventListener(MODE_EVENT, onModeEvent);
-    for (const name of AUTH_EVENTS) window.addEventListener(name, refresh);
+    const events = new AbortController();
+    window.addEventListener(THEME_EVENT, onThemeEvent, { signal: events.signal });
+    window.addEventListener(MODE_EVENT, onModeEvent, { signal: events.signal });
+    for (const name of AUTH_EVENTS) window.addEventListener(name, refresh, { signal: events.signal });
     return () => {
       active.abort();
-      window.removeEventListener(THEME_EVENT, onThemeEvent);
-      window.removeEventListener(MODE_EVENT, onModeEvent);
-      for (const name of AUTH_EVENTS) window.removeEventListener(name, refresh);
+      events.abort();
     };
   }, []);
 

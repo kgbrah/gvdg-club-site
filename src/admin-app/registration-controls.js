@@ -320,10 +320,20 @@ function SettingsForm({ state }) {
   ]);
 }
 
-export function AdminRegistrationControls({ state }) {
-  const controlsState = state || useAdminRegistrationControlsState();
+function AdminRegistrationControlsContent({ state: controlsState }) {
   return h(React.Fragment, null, [
     h(EventSelector, { key: "event", state: controlsState }),
     controlsState.selectedEventId ? h(SettingsForm, { key: "settings", state: controlsState }) : null,
   ]);
+}
+
+function ConnectedAdminRegistrationControls() {
+  const controlsState = useAdminRegistrationControlsState();
+  return h(AdminRegistrationControlsContent, { state: controlsState });
+}
+
+export function AdminRegistrationControls({ state }) {
+  return state
+    ? h(AdminRegistrationControlsContent, { state })
+    : h(ConnectedAdminRegistrationControls);
 }

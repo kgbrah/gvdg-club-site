@@ -287,7 +287,7 @@ export function MarketWantedNew() {
   }
 
   const postRef = React.useRef(post);
-  postRef.current = post;
+  React.useLayoutEffect(() => { postRef.current = post; });
 
   const field = (key, label, input) => h("div", { className: "market-field", key }, [h("label", { htmlFor: "wanted-" + key, key: "label" }, label), input]);
   const text = (key, extra = {}) => h("input", { id: "wanted-" + key, key: "input", maxLength: LIMITS[key] || 40, onChange: (event) => set(key, event.target.value), type: "text", value: draft[key], ...extra });
