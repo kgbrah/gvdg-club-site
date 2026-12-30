@@ -148,10 +148,21 @@ async function chooseCourseLayout(apiBase) {
 
 function collectPageErrors(page) {
   const errors = [];
+  const isClubUrl = (url) => /^https:\/\/(?:auth\.)?gvdgclub\.com(?:\/|$)/i.test(String(url || ""));
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
   });
   page.on("pageerror", (error) => errors.push(error.message));
+  page.on("requestfailed", (request) => {
+    if (isClubUrl(request.url())) {
+      errors.push(`requestfailed ${request.method()} ${request.url()}: ${request.failure()?.errorText || "unknown"}`);
+    }
+  });
+  page.on("response", (response) => {
+    if (response.status() >= 400 && isClubUrl(response.url())) {
+      errors.push(`HTTP ${response.status()} ${response.url()}`);
+    }
+  });
   return errors;
 }
 
@@ -209,33 +220,47 @@ async function runBrowserQa({ siteUrl, apiBase, token, member, course, layout })
       { key: TOKEN_KEY, value: token },
     );
 
-    await page.goto(`${siteUrl}/score.html`, { waitUntil: "domcontentloaded" });
-    await page.getByRole("button", { name: /Start a casual round/ }).click();
-    await page.locator("#courseSearch").fill(String(course.name || course.id));
-    await page.locator("button.tap-row-main").filter({ hasText: String(course.name || course.id) }).first().click();
-    await page.locator("button.tap-row").filter({ hasText: String(layout.name || "Layout") }).first().click();
-    await page.locator("[data-group-format='singles']").click();
-    await page.locator("[data-scoring-style='stroke']").click();
-    await page.locator("[data-create-round='casual']").click();
-    await page.waitForURL(/round=[A-Z0-9]+/, { timeout: 20_000, waitUntil: "domcontentloaded" });
+    try {
+      await page.goto(`${siteUrl}/score.html`, { waitUntil: "domcontentloaded" });
+      await page.getByRole("button", { name: /Start a casual round/ }).click();
+      await page.locator("#courseSearch").fill(String(course.name || course.id));
+      await page.locator("button.tap-row-main").filter({ hasText: String(course.name || course.id) }).first().click();
+      await page.locator("button.tap-row").filter({ hasText: String(layout.name || "Layout") }).first().click();
+      await page.locator("[data-group-format='singles']").click();
+      await page.locator("[data-scoring-style='stroke']").click();
+      await page.locator("[data-create-round='casual']").click();
+      await page.waitForURL(/round=[A-Z0-9]+/, { timeout: 20_000, waitUntil: "domcontentloaded" });
 
-    roundCode = new URL(page.url()).searchParams.get("round") || "";
-    if (!roundCode) throw new Error("Created round did not put a round code in the URL.");
-    await page.waitForSelector(".hole-head", { timeout: 20_000 });
+      roundCode = new URL(page.url()).searchParams.get("round") || "";
+      if (!roundCode) throw new Error("Created round did not put a round code in the URL.");
+      await page.waitForSelector(".hole-head", { timeout: 20_000 });
 
-    const snapshot = await requestJson(apiBase, `/rounds/${encodeURIComponent(roundCode)}/live/mine`, { token });
-    const targetHole = firstHole(snapshot);
-    await page.locator(".prow").first().locator("button.plus").click();
-    await waitForPageText(page, ".totbar", "1/", "scored hole count");
-    await waitForSavedScore(apiBase, token, roundCode, member.name, targetHole.hole, targetHole.par);
+      const snapshot = await requestJson(apiBase, `/rounds/${encodeURIComponent(roundCode)}/live/mine`, { token });
+      const targetHole = firstHole(snapshot);
+      await page.locator(".prow").first().locator("button.plus").click();
+      await waitForPageText(page, ".totbar", "1/", "scored hole count");
+      await waitForSavedScore(apiBase, token, roundCode, member.name, targetHole.hole, targetHole.par);
 
-    await page.locator("#lbBtn").click();
-    await page.waitForSelector(".sheet", { timeout: 10_000 });
-    const leaderboard = await page.locator(".sheet").innerText();
-    if (!leaderboard.includes(member.name)) {
-      throw new Error(`Leaderboard did not include QA member ${member.name}: ${leaderboard}`);
+      await page.locator("#lbBtn").click();
+      await page.waitForSelector(".sheet", { timeout: 10_000 });
+      const leaderboard = await page.locator(".sheet").innerText();
+      if (!leaderboard.includes(member.name)) {
+        throw new Error(`Leaderboard did not include QA member ${member.name}: ${leaderboard}`);
+      }
+      if (errors.length) throw new Error(errors.join("\n"));
+    } catch (error) {
+      const url = page.url();
+      const build = await page.locator('meta[name="gvdg-build"]').getAttribute("content").catch(() => "");
+      const body = await page.evaluate(() => (document.body?.innerText || "").slice(0, 1000)).catch(() => "");
+      const detail = [
+        error instanceof Error ? error.message : String(error),
+        `URL: ${url}`,
+        `Build: ${build || "(none)"}`,
+        `Page/network errors:\n${errors.length ? errors.join("\n") : "(none)"}`,
+        `Body text (first 1000 chars):\n${body || "(empty)"}`,
+      ].join("\n\n");
+      throw new Error(detail, { cause: error });
     }
-    if (errors.length) throw new Error(errors.join("\n"));
     await context.close();
     return roundCode;
   } finally {

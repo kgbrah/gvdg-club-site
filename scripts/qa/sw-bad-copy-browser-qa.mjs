@@ -17,12 +17,13 @@ const root = process.cwd();
 const swFile = process.env.GVDG_SW_FILE || resolve(root, "sw.js");
 const mime = { ".js": "text/javascript", ".html": "text/html", ".css": "text/css", ".json": "application/json", ".woff2": "font/woff2",
   ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".avif": "image/avif", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json" };
-const state = { poison: false, swEdition: 0 };
+const state = { poison: false, swEdition: 0, swServedEdition: -1 };
 const ACCOUNT_CHUNK = /^\/members-app\/chunks\/more-page-[^/]+\.js$/;
 const server = createServer(async (request, response) => {
   const url = new URL(request.url, "http://localhost");
   if (url.pathname === "/version.json") { response.setHeader("Content-Type", "application/json"); response.end('{"commit":"sw-qa"}'); return; }
   if (url.pathname === "/sw.js") {
+    state.swServedEdition = state.swEdition;
     // A new edition is a byte-different worker: the browser installs it as an update.
     response.setHeader("Content-Type", "text/javascript");
     response.setHeader("Cache-Control", "no-cache");
@@ -107,12 +108,40 @@ try {
       return urls.length;
     });
     assert.ok(poisoned >= 1, "the Account script was precached");
+    // Drain pwa.js's initial post-register update check so edition +1 is not coalesced into it.
+    await page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); await r?.update(); });
     state.swEdition += 1;
+    const targetEdition = state.swEdition;
+    await page.evaluate(() => {
+      window.__qaSwChanged = new Promise((ready) => {
+        navigator.serviceWorker.addEventListener("controllerchange", ready, { once: true });
+      });
+    });
+    const deadline = Date.now() + 20_000;
+    while (Date.now() < deadline) {
+      await page.evaluate(async () => {
+        const registration = await navigator.serviceWorker.getRegistration();
+        await registration?.update();
+      });
+      if (state.swServedEdition >= targetEdition) break;
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    assert.ok(state.swServedEdition >= targetEdition, "service worker update never fetched edition " + targetEdition);
     await page.evaluate(async () => {
-      const registration = await navigator.serviceWorker.getRegistration();
-      const changed = new Promise((ready) => navigator.serviceWorker.addEventListener("controllerchange", ready, { once: true }));
-      await registration.update();
-      await changed;
+      const reg = await navigator.serviceWorker.getRegistration();
+      const nudge = () => {
+        if (reg?.waiting) reg.waiting.postMessage({ type: "SKIP_WAITING" });
+      };
+      nudge();
+      const timer = window.setInterval(nudge, 200);
+      try {
+        await Promise.race([
+          window.__qaSwChanged,
+          new Promise((_, reject) => setTimeout(() => reject(new Error("Timed out waiting for controllerchange")), 20_000)),
+        ]);
+      } finally {
+        window.clearInterval(timer);
+      }
     });
     assert.equal(await accountOpens(page), "ok", "Account opens after the update");
     await context.close();

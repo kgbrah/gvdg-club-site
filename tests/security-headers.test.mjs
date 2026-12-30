@@ -51,3 +51,29 @@ test("live-authed-drive monitors enforced CSP headers and securitypolicyviolatio
   assert.match(drive, /content-security-policy/);
   assert.match(drive, /content-security-policy-report-only/);
 });
+
+test("CI shards member/admin QA and waits for edge propagation with diagnostics", () => {
+  const deploy = readFileSync(".github/workflows/deploy-staging.yml", "utf8");
+  const deployIdx = deploy.indexOf("pages deploy .pages-dist");
+  const waitIdx = deploy.indexOf("Wait for live edge propagation");
+  const e2eIdx = deploy.indexOf("qa:staging-live-scoring");
+  assert.ok(deployIdx > 0 && waitIdx > deployIdx && e2eIdx > waitIdx, "edge wait must sit between pages deploy and post-deploy E2E");
+  assert.match(deploy, /https:\/\/gvdgclub\.com\/version\.json\?t=/);
+  assert.match(deploy, /EXPECTED_SHA:\s*\$\{\{\s*github\.sha\s*\}\}/);
+
+  const liveE2e = readFileSync("scripts/qa/staging-live-scoring-e2e.mjs", "utf8");
+  assert.match(liveE2e, /page\.on\("requestfailed"/);
+  assert.match(liveE2e, /page\.on\("response"/);
+  assert.match(liveE2e, /Body text \(first 1000 chars\):/);
+
+  const verify = readFileSync(".github/workflows/verify-platform.yml", "utf8");
+  assert.match(verify, /^\s{2}qa-members:/m);
+  assert.match(verify, /^\s{2}qa-admin-pwa:/m);
+  assert.doesNotMatch(verify, /^\s{2}qa-members-admin-pwa:/m);
+  const scripts = [...verify.matchAll(/node scripts\/qa\/([\w.-]+\.mjs)/g)].map((m) => m[1]);
+  assert.equal(scripts.length, 29, `expected 29 QA scripts (28 Chromium + iphone WebKit) in verify-platform.yml, got ${scripts.length}`);
+  assert.equal(new Set(scripts).size, 29, "verify-platform.yml should not duplicate QA scripts");
+
+  const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+  assert.match(pkg.scripts.doctor, /--blocking error\b/);
+});

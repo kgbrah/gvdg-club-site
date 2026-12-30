@@ -99,7 +99,7 @@ export function DashboardThemeBuilder() {
   const paletteEditedRef = React.useRef(false);
   const persistTimer = React.useRef(0);
   const persistGen = React.useRef(0);
-  const persistChain = React.useRef(Promise.resolve());
+  const persistChain = React.useRef(null);
   const pendingTheme = React.useRef(null);
 
   const paint = React.useCallback((next) => {
@@ -208,7 +208,7 @@ export function DashboardThemeBuilder() {
     };
 
     const enqueue = () => {
-      persistChain.current = persistChain.current.catch(() => {}).then(sendLatest);
+      persistChain.current = (persistChain.current || Promise.resolve()).catch(() => {}).then(sendLatest);
       return persistChain.current;
     };
 

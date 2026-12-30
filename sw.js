@@ -260,7 +260,7 @@ async function knownAppWindows(windows) {
 }
 
 self.addEventListener("message", (event) => {
-  if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
+  if (event.data && event.data.type === "SKIP_WAITING") event.waitUntil(self.skipWaiting());
   if (event.data && event.data.type === "APP_WINDOW" && event.source && event.source.id) {
     appClients.add(event.source.id);
     const work = recordAppWindow(event.source.id);

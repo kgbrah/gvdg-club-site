@@ -477,7 +477,7 @@ function UdiscHistoryBody({ token }) {
   const [message, setMessage] = React.useState("");
   const [error, setError] = React.useState("");
   const [players, setPlayers] = React.useState([]);
-  const [pendingCsv, setPendingCsv] = React.useState("");
+  const pendingCsvRef = React.useRef("");
   const [busy, setBusy] = React.useState(false);
 
   const load = React.useCallback(() => {
@@ -511,7 +511,7 @@ function UdiscHistoryBody({ token }) {
       });
       const data = await response.json().catch(() => ({}));
       if (response.status === 409 && data.error === "pick_player") {
-        setPendingCsv(csv);
+        pendingCsvRef.current = csv;
         setPlayers(Array.isArray(data.players) ? data.players : []);
         setError("Which name is yours?");
         return;
@@ -521,7 +521,7 @@ function UdiscHistoryBody({ token }) {
         return;
       }
       setPlayers([]);
-      setPendingCsv("");
+      pendingCsvRef.current = "";
       const saved = Number(data.saved) || 0;
       const who = data.playerName ? " for " + data.playerName : "";
       setMessage("Saved " + saved + (saved === 1 ? " round" : " rounds") + who + ".");
@@ -543,7 +543,7 @@ function UdiscHistoryBody({ token }) {
     }
     const csv = await file.text();
     setPlayers([]);
-    setPendingCsv("");
+    pendingCsvRef.current = "";
     await send(csv);
   }
 
@@ -621,7 +621,7 @@ function UdiscHistoryBody({ token }) {
           disabled: busy,
           key: name,
           type: "button",
-          onClick: () => send(pendingCsv, name),
+          onClick: () => send(pendingCsvRef.current, name),
         }, name)))
       : null,
     state.rounds.length

@@ -336,8 +336,9 @@ function safeWinnerClass(value) {
 function TeeSignGroup({ holes, layout, courseName, apiBase, first }) {
   const title = holes.length === 1 ? "Hole " + holes[0].hole :
     "Holes " + holes[0].hole + "–" + holes.at(-1).hole;
-  const [expanded, setExpanded] = React.useState(first);
-  return h("details", { className: "event-tee-sign-group", open: expanded, onToggle: (event) => setExpanded(event.currentTarget.open) }, [
+  const [toggled, setToggled] = React.useState(null);
+  const expanded = toggled ?? Boolean(first);
+  return h("details", { className: "event-tee-sign-group", open: expanded, onToggle: (event) => setToggled(event.currentTarget.open) }, [
     h("summary", { key: "heading" }, title),
     expanded ? h("div", { className: "tee-signs-grid", key: "grid" }, holes.map((hole) => {
       const winner = safeWinnerClass(hole.winner);

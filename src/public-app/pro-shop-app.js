@@ -36,14 +36,21 @@ export function shopSection(hash) {
   return "shop";
 }
 
+function subscribeLocationHash(listener) {
+  window.addEventListener("hashchange", listener);
+  return () => window.removeEventListener("hashchange", listener);
+}
+
+function readLocationHash() {
+  return window.location.hash;
+}
+
+function serverLocationHash() {
+  return "";
+}
+
 function useLocationHash() {
-  const [hash, setHash] = React.useState(() => window.location.hash);
-  React.useEffect(() => {
-    const update = () => setHash(window.location.hash);
-    window.addEventListener("hashchange", update);
-    return () => window.removeEventListener("hashchange", update);
-  }, []);
-  return hash;
+  return React.useSyncExternalStore(subscribeLocationHash, readLocationHash, serverLocationHash);
 }
 
 function ShopSections({ section }) {

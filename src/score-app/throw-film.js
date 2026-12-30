@@ -118,7 +118,7 @@ function ThrowFilmSheet(props) {
   const [clipUrl, setClipUrl] = React.useState("");
   const [draft, setDraft] = React.useState(null);
   const [stored, setStored] = React.useState(false);
-  const [playerEdited, setPlayerEdited] = React.useState(false);
+  const playerEditedRef = React.useRef(false);
   const closingRef = React.useRef(false);
   const metadata = clipMetadata(player, props.hole, props.putting, props.par, highlight);
   const metadataRef = React.useRef(metadata);
@@ -350,7 +350,7 @@ function ThrowFilmSheet(props) {
     stopStream();
     setDraft(record);
     setStored(true);
-    setPlayerEdited(false);
+    playerEditedRef.current = false;
     const original = rows.find((row) => clipMetadata(row, record.hole, props.putting, props.par, false).playerIndex === record.playerIndex);
     if (original) setPlayerKey(String(original.key));
     setHighlight(record.highlight);
@@ -374,7 +374,7 @@ function ThrowFilmSheet(props) {
     setPhase("saving");
     setError("");
     const metadata = draft.attempt || draft.hole !== props.hole ? {}
-      : playerEdited ? metadataRef.current : { highlight, moment: draft.moment || (highlight ? "manual" : "") };
+      : playerEditedRef.current ? metadataRef.current : { highlight, moment: draft.moment || (highlight ? "manual" : "") };
     try {
       await props.recovery.put({ ...draft, ...metadata, state: "pending", nextAt: 0, error: null });
       props.onClose();
@@ -430,7 +430,7 @@ function ThrowFilmSheet(props) {
       h("select", {
         key: "select",
         disabled: phase === "recording" || phase === "persisting" || phase === "saving",
-        onChange: (event) => { setPlayerKey(event.target.value); setPlayerEdited(Boolean(draft)); },
+        onChange: (event) => { setPlayerKey(event.target.value); playerEditedRef.current = Boolean(draft); },
         value: String(player.key),
       }, rows.map((row) => h("option", { key: row.key, value: String(row.key) }, row.label))),
     ]) : null,

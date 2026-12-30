@@ -40,7 +40,7 @@ export function WantedCard({ wanted }) {
 }
 
 export function MarketWantedList({ route }) {
-  const [q, setQ] = React.useState(route.query.get("q") || "");
+  const [q, setQ] = React.useState(() => route.query.get("q") || "");
   const [type, setType] = React.useState("");
   const [state, setState] = React.useState({ status: "loading", wanted: [], more: false });
   const [loadingMore, setLoadingMore] = React.useState(false);

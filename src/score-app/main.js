@@ -74,20 +74,27 @@ function themeRoot() {
   return document.body;
 }
 
+function subscribeClubMember(listener) {
+  window.addEventListener(SCORE_AUTH_EVENT, listener);
+  window.addEventListener("storage", listener);
+  window.addEventListener("focus", listener);
+  return () => {
+    window.removeEventListener(SCORE_AUTH_EVENT, listener);
+    window.removeEventListener("storage", listener);
+    window.removeEventListener("focus", listener);
+  };
+}
+
+function readClubMember() {
+  return Boolean(readMemberToken());
+}
+
+function serverClubMember() {
+  return false;
+}
+
 function useClubMember() {
-  const [signedIn, setSignedIn] = React.useState(() => Boolean(readMemberToken()));
-  React.useEffect(() => {
-    const refresh = () => setSignedIn(Boolean(readMemberToken()));
-    window.addEventListener(SCORE_AUTH_EVENT, refresh);
-    window.addEventListener("storage", refresh);
-    window.addEventListener("focus", refresh);
-    return () => {
-      window.removeEventListener(SCORE_AUTH_EVENT, refresh);
-      window.removeEventListener("storage", refresh);
-      window.removeEventListener("focus", refresh);
-    };
-  }, []);
-  return signedIn;
+  return React.useSyncExternalStore(subscribeClubMember, readClubMember, serverClubMember);
 }
 
 function ScoreShell() {

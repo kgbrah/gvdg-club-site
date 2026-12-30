@@ -7,6 +7,7 @@ import React from "react";
 import { highlightParts, rankSuggestions } from "./autocomplete-rank.js";
 
 const h = React.createElement;
+const EMPTY_SUGGESTIONS = [];
 let nextId = 0;
 const LIST_MAX_PX = 288; // .ac-list max-height (18rem)
 const BOTTOM_BAR_ROOM = 84; // the apps' bottom tab bars
@@ -22,7 +23,7 @@ function typeInto(input, value) {
 
 export const AutocompleteInput = React.forwardRef(function AutocompleteInput(props, forwardedRef) {
   const {
-    suggestions = [], onPick, max = 6, minChars = 1, wrapperClassName = "", listLabel,
+    suggestions = EMPTY_SUGGESTIONS, onPick, max = 6, minChars = 1, wrapperClassName = "", listLabel,
     onKeyDown, onFocus, onBlur, value, defaultValue, ...inputProps
   } = props;
   const ownRef = React.useRef(null);
