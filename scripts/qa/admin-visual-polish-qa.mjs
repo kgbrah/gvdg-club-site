@@ -726,8 +726,10 @@ async function verifyRoutes(variant) {
     const pin = page.getByRole("dialog", { name: "Temporary PIN for New QA Member" });
     await pin.getByText("6831", { exact: true }).waitFor();
     await shot(page, "temporary-pin-" + variant.name);
-    await pin.getByRole("button", { name: "Copy ID & PIN" }).click();
-    await pin.getByRole("button", { name: "Copied" }).waitFor();
+    await pin.locator("[data-admin-onboarding-share='ready']").getByText(/\/gvdg-members\.html/).waitFor();
+    await pin.getByRole("button", { name: "Copy invite" }).click();
+    await pin.getByRole("button", { name: "Copied invite" }).waitFor();
+    await pin.getByRole("button", { name: "Copy PIN" }).waitFor();
     await pin.getByRole("button", { name: "Done" }).click();
 
     // Account tiers: lapsed members to Guest in one go, a tier picker per person, and linking a held account.

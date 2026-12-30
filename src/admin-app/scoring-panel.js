@@ -3,6 +3,7 @@ import React from "react";
 import { useSettledWhileLoading } from "../shared/settled-state.js";
 
 import { eventConfig, isPutting, layoutLabel, normalizeConfig, playableEvents } from "./scoring-model.js";
+import { AdminTdCommandStrip } from "./scoring-td-strip.js";
 import { PdgaCredit } from "../shared/pdga-credit.js";
 
 const AdminLiveRounds = React.lazy(() => import("./live-rounds-panel.js").then((m) => ({ default: m.AdminLiveRounds })));
@@ -318,6 +319,8 @@ function LiveControls({ state }) {
   const snap = state.snap || {};
   const submitted = Array.isArray(snap.lockedCardIds) ? snap.lockedCardIds.length : 0;
   const [actionBusy, setActionBusy] = React.useState("");
+  const [tdFocus, setTdFocus] = React.useState(null);
+  const tdFocusSeq = React.useRef(0);
   React.useEffect(() => {
     function finish(event) {
       const kind = event.detail?.kind;
@@ -326,7 +329,12 @@ function LiveControls({ state }) {
     window.addEventListener("gvdg:admin-scoring-action-result", finish);
     return () => window.removeEventListener("gvdg:admin-scoring-action-result", finish);
   }, []);
+  function onJumpTd(kind) {
+    tdFocusSeq.current += 1;
+    setTdFocus({ kind, seq: tdFocusSeq.current });
+  }
   return h("div", { "data-react-admin-scoring-live": snap.status || "ready", id: "scLive", style: { marginTop: "1rem" } }, [
+    h(AdminTdCommandStrip, { key: "td-strip", onJumpTd, state }),
     h("h2", { className: "al-h", key: "score-title" }, "Scorecard"),
     snap.status === "live" ? h("p", { className: "al-note", key: "score-note" },
       isPutting(snap) ? "Putt counts save as you enter them." : "Scores save as you enter them.") : null,
@@ -339,7 +347,7 @@ function LiveControls({ state }) {
     h(AdminScoringTeeSigns, { key: "tee-signs", state }),
     h("h4", { className: "al-h", key: "board-title", style: { marginTop: "1rem" } }, "Live leaderboard"),
     h(AdminScoringLeaderboard, { key: "board", snapshot: snap }),
-    h(AdminLiveTdControls, { key: "td-controls", state }),
+    h(AdminLiveTdControls, { focusRequest: tdFocus, key: "td-controls", state }),
     h("div", { className: "al-row", key: "actions", style: { marginTop: "0.75rem" } }, [
       snap.status !== "final" ? h("button", {
         className: "admin-btn danger",

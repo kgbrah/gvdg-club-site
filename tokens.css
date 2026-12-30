@@ -1090,3 +1090,78 @@ dialog[data-a11y-dialog]:not([open]) {
 dialog[data-a11y-dialog]::backdrop {
   background: rgba(0, 0, 0, 0.55);
 }
+
+/* Shared undo toast snackbar for reversible field actions. */
+.gvdg-undo-toast {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--undo-toast-bottom, 5.25rem) + env(safe-area-inset-bottom, 0px));
+  z-index: 10900;
+  width: min(calc(100vw - 1.5rem), 28rem);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  border-radius: 14px;
+  padding: 0.65rem 0.85rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+[data-theme="dark"] .gvdg-undo-toast {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+}
+.gvdg-undo-toast-copy {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+  flex: 1 1 11rem;
+}
+.gvdg-undo-toast-msg {
+  font-size: 0.92rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.gvdg-undo-toast-err {
+  font-size: 0.82rem;
+  color: var(--over);
+  font-weight: 600;
+}
+.gvdg-undo-toast-buttons {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 0 0 auto;
+}
+.gvdg-undo-toast-action {
+  background: var(--primary-strong);
+  color: white;
+  border: 0;
+  border-radius: 10px;
+  min-height: 44px;
+  padding: 0.45rem 0.9rem;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.gvdg-undo-toast-action:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.gvdg-undo-toast-dismiss {
+  background: transparent;
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  min-height: 44px;
+  padding: 0.45rem 0.75rem;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}

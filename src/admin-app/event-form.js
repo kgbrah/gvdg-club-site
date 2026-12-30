@@ -14,7 +14,9 @@ import { adminRequest } from "./admin-api.js";
 import { publishAdminMessageState } from "./admin-shell-state.js";
 import { PdgaCredit, PdgaLink, pdgaEventHref } from "../shared/pdga-credit.js";
 import {
+  addCalendarDays,
   calendarDaysBetween,
+  findDateConflicts,
   minusWallMinutes,
   nextWeeklyDate,
   pickRepeatEvent,
@@ -433,8 +435,38 @@ export function AdminEventForm() {
     ]);
   }
 
+  function moveDraftNextWeek() {
+    if (!form.date) return;
+    const shiftedDate = addCalendarDays(form.date, 7);
+    if (!shiftedDate) return;
+    setForm((current) => ({
+      ...current,
+      name: renameForDate(current.name, current.date, shiftedDate),
+      date: shiftedDate,
+      startsAt: shiftWallByDays(current.startsAt, 7),
+      registrationDeadline: shiftWallByDays(current.registrationDeadline, 7),
+      checkinDeadline: shiftWallByDays(current.checkinDeadline, 7),
+    }));
+  }
+
   const repeatSource = editingEvent ? null : pickRepeatEvent(savedEvents, clubToday(new Date()));
   const repeatWhen = repeatSource ? nextWeeklyDate(repeatSource.date, clubToday(new Date())) : "";
+  const dateConflicts = findDateConflicts(savedEvents, {
+    date: form.date,
+    leagueId: form.leagueId,
+    courseId: form.courseId,
+    name: form.name,
+  }, { ignoreEventId: editingEvent?.id ?? null });
+  const topConflict = dateConflicts[0] || null;
+  const extraConflicts = Math.max(0, dateConflicts.length - 1);
+  const conflictCopy = topConflict
+    ? (topConflict.kind === "series"
+      ? `Duplicate date: "${topConflict.name}" is already scheduled for ${form.date} in this league.`
+      : topConflict.kind === "course"
+        ? `Course conflict: "${topConflict.name}" is already at this course on ${form.date}.`
+        : `Heads up: "${topConflict.name}" is also scheduled on ${form.date}.`)
+      + (extraConflicts ? ` (+${extraConflicts} more)` : "")
+    : "";
   const note = editingEvent ? `Editing "${editingEvent.name || "event"}" from the Events menu.` : "Create a scheduled event, fundraiser, meeting, or league round.";
   const registrationText = wallClockLabel(form.registrationDeadline || form.startsAt);
   const checkinText = wallClockLabel(form.checkinDeadline || (form.startsAt ? minusWallMinutes(form.startsAt, 15) : ""));
@@ -470,7 +502,27 @@ export function AdminEventForm() {
       // First, so the PDGA number can fill the name and date below.
       h(PdgaEventFields, { pdga, setPdga, form, onUse: usePdgaEvent, key: "pdga" }),
       formField({ id: "aeName", label: "Name", children: h("input", { id: "aeName", key: "input", maxLength: 200, onChange: (event) => updateField("name", event.target.value), ref: nameInput, required: true, value: form.name }) }),
-      formField({ id: "aeDate", label: "Date", children: h("input", { id: "aeDate", key: "input", onChange: (event) => updateField("date", event.target.value), type: "date", value: form.date }) }),
+      formField({
+        id: "aeDate",
+        label: "Date",
+        children: h(React.Fragment, { key: "input" },
+          h("input", { id: "aeDate", key: "date-input", onChange: (event) => updateField("date", event.target.value), type: "date", value: form.date }),
+          topConflict ? h("div", {
+            className: "admin-date-conflict",
+            "data-admin-duplicate-date-warning": "true",
+            key: "conflict",
+            role: "status",
+          }, [
+            h("span", { className: "admin-date-conflict-copy", key: "copy" }, conflictCopy),
+            !editingEvent ? h("button", {
+              className: "admin-btn secondary",
+              key: "shift",
+              onClick: moveDraftNextWeek,
+              type: "button",
+            }, "Move +7 days") : null,
+          ].filter(Boolean)) : null,
+        ),
+      }),
       formField({ id: "aeStartsAt", label: "Start time (ET)", children: h("input", { id: "aeStartsAt", key: "input", onChange: (event) => updateField("startsAt", event.target.value), type: "datetime-local", value: form.startsAt }) }),
       h("div", { key: "times" }, [
         h("p", { className: "admin-form-note", key: "summary" }, timeNote),

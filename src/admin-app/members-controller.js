@@ -1,4 +1,5 @@
 import { adminShowPin } from "./admin-dialogs.js";
+import { buildOnboardingShare } from "./onboarding-share.js";
 
 // --- Members: onboard / issue temporary PINs ---
 export function installMembersController({ adminApi, adminMsg, getCurrentMemberId }) {
@@ -7,13 +8,13 @@ export function installMembersController({ adminApi, adminMsg, getCurrentMemberI
     window.dispatchEvent(new CustomEvent('gvdg:admin-member-temp-pin', { detail: state }));
     const pin = String(tempPin || '').trim();
     if (!pin) return;
-    const name = member && member.name ? member.name : 'this member';
-    const signInId = (member && (member.pdgaNo || member.udisc || member.email)) || '';
-    const idNote = signInId ? ' Sign-in ID: ' + signInId + '.' : '';
+    const share = buildOnboardingShare(member, pin);
+    const idNote = share.signInId ? ' Sign-in ID: ' + share.signInId + '.' : '';
     adminShowPin({
-      title: 'Temporary PIN for ' + name,
+      title: 'Temporary PIN for ' + share.name,
       pin: pin,
-      copyText: signInId ? ('Sign-in: ' + signInId + ' | Temporary PIN: ' + pin) : pin,
+      copyText: share.inviteText,
+      share,
       message: 'Give this PIN to the member.' + idNote + ' They will set a new one when they sign in. Their old PIN no longer works.',
     });
   }
