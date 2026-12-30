@@ -2,6 +2,7 @@ import React from "react";
 
 import { adminConfirm } from "./admin-dialogs.js";
 import { useSettledWhileLoading } from "../shared/settled-state.js";
+import { showUndoToast } from "../shared/undo-toast.js";
 
 const h = React.createElement;
 
@@ -104,17 +105,36 @@ function OrderCard({ order }) {
   const [trackingCarrier, setTrackingCarrier] = React.useState(order.trackingCarrier);
   const [trackingNumber, setTrackingNumber] = React.useState(order.trackingNumber);
   const [pendingRequest, setPendingRequest] = React.useState("");
+  const pendingUndoRef = React.useRef(null);
 
   React.useEffect(() => {
     setStatus(safeStatus);
     setTrackingCarrier(order.trackingCarrier);
     setTrackingNumber(order.trackingNumber);
     setPendingRequest("");
+    pendingUndoRef.current = null;
   }, [order.id, safeStatus, order.trackingCarrier, order.trackingNumber]);
 
   React.useEffect(() => {
     function update(event) {
-      if (event.detail?.requestId === pendingRequest) setPendingRequest("");
+      if (event.detail?.requestId !== pendingRequest) return;
+      const pending = pendingUndoRef.current;
+      pendingUndoRef.current = null;
+      setPendingRequest("");
+      if (event.detail?.ok === true && pending) {
+        showUndoToast({
+          message: `Order #${pending.orderId} set to ${ORDER_STATUS_LABELS[pending.nextStatus] || pending.nextStatus}`,
+          onUndo: () => {
+            dispatchRequest("gvdg:admin-order-save-request", {
+              order: pending.orderSource,
+              requestId: requestId(pending.orderId, "undo"),
+              status: pending.prevStatus,
+              trackingCarrier: pending.prevCarrier,
+              trackingNumber: pending.prevTracking,
+            });
+          },
+        });
+      }
     }
     if (!pendingRequest) return undefined;
     window.addEventListener("gvdg:admin-order-action-result", update);
@@ -132,6 +152,16 @@ function OrderCard({ order }) {
       if (!confirmed) return;
     }
     const id = requestId(order.id, "save");
+    pendingUndoRef.current = status !== order.status && status !== "cancelled"
+      ? {
+        orderId: order.id,
+        orderSource: order.source,
+        prevStatus: order.status,
+        nextStatus: status,
+        prevCarrier: order.trackingCarrier,
+        prevTracking: order.trackingNumber,
+      }
+      : null;
     setPendingRequest(id);
     dispatchRequest("gvdg:admin-order-save-request", {
       order: order.source,

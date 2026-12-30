@@ -1416,3 +1416,121 @@ body.admin-page .gv-camera button:focus-visible { outline: 3px solid var(--accen
   color: var(--text-secondary);
   word-break: break-all;
 }
+
+/* Onboarding share sheet inside temp PIN dialog and inline panel. */
+.admin-onboarding-card {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.65rem 0;
+  padding: 0.75rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+}
+.admin-onboarding-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.35rem 0.75rem;
+  font-size: 0.9rem;
+}
+.admin-onboarding-label {
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+.admin-onboarding-value {
+  color: var(--text-primary);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.admin-onboarding-card .admin-dialog-pin {
+  margin: 0.25rem 0;
+}
+
+/* Field-day TD command strip in Admin Live Scoring. */
+.admin-td-strip {
+  margin: 0 0 0.85rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  display: grid;
+  gap: 0.6rem;
+}
+@media (min-width: 769px) {
+  .admin-td-strip {
+    position: sticky;
+    top: 4.5rem;
+    z-index: 20;
+  }
+}
+.admin-td-strip-metrics,
+.admin-td-strip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+.admin-td-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.admin-td-pill.warn {
+  border-color: var(--over);
+  background: color-mix(in srgb, var(--over) 14%, var(--bg-primary));
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.admin-td-strip-actions .admin-btn {
+  min-height: 44px;
+  padding: 0.45rem 0.75rem;
+  font-size: 0.88rem;
+}
+.admin-td-alert-form {
+  display: grid;
+  gap: 0.55rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--border-color);
+}
+.admin-td-alert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Duplicate-date warning in event create/edit form. */
+.admin-date-conflict {
+  margin-top: 0.45rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--over);
+  background: color-mix(in srgb, var(--over) 12%, var(--bg-primary));
+  color: var(--text-primary);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.88rem;
+}
+.admin-date-conflict-copy {
+  min-width: 0;
+  flex: 1 1 12rem;
+  overflow-wrap: anywhere;
+}
+.admin-date-conflict .admin-btn {
+  min-height: 44px;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.86rem;
+}

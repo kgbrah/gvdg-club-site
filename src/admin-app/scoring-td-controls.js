@@ -9,7 +9,7 @@ function dispatchRequest(name, detail) {
   window.dispatchEvent(new CustomEvent(name, { detail }));
 }
 
-export function AdminLiveTdControls({ state }) {
+export function AdminLiveTdControls({ state, focusRequest = null }) {
   const snap = state.snap || {};
   const players = (Array.isArray(snap.players) ? snap.players : []).filter((p) => p && !p.removed);
   const layouts = Array.isArray(state.teeSignData?.layouts) ? state.teeSignData.layouts : [];
@@ -24,6 +24,25 @@ export function AdminLiveTdControls({ state }) {
   const [removeIndex, setRemoveIndex] = React.useState("");
   const [nextLayoutId, setNextLayoutId] = React.useState("");
   const [busy, setBusy] = React.useState("");
+
+  const detailsRef = React.useRef(null);
+  const addNameRef = React.useRef(null);
+  const moveSelectRef = React.useRef(null);
+  const dnfSelectRef = React.useRef(null);
+
+  React.useEffect(() => {
+    if (!focusRequest || !focusRequest.seq) return;
+    if (detailsRef.current) detailsRef.current.open = true;
+    const target = focusRequest.kind === "move"
+      ? moveSelectRef.current
+      : focusRequest.kind === "dnf"
+        ? dnfSelectRef.current
+        : addNameRef.current;
+    if (target && typeof target.scrollIntoView === "function") {
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    if (target && typeof target.focus === "function") target.focus({ preventScroll: true });
+  }, [focusRequest?.seq, focusRequest?.kind]);
 
   React.useEffect(() => {
     function onDone(event) {
@@ -100,6 +119,7 @@ export function AdminLiveTdControls({ state }) {
   return h("details", {
     className: "admin-surface admin-details admin-live-td-controls",
     "data-admin-live-td-controls": "ready",
+    ref: detailsRef,
     style: { marginTop: "0.9rem" },
   }, [
     h("summary", { key: "sum" }, "Field TD controls (late add, move card, DNF / remove, layout)"),
@@ -113,6 +133,7 @@ export function AdminLiveTdControls({ state }) {
             maxLength: 60,
             onChange: (e) => setNewName(e.target.value),
             placeholder: "Player name",
+            ref: addNameRef,
             required: true,
             type: "text",
             value: newName,
@@ -147,6 +168,7 @@ export function AdminLiveTdControls({ state }) {
             "aria-label": "Player to move",
             key: "p",
             onChange: (e) => setMoveIndex(e.target.value),
+            ref: moveSelectRef,
             value: moveIndex,
           }, [
             h("option", { key: "none", value: "" }, "Select player…"),
@@ -173,6 +195,7 @@ export function AdminLiveTdControls({ state }) {
             "aria-label": "Player to remove or mark DNF",
             key: "p",
             onChange: (e) => setRemoveIndex(e.target.value),
+            ref: dnfSelectRef,
             value: removeIndex,
           }, [
             h("option", { key: "none", value: "" }, "Select player…"),

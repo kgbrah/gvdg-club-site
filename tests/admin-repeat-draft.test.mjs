@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   calendarDaysBetween,
+  findDateConflicts,
   minusWallMinutes,
   nextWeeklyDate,
   pickRepeatEvent,
@@ -50,5 +51,49 @@ test("a copied event's name carries the new date, written the same way", () => {
 test("a league's name without its date", () => {
   assert.equal(seriesName("Sunday Baggers - Sunday Baggers Nov 15th"), "Sunday Baggers");
   assert.equal(seriesName("League night 11/15"), "League night");
+  assert.equal(seriesName("Wednesday League Week 12"), "Wednesday League");
+  assert.equal(seriesName("Fall Dubs Round #3 Nov 15th"), "Fall Dubs");
   assert.equal(seriesName("Saturday league"), "Saturday league");
+});
+
+test("week/round numbers increment sequentially even across skipped weeks or with dates", () => {
+  assert.equal(renameForDate("Fall League Week 12", "2026-11-08", "2026-11-15"), "Fall League Week 13");
+  assert.equal(renameForDate("Fall League Week 12", "2026-11-08", "2026-11-22"), "Fall League Week 13");
+  assert.equal(renameForDate("Wednesday League Week 12 (Nov 15)", "2026-11-15", "2026-11-22"), "Wednesday League Week 13 (Nov 22)");
+  assert.equal(renameForDate("Putting League Wk 4", "2026-11-15", "2026-11-22"), "Putting League Wk 5");
+  assert.equal(renameForDate("Club Tag Round #3", "2026-11-15", "2026-11-22"), "Club Tag Round #4");
+});
+
+test("findDateConflicts classifies series, course, and date collisions and ignores cancelled or self", () => {
+  const events = [
+    { id: 1, name: "Wednesday League Week 12", date: "2026-11-18", status: "scheduled", league_id: 5, course_id: 10 },
+    { id: 2, name: "Other Event", date: "2026-11-18", status: "scheduled", league_id: 9, course_id: 20 },
+    { id: 3, name: "Same Course Cup", date: "2026-11-18", status: "scheduled", league_id: 9, course_id: 10 },
+    { id: 4, name: "Cancelled League", date: "2026-11-18", status: "cancelled", league_id: 5, course_id: 10 },
+    { id: 5, name: "Different Day", date: "2026-11-25", status: "scheduled", league_id: 5, course_id: 10 },
+  ];
+  const found = findDateConflicts(events, {
+    date: "2026-11-18",
+    leagueId: "5",
+    courseId: "10",
+    name: "Wednesday League Week 13",
+  });
+  assert.deepEqual(found.map((row) => [row.id, row.kind]), [
+    [1, "series"],
+    [3, "course"],
+    [2, "date"],
+  ]);
+  const selfIgnored = findDateConflicts(events, {
+    date: "2026-11-18",
+    leagueId: "5",
+    courseId: "10",
+    name: "Wednesday League Week 12",
+  }, { ignoreEventId: 1 });
+  assert.deepEqual(selfIgnored.map((row) => row.id), [3, 2]);
+  const bySeriesName = findDateConflicts(
+    [{ id: 8, name: "Glow Dubs Week 1", date: "2026-11-20", status: "scheduled" }],
+    { date: "2026-11-20", name: "Glow Dubs Week 2" },
+  );
+  assert.deepEqual(bySeriesName.map((row) => [row.id, row.kind]), [[8, "series"]]);
+  assert.deepEqual(findDateConflicts(events, { date: "" }), []);
 });

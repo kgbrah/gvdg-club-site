@@ -2,6 +2,7 @@ import React from "react";
 import { KarmaChip } from "../shared/karma.js";
 
 import { adminConfirm } from "./admin-dialogs.js";
+import { showUndoToast } from "../shared/undo-toast.js";
 
 const h = React.createElement;
 
@@ -192,9 +193,17 @@ export function RegistrationRow({ divisions = [], registration, teams = [] }) {
           className: checkedIn ? "admin-btn admin-roster-checkin on" : "admin-btn admin-roster-checkin",
           key: "checkin",
           onClick: () => {
+            const prev = checkedIn;
             const next = !checkedIn;
             setCheckedIn(next);
             patchFlag("checked_in", next);
+            showUndoToast({
+              message: next ? `Checked in ${registration.name}` : `Unchecked ${registration.name}`,
+              onUndo: () => {
+                setCheckedIn(prev);
+                patchFlag("checked_in", prev);
+              },
+            });
           },
           type: "button",
         }, checkedIn ? "In" : "Check in"),

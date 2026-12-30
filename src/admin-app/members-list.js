@@ -2,6 +2,7 @@ import React from "react";
 import { KarmaChip } from "../shared/karma.js";
 
 import { adminConfirm } from "./admin-dialogs.js";
+import { buildOnboardingShare } from "./onboarding-share.js";
 import { useSettledWhileLoading } from "../shared/settled-state.js";
 import { parseClubInstant } from "../shared/events-model.js";
 
@@ -325,8 +326,9 @@ function MemberMoreMenu({ member, items }) {
 
 export function AdminMemberTempPin() {
   const [state, setState] = React.useState(() => normalizeTempPinState(EMPTY_TEMP_PIN_STATE));
-  const [copied, setCopied] = React.useState(false);
+  const [copiedKind, setCopiedKind] = React.useState("");
   const [copyFailed, setCopyFailed] = React.useState(false);
+  const [shareNote, setShareNote] = React.useState("");
   const resetTimer = React.useRef(0);
   const boxRef = React.useRef(null);
 
@@ -339,8 +341,9 @@ export function AdminMemberTempPin() {
   }, []);
 
   React.useEffect(() => {
-    setCopied(false);
+    setCopiedKind("");
     setCopyFailed(false);
+    setShareNote("");
     if (resetTimer.current) window.clearTimeout(resetTimer.current);
     resetTimer.current = 0;
     if (state.tempPin && boxRef.current && typeof boxRef.current.scrollIntoView === "function") {
@@ -352,17 +355,17 @@ export function AdminMemberTempPin() {
     if (resetTimer.current) window.clearTimeout(resetTimer.current);
   }, []);
 
-  async function copyPin() {
+  async function copyValue(value, kind) {
     try {
-      await navigator.clipboard.writeText(state.tempPin);
+      await navigator.clipboard.writeText(value);
       setCopyFailed(false);
     } catch {
       setCopyFailed(true);
       return;
     }
-    setCopied(true);
+    setCopiedKind(kind);
     if (resetTimer.current) window.clearTimeout(resetTimer.current);
-    resetTimer.current = window.setTimeout(() => setCopied(false), 1200);
+    resetTimer.current = window.setTimeout(() => setCopiedKind(""), 1200);
   }
 
   if (!state.tempPin) return null;
@@ -370,6 +373,20 @@ export function AdminMemberTempPin() {
   const src = state.member.source || {};
   const loginMethod = src.pdgaNo ? "PDGA#" : src.udisc ? "UDisc" : src.email ? "email" : "sign-in ID";
   const signInId = src.pdgaNo || src.udisc || src.email || state.member.identifier;
+  const share = buildOnboardingShare(src.name ? src : state.member, state.tempPin);
+  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+
+  async function shareInvite() {
+    if (!canShare) return;
+    try {
+      await navigator.share({ title: share.shareTitle, text: share.inviteText });
+      setShareNote("Invite shared.");
+    } catch (error) {
+      if (error && error.name === "AbortError") return;
+      setShareNote("Could not open share sheet. Use Copy invite instead.");
+    }
+  }
+
   return h("section", {
     "aria-live": "polite",
     className: "admin-temp-pin",
@@ -380,16 +397,19 @@ export function AdminMemberTempPin() {
     h("div", { className: "admin-temp-pin-title", key: "title" }, `Temporary PIN for ${state.member.name} (${memberPinLabel(state.member)})`),
     h("div", { className: "admin-temp-pin-row", key: "pin-row" }, [
       h("span", { className: "admin-temp-pin-code", key: "pin" }, state.tempPin),
-      h("button", { className: "admin-btn", key: "copy", onClick: copyPin, type: "button" }, copied ? "Copied" : "Copy"),
+      h("button", { className: "admin-btn", key: "copy", onClick: () => { void copyValue(state.tempPin, "pin"); }, type: "button" }, copiedKind === "pin" ? "Copied" : "Copy"),
+      h("button", { className: "admin-btn secondary", key: "copy-invite", onClick: () => { void copyValue(share.inviteText, "invite"); }, type: "button" }, copiedKind === "invite" ? "Copied invite" : "Copy invite"),
+      canShare ? h("button", { className: "admin-btn secondary", key: "share", onClick: () => { void shareInvite(); }, type: "button" }, "Share") : null,
       h("button", {
         className: "admin-btn secondary",
         key: "hide",
         onClick: () => setState(normalizeTempPinState(EMPTY_TEMP_PIN_STATE)),
         type: "button",
       }, "Hide"),
-    ]),
+    ].filter(Boolean)),
     copyFailed ? h("p", { className: "al-note", key: "copy-error" }, "Select the PIN and copy it manually.") : null,
-    h("div", { className: "admin-temp-pin-note", key: "note" }, `Give this to ${state.member.name}. They log in with ${signInId ? `${loginMethod} (${signInId})` : `their ${loginMethod}`} and this PIN, then set their own PIN. It stays here until you hide it.`),
+    shareNote ? h("p", { className: "al-note", key: "share-note" }, shareNote) : null,
+    h("div", { className: "admin-temp-pin-note", key: "note" }, `Give this to ${state.member.name}. They log in at ${share.loginUrl} with ${signInId ? `${loginMethod} (${signInId})` : `their ${loginMethod}`} and this PIN, then set their own PIN. It stays here until you hide it.`),
   ]);
 }
 

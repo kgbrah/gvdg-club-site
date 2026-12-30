@@ -15,6 +15,7 @@ import { clubToday } from "../shared/events-model.js";
 import { AdminPushCard } from "./admin-push.js";
 import { AdminOrdersBadge } from "./orders-badge.js";
 import { AdminNeedsBadge, useAdminNeeds } from "./admin-needs.js";
+import { showUndoToast } from "../shared/undo-toast.js";
 
 const h = React.createElement;
 const EMPTY_STATE = { status: "loading", events: [] };
@@ -89,8 +90,10 @@ export function MorningDesk({ event }) {
   const canStart = summary.ready || !summary.line.length;
   function tap(player, settle) {
     const key = String(player.id);
+    const prevCheckedIn = Boolean(player.checkedIn);
+    const prevPaid = Boolean(player.paid);
     let unpay = false;
-    if (settle && !player.paid) {
+    if (settle && !prevPaid) {
       deskPaidIds.current.add(key);
     } else if (!settle && deskPaidIds.current.has(key)) {
       deskPaidIds.current.delete(key);
@@ -101,6 +104,25 @@ export function MorningDesk({ event }) {
       players: current.players.map((row) => row.id === player.id ? { ...row, checkedIn: settle, paid: settle ? true : unpay ? false : row.paid } : row),
     }));
     dispatchRequest("gvdg:admin-desk-tap-request", { eventId, registrationId: player.id, settle, unpay });
+    showUndoToast({
+      message: settle
+        ? (prevPaid ? `Checked in ${player.name}` : `Checked in & marked paid: ${player.name}`)
+        : `Unchecked ${player.name}`,
+      onUndo: () => {
+        if (settle && !prevPaid) deskPaidIds.current.delete(key);
+        else if (unpay) deskPaidIds.current.add(key);
+        setDesk((current) => ({
+          ...current,
+          players: current.players.map((row) => row.id === player.id ? { ...row, checkedIn: prevCheckedIn, paid: prevPaid } : row),
+        }));
+        dispatchRequest("gvdg:admin-desk-tap-request", {
+          eventId,
+          registrationId: player.id,
+          settle: prevCheckedIn && prevPaid,
+          unpay: !prevPaid && settle,
+        });
+      },
+    });
   }
   return h("div", { className: "admin-desk", key: "desk" }, [
     h("p", { className: "admin-pane-kicker", key: "count" }, !summary.line.length ? "No one on the list yet." : summary.ready ? "Everyone is here." : `${summary.here} here${summary.owe ? ` · ${summary.owe} still owe` : ""}`),
@@ -117,11 +139,26 @@ export function MorningDesk({ event }) {
 function HandoffCard({ order }) {
   const [busy, setBusy] = React.useState(false);
   const currentRequest = React.useRef("");
+  const pendingUndoRef = React.useRef(null);
   React.useEffect(() => {
     function finish(event) {
       if (!currentRequest.current || event.detail?.requestId !== currentRequest.current) return;
+      const pending = pendingUndoRef.current;
       currentRequest.current = "";
+      pendingUndoRef.current = null;
       setBusy(false);
+      if (event.detail?.ok === true && pending) {
+        showUndoToast({
+          message: `Marked ${pending.label} ${pending.nextStatus === "completed" ? "handed off" : "ready"}`,
+          onUndo: () => {
+            dispatchRequest("gvdg:admin-order-save-request", {
+              order: pending.orderSource,
+              requestId: `handoff-undo-${pending.orderSource?.id || "order"}-${Date.now()}`,
+              status: pending.prevStatus,
+            });
+          },
+        });
+      }
     }
     window.addEventListener("gvdg:admin-order-action-result", finish);
     return () => window.removeEventListener("gvdg:admin-order-action-result", finish);
@@ -138,12 +175,20 @@ function HandoffCard({ order }) {
       onClick: () => {
         if (busy) return;
         const requestId = `handoff-${order.id}`;
+        const nextStatus = ready ? "completed" : "ready";
         currentRequest.current = requestId;
+        pendingUndoRef.current = {
+          requestId,
+          orderSource: order.source,
+          prevStatus: order.status,
+          nextStatus,
+          label: handoffLabel(order),
+        };
         setBusy(true);
         dispatchRequest("gvdg:admin-order-save-request", {
           order: order.source,
           requestId,
-          status: ready ? "completed" : "ready",
+          status: nextStatus,
         });
       },
       type: "button",

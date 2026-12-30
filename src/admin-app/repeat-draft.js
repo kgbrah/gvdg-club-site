@@ -95,24 +95,52 @@ export function renameForDate(name, fromDate, toDate) {
     const yearPart = year ? year.replace(/\d{4}/, toYear) : "";
     return sameStyleMonth(month, toMonth) + dot + gap + toDay + (suffix ? ordinal(toDay) : "") + yearPart;
   });
-  if (renamed !== text) return renamed;
-  renamed = text.replace(NUMERIC_DAY, (all, month, day, year) => {
-    if (Number(month) - 1 !== fromMonth || Number(day) !== fromDay) return all;
-    const yearPart = year ? "/" + (year.length === 5 ? toYear : toYear.slice(2)) : "";
-    return `${toMonth + 1}/${toDay}${yearPart}`;
-  });
-  if (renamed !== text) return renamed;
-  const daysDelta = calendarDaysBetween(fromDate, toDate);
-  const weeksDelta = daysDelta >= 7 ? Math.max(1, Math.round(daysDelta / 7)) : 1;
-  return text.replace(WEEK_NUM, (all, label, num) => all.replace(num, String(Number(num) + weeksDelta)));
+  if (renamed === text) {
+    renamed = text.replace(NUMERIC_DAY, (all, month, day, year) => {
+      if (Number(month) - 1 !== fromMonth || Number(day) !== fromDay) return all;
+      const yearPart = year ? "/" + (year.length === 5 ? toYear : toYear.slice(2)) : "";
+      return `${toMonth + 1}/${toDay}${yearPart}`;
+    });
+  }
+  return renamed.replace(WEEK_NUM, (all, label, num) => all.slice(0, all.length - num.length) + String(Number(num) + 1));
 }
 
 /** "Sunday Baggers" for "Sunday Baggers - Sunday Baggers Nov 15th": the name without its date (and a doubled name). */
 export function seriesName(name) {
-  const stripped = String(name || "").replace(MONTH_DAY, " ").replace(NUMERIC_DAY, " ")
+  const stripped = String(name || "").replace(MONTH_DAY, " ").replace(NUMERIC_DAY, " ").replace(WEEK_NUM, " ")
     .replace(/\s+/g, " ").replace(/^[\s\-–—:,|#]+|[\s\-–—:,|#]+$/g, "").trim();
   const halves = stripped.split(/\s+[-–—]\s+/);
   return halves.length === 2 && halves[0].toLowerCase() === halves[1].toLowerCase() ? halves[0] : stripped;
+}
+
+const CONFLICT_RANK = { series: 0, course: 1, date: 2 };
+
+export function findDateConflicts(events, draft, { ignoreEventId = null } = {}) {
+  const targetDate = String(draft?.date || "").slice(0, 10);
+  if (!DATE.test(targetDate)) return [];
+  const draftLeague = draft?.leagueId != null && String(draft.leagueId).trim() !== "" ? String(draft.leagueId).trim() : "";
+  const draftCourse = draft?.courseId != null && String(draft.courseId).trim() !== "" ? String(draft.courseId).trim() : "";
+  const draftSeries = seriesName(draft?.name).toLowerCase();
+  const ignore = ignoreEventId != null && String(ignoreEventId).trim() !== "" ? String(ignoreEventId).trim() : "";
+  const rows = [];
+  for (const event of Array.isArray(events) ? events : []) {
+    if (!event || event.status === "cancelled") continue;
+    if (ignore && String(event.id ?? "") === ignore) continue;
+    if (eventDay(event) !== targetDate) continue;
+    const evLeague = event.league_id != null && String(event.league_id).trim() !== "" ? String(event.league_id).trim() : "";
+    const evCourse = event.course_id != null && String(event.course_id).trim() !== "" ? String(event.course_id).trim() : "";
+    const evSeries = seriesName(event.name).toLowerCase();
+    const sameLeague = (draftLeague && evLeague && draftLeague === evLeague)
+      || (draftSeries && evSeries && draftSeries === evSeries);
+    const sameCourse = Boolean(draftCourse && evCourse && draftCourse === evCourse);
+    rows.push({
+      id: event.id,
+      name: String(event.name || "Untitled event"),
+      date: targetDate,
+      kind: sameLeague ? "series" : sameCourse ? "course" : "date",
+    });
+  }
+  return rows.sort((a, b) => CONFLICT_RANK[a.kind] - CONFLICT_RANK[b.kind] || a.name.localeCompare(b.name));
 }
 
 /** Rounds of the same weekly league: its league, else the same name once the dates are taken out. */
