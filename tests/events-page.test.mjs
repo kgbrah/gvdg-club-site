@@ -100,7 +100,7 @@ test('public Events club content fetches fundraisers and meetings in React', () 
 
 test('public Events hub schedule and club feed publish to React', () => {
   const source = readFileSync('events.html', 'utf8');
-  const main = readFileSync('src/public-app/main.js', 'utf8');
+  const main = readFileSync('src/public-app/events-page-entry.js', 'utf8');
   const app = readFileSync('src/public-app/events-hub-app.js', 'utf8');
   const data = eventsHubDataSource();
 
@@ -134,7 +134,7 @@ test('public Events hub schedule and club feed publish to React', () => {
 
 test('public Events status messages publish to React', () => {
   const source = readFileSync('events.html', 'utf8');
-  const main = readFileSync('src/public-app/main.js', 'utf8');
+  const main = readFileSync('src/public-app/events-page-entry.js', 'utf8');
   const app = readFileSync('src/public-app/events-status-app.js', 'utf8');
   const hubData = eventsHubDataSource();
 
@@ -154,8 +154,8 @@ test('public Events status messages publish to React', () => {
 });
 
 test('public Events route visibility is controlled by React state and body attributes', () => {
-  const source = readFileSync('events.html', 'utf8');
-  const main = readFileSync('src/public-app/main.js', 'utf8');
+  const source = `${readFileSync('events.html', 'utf8')}\n${readFileSync('events-page.css', 'utf8')}`;
+  const main = readFileSync('src/public-app/events-page-entry.js', 'utf8');
   const controller = readFileSync('src/public-app/events-view-controller.js', 'utf8');
   const eventsState = readFileSync('src/public-app/events-state.js', 'utf8');
   const hubData = eventsHubDataSource();
@@ -188,7 +188,7 @@ test('public Events route visibility is controlled by React state and body attri
 
 test('public Events hash routing is owned by the public React bundle', () => {
   const source = readFileSync('events.html', 'utf8');
-  const main = readFileSync('src/public-app/main.js', 'utf8');
+  const main = readFileSync('src/public-app/events-page-entry.js', 'utf8');
   const controller = readFileSync('src/public-app/events-view-controller.js', 'utf8');
   const eventsState = readFileSync('src/public-app/events-state.js', 'utf8');
   const hubData = eventsHubDataSource();
@@ -216,7 +216,7 @@ test('public Events hash routing is owned by the public React bundle', () => {
 
 test('public Events last-updated line publishes to React', () => {
   const source = readFileSync('events.html', 'utf8');
-  const main = readFileSync('src/public-app/main.js', 'utf8');
+  const main = readFileSync('src/public-app/events-page-entry.js', 'utf8');
   const app = readFileSync('src/public-app/events-last-updated-app.js', 'utf8');
   const hubData = eventsHubDataSource();
   const leagueApp = readFileSync('src/public-app/events-league-detail-app.js', 'utf8');
@@ -240,7 +240,7 @@ test('public Events last-updated line publishes to React', () => {
 
 test('public Events leagues list fetches in React', () => {
   const source = readFileSync('events.html', 'utf8');
-  const main = readFileSync('src/public-app/main.js', 'utf8');
+  const main = readFileSync('src/public-app/events-page-entry.js', 'utf8');
   const app = readFileSync('src/public-app/events-leagues-app.js', 'utf8');
 
   assert.doesNotMatch(source, /function publishLeagues\(leagues\)|async function loadLeaguesList\(\)|new CustomEvent\('gvdg:events-leagues'/);
@@ -256,7 +256,7 @@ test('public Events leagues list fetches in React', () => {
 
 test('public Events league detail keeps standings tables scroll-contained', () => {
   const source = readFileSync('events.html', 'utf8');
-  const main = readFileSync('src/public-app/main.js', 'utf8');
+  const main = readFileSync('src/public-app/events-page-entry.js', 'utf8');
   const app = readFileSync('src/public-app/events-league-detail-app.js', 'utf8');
 
   assert.match(source, /id="leagueDetailSection"/);
@@ -286,8 +286,8 @@ test('public Events league detail keeps standings tables scroll-contained', () =
 });
 
 test('public Events event detail fetches in React', () => {
-  const source = readFileSync('events.html', 'utf8');
-  const main = readFileSync('src/public-app/main.js', 'utf8');
+  const source = `${readFileSync('events.html', 'utf8')}\n${readFileSync('events-page.css', 'utf8')}`;
+  const main = readFileSync('src/public-app/events-page-entry.js', 'utf8');
   const app = readFileSync('src/public-app/events-detail-app.js', 'utf8');
   const dataApp = readFileSync('src/public-app/events-detail-data.js', 'utf8');
   const sharedSvg = readFileSync('src/shared/tee-sign-svg.js', 'utf8');

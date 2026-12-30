@@ -32,6 +32,9 @@ const CATALOG_STAMP = "X-Gvdg-Catalog-At";
 const CATALOG_KEEP_S = 86_400;
 /** Browser caching policy for valid public catalog responses (edge cache handles D1 freshness/busting). */
 const CATALOG_CLIENT_CACHE = "public, max-age=60, stale-while-revalidate=300";
+/** Short-lived SWR browser caching for safe, unauthenticated read-only public responses. */
+const PUBLIC_SWR_CACHE = { "Cache-Control": "public, max-age=30, stale-while-revalidate=120" } as const;
+const NO_STORE_CACHE = { "Cache-Control": "no-store" } as const;
 
 async function cachedCourseCatalogJson(
   request: Request,
@@ -216,13 +219,15 @@ export async function handleClubPublic(
       return json({ events: [], miles: PDGA_EVENT_MILES, attribution: PDGA_ATTRIBUTION }, 200, origin, { "Cache-Control": "no-store" });
     }
   }
-  if (method === "GET" && pathname === "/leagues") return json({ leagues: await db.listLeagues(env.DB) }, 200, origin);
+  if (method === "GET" && pathname === "/leagues") return json({ leagues: await db.listLeagues(env.DB) }, 200, origin, PUBLIC_SWR_CACHE);
   if (method === "GET" && pathname === "/leagues/schedule") {
-    const events = await readD1OrFallback(() => db.listLeagueSchedule(env.DB), () => []);
-    return json({ events }, 200, origin);
+    let degraded = false;
+    const events = await readD1OrFallback(() => db.listLeagueSchedule(env.DB), () => { degraded = true; return []; });
+    return json({ events }, 200, origin, degraded ? NO_STORE_CACHE : PUBLIC_SWR_CACHE);
   }
   // Single-call summary of current (120-day) leagues + standings + events so member Home avoids an N+1 fan-out.
   if (method === "GET" && pathname === "/leagues/current") {
+    let degraded = false;
     const leagues = await readD1OrFallback(
       async () => {
         const current = (await db.listCurrentLeagues(env.DB)) as { id: number }[];
@@ -240,12 +245,13 @@ export async function handleClubPublic(
           };
         });
       },
-      () => [],
+      () => { degraded = true; return []; },
     );
-    return json({ leagues }, 200, origin);
+    return json({ leagues }, 200, origin, degraded ? NO_STORE_CACHE : PUBLIC_SWR_CACHE);
   }
   // Club standings for member dashboards: active leagues (with team + player standings) + any live events.
   if (method === "GET" && pathname === "/leagues/active") {
+    let degraded = false;
     const [leagues, liveEvents] = await Promise.all([
       readD1OrFallback(
         async () => {
@@ -259,11 +265,11 @@ export async function handleClubPublic(
             return { league: lg, teamStandings: computeTeamStandings(rows), standings: computeLeagueStandings(rows), roundWinners: computeRoundWinners(rows) };
           });
         },
-        () => [],
+        () => { degraded = true; return []; },
       ),
-      readD1OrFallback(() => db.listLiveEvents(env.DB), () => []),
+      readD1OrFallback(() => db.listLiveEvents(env.DB), () => { degraded = true; return []; }),
     ]);
-    return json({ leagues, liveEvents }, 200, origin);
+    return json({ leagues, liveEvents }, 200, origin, degraded ? NO_STORE_CACHE : PUBLIC_SWR_CACHE);
   }
   if (method === "GET" && seg[0] === "leagues" && seg.length === 2) {
     const lid = asInt(seg[1]);
@@ -281,13 +287,13 @@ export async function handleClubPublic(
     if (lid === RYDER_CUP_LEAGUE_ID) {
       payload.board = buildRyderCupBoard(events as RyderLeagueEvent[], rows);
     }
-    return json(payload, 200, origin);
+    return json(payload, 200, origin, PUBLIC_SWR_CACHE);
   }
-  if (method === "GET" && pathname === "/fundraisers") return json({ fundraisers: await db.listFundraisers(env.DB) }, 200, origin);
+  if (method === "GET" && pathname === "/fundraisers") return json({ fundraisers: await db.listFundraisers(env.DB) }, 200, origin, PUBLIC_SWR_CACHE);
   if (method === "GET" && seg[0] === "fundraisers" && seg.length === 2) {
     const fid = asInt(seg[1]);
     const f = fid == null ? null : await db.getFundraiser(env.DB, fid);
-    return f ? json({ fundraiser: f }, 200, origin) : json({ error: "not_found" }, 404, origin);
+    return f ? json({ fundraiser: f }, 200, origin, PUBLIC_SWR_CACHE) : json({ error: "not_found" }, 404, origin);
   }
   if (method === "GET" && pathname === "/registration/open") {
     const events = await readD1OrFallback(() => db.listOpenRegistrationEvents(env.DB), () => []) as { id?: number }[];
@@ -306,13 +312,14 @@ export async function handleClubPublic(
     return json({ enabled: !!(env.PAYPAL_CLIENT_ID && env.PAYPAL_SECRET), clientId: env.PAYPAL_CLIENT_ID ?? null, env: env.PAYPAL_ENV ?? "sandbox" }, 200, origin);
   }
   if (method === "GET" && pathname === "/meetings") {
-    const meetings = await readD1OrFallback(() => db.listMeetings(env.DB), () => []);
-    return json({ meetings }, 200, origin);
+    let degraded = false;
+    const meetings = await readD1OrFallback(() => db.listMeetings(env.DB), () => { degraded = true; return []; });
+    return json({ meetings }, 200, origin, degraded ? NO_STORE_CACHE : PUBLIC_SWR_CACHE);
   }
   if (method === "GET" && seg[0] === "meetings" && seg.length === 2) {
     const mid = asInt(seg[1]);
     const m = mid == null ? null : await db.getMeeting(env.DB, mid);
-    return m ? json({ meeting: m }, 200, origin) : json({ error: "not_found" }, 404, origin);
+    return m ? json({ meeting: m }, 200, origin, PUBLIC_SWR_CACHE) : json({ error: "not_found" }, 404, origin);
   }
   if (method === "GET" && pathname === "/events") {
     const p = new URL(request.url).searchParams;
@@ -324,17 +331,18 @@ export async function handleClubPublic(
       limit: requestedLimit,
       offset: q.offset,
     };
-    return json({ events: await db.listEvents(env.DB, args) }, 200, origin);
+    return json({ events: await db.listEvents(env.DB, args) }, 200, origin, PUBLIC_SWR_CACHE);
   }
   if (method === "GET" && seg[0] === "events" && seg.length === 2) {
     const id = asInt(seg[1]);
     if (id == null) return json({ error: "not_found" }, 404, origin);
+    let degraded = false;
     const [ev, fields, cfg] = await Promise.all([
       db.getEvent(env.DB, id),
-      readD1OrFallback(() => publicFieldsByEvent(env, [id]), () => new Map()),
+      readD1OrFallback(() => publicFieldsByEvent(env, [id]), () => { degraded = true; return new Map(); }),
       // The event page's Entry and Divisions facts come from the registration settings (it said "Entry: Free" for a $50
       // event: the PDGA end-to-end test).
-      readD1OrFallback(() => db.getEventConfig(env.DB, id), () => null) as Promise<Record<string, unknown> | null>,
+      readD1OrFallback(() => db.getEventConfig(env.DB, id), () => { degraded = true; return null; }) as Promise<Record<string, unknown> | null>,
     ]);
     if (!ev) return json({ error: "not_found" }, 404, origin);
     let divisions: unknown = [];
@@ -345,11 +353,11 @@ export async function handleClubPublic(
       divisions: Array.isArray(divisions) ? divisions : [],
       ...(cfg.play_format ? { play_format: cfg.play_format } : {}),
     } : {};
-    return json({ event: { ...ev, ...settings, field: fields.get(id) || [] } }, 200, origin);
+    return json({ event: { ...ev, ...settings, field: fields.get(id) || [] } }, 200, origin, degraded ? NO_STORE_CACHE : PUBLIC_SWR_CACHE);
   }
   if (method === "GET" && seg[0] === "events" && seg.length === 3 && seg[2] === "results") {
     const eid = asInt(seg[1]);
-    return eid == null ? json({ error: "not_found" }, 404, origin) : json({ results: await db.listResults(env.DB, eid) }, 200, origin);
+    return eid == null ? json({ error: "not_found" }, 404, origin) : json({ results: await db.listResults(env.DB, eid) }, 200, origin, PUBLIC_SWR_CACHE);
   }
   if (method === "GET" && seg[0] === "events" && seg.length === 3 && seg[2] === "ctps") {
     const eid = asInt(seg[1]);

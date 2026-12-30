@@ -168,7 +168,12 @@ export async function handleClubShop(
   if (seg[0] !== "shop") return null;
 
   if (method === "GET" && seg[1] === "products") {
-    return json({ products: await shopDb.listStoreProducts(env.DB, productListOptions(request)) }, 200, origin);
+    return json(
+      { products: await shopDb.listStoreProducts(env.DB, productListOptions(request)) },
+      200,
+      origin,
+      { "Cache-Control": "public, max-age=30, stale-while-revalidate=120" },
+    );
   }
 
   // PayPal.me checkout — open to ANYONE (members or guests). Records a pending order so the admin can

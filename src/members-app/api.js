@@ -93,8 +93,16 @@ function isStaticPath(path) {
     || path.startsWith("/pdga-events");
 }
 
-function isPublicCourseCatalogPath(path) {
-  return path === "/courses" || /^\/courses\/[^/?]+\/(layouts|positions)$/.test(path);
+function isPublicCacheablePath(path) {
+  return path === "/courses"
+    || /^\/courses\/[^/?]+\/(layouts|positions|conditions)(?:\?.*)?$/.test(path)
+    || /^\/course-conditions(?:\?.*)?$/.test(path)
+    || /^\/club-feed(?:\?.*)?$/.test(path)
+    || /^\/leagues(?:\/(?:schedule|current|active|\d+))?(?:\?.*)?$/.test(path)
+    || /^\/fundraisers(?:\/\d+)?(?:\?.*)?$/.test(path)
+    || /^\/meetings(?:\/\d+)?(?:\?.*)?$/.test(path)
+    || /^\/events(?:\/\d+(?:\/results)?)?(?:\?.*)?$/.test(path)
+    || /^\/shop\/products(?:\?.*)?$/.test(path);
 }
 
 export function invalidateMemberApiCache(prefix = "") {
@@ -195,7 +203,7 @@ export async function request(path, { signal, token = null, method = "GET", body
   if (token) headers.Authorization = `Bearer ${token}`;
   const url = `${authBase()}${path}`;
   if (method === "GET" && body === undefined) {
-    const cache = !fresh && !token && isPublicCourseCatalogPath(path) ? "default" : "no-store";
+    const cache = !fresh && !token && isPublicCacheablePath(path) ? "default" : "no-store";
     return sharedGet(url, path, { cache, headers, method }, signal, fresh);
   }
   const res = await fetch(url, {

@@ -10,6 +10,11 @@ const CSS_CANDIDATES = [
   "members-sections.css",
   "score-page.css",
   "admin-page.css",
+  "events-page.css",
+  "pro-shop-page.css",
+  "ryder-cup-page.css",
+  "blog-page.css",
+  "lost-found-page.css",
 ];
 const JS_ENTRY_CANDIDATES = [
   "home-app/home-app.js",

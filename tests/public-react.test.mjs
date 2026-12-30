@@ -149,13 +149,15 @@ test('Crotts assistant stays hidden until Help is requested', () => {
 test('Events previous results panel is rendered by the public React bundle', () => {
   const html = readFileSync('events.html', 'utf8');
   const main = readFileSync('src/public-app/main.js', 'utf8');
+  const entry = readFileSync('src/public-app/events-page-entry.js', 'utf8');
   const app = readFileSync('src/public-app/events-previous-results-app.js', 'utf8');
   const data = readFileSync('src/public-app/events-hub-data.js', 'utf8');
 
   assert.match(html, /id="previousResultsSection"/);
   assert.doesNotMatch(html, /gvdg:events-previous-results|__gvdgEventsPreviousResults|function publishPreviousResults/);
   assert.doesNotMatch(html, /function renderPreviousResults|function previousResultCard|previousResultsExpanded|previousResultsVisible/);
-  assert.match(main, /createRoot\(eventsPreviousResultsMount\)\.render\(h\(EventsPreviousResultsApp\)\)/);
+  assert.match(main, /import\("\.\/events-page-entry\.js"\)/);
+  assert.match(entry, /createRoot\(eventsPreviousResultsMount\)\.render\(h\(EventsPreviousResultsApp\)\)/);
   assert.match(app, /export function EventsPreviousResultsApp/);
   assert.match(app, /import \{ useEventsPreviousResults \} from "\.\/events-hub-data\.js"/);
   assert.match(data, /export function useEventsPreviousResults\(\)/);
@@ -171,7 +173,7 @@ test('Events previous results panel is rendered by the public React bundle', () 
 
 test('Events hub schedule and club feed are rendered by the public React bundle', () => {
   const html = readFileSync('events.html', 'utf8');
-  const main = readFileSync('src/public-app/main.js', 'utf8');
+  const main = readFileSync('src/public-app/events-page-entry.js', 'utf8');
   const app = readFileSync('src/public-app/events-hub-app.js', 'utf8');
   const data = readFileSync('src/public-app/events-hub-data.js', 'utf8');
 
@@ -209,7 +211,7 @@ test('Events hub schedule and club feed are rendered by the public React bundle'
 
 test('Events status messages are rendered by the public React bundle', () => {
   const html = readFileSync('events.html', 'utf8');
-  const main = readFileSync('src/public-app/main.js', 'utf8');
+  const main = readFileSync('src/public-app/events-page-entry.js', 'utf8');
   const app = readFileSync('src/public-app/events-status-app.js', 'utf8');
   const hubData = readFileSync('src/public-app/events-hub-data.js', 'utf8');
 
@@ -231,7 +233,7 @@ test('Events status messages are rendered by the public React bundle', () => {
 
 test('Events last-updated line is rendered by the public React bundle', () => {
   const html = readFileSync('events.html', 'utf8');
-  const main = readFileSync('src/public-app/main.js', 'utf8');
+  const main = readFileSync('src/public-app/events-page-entry.js', 'utf8');
   const app = readFileSync('src/public-app/events-last-updated-app.js', 'utf8');
   const hubData = readFileSync('src/public-app/events-hub-data.js', 'utf8');
 
@@ -252,7 +254,7 @@ test('Events last-updated line is rendered by the public React bundle', () => {
 
 test('Events leagues list is rendered by the public React bundle', () => {
   const html = readFileSync('events.html', 'utf8');
-  const main = readFileSync('src/public-app/main.js', 'utf8');
+  const main = readFileSync('src/public-app/events-page-entry.js', 'utf8');
   const app = readFileSync('src/public-app/events-leagues-app.js', 'utf8');
 
   assert.match(html, /id="leaguesSection"/);
@@ -273,7 +275,7 @@ test('Events leagues list is rendered by the public React bundle', () => {
 
 test('Events league detail is rendered by the public React bundle', () => {
   const html = readFileSync('events.html', 'utf8');
-  const main = readFileSync('src/public-app/main.js', 'utf8');
+  const main = readFileSync('src/public-app/events-page-entry.js', 'utf8');
   const app = readFileSync('src/public-app/events-league-detail-app.js', 'utf8');
 
   assert.match(html, /id="leagueDetailSection"/);
@@ -302,7 +304,8 @@ test('Events league detail is rendered by the public React bundle', () => {
 
 test('Events event detail is rendered by the public React bundle', () => {
   const html = readFileSync('events.html', 'utf8');
-  const main = readFileSync('src/public-app/main.js', 'utf8');
+  const css = readFileSync('events-page.css', 'utf8');
+  const main = readFileSync('src/public-app/events-page-entry.js', 'utf8');
   const app = readFileSync('src/public-app/events-detail-app.js', 'utf8');
   const dataApp = readFileSync('src/public-app/events-detail-data.js', 'utf8');
   const sharedSvg = readFileSync('src/shared/tee-sign-svg.js', 'utf8');
@@ -335,7 +338,7 @@ test('Events event detail is rendered by the public React bundle', () => {
   assert.match(chat, /data-react-live-chat/);
   assert.match(chat, /\/events\/\$\{encodeURIComponent\(eventId\)\}\/chat/);
   assert.doesNotMatch(chat, /innerHTML|insertAdjacentHTML/);
-  assert.match(html, /\.live-chat /);
+  assert.match(css, /\.live-chat /);
   assert.match(app, /Watch live/);
   assert.match(app, /const canScore = Boolean\(data.memberToken/);
   assert.match(standings, /live-matchplay/);
@@ -344,9 +347,9 @@ test('Events event detail is rendered by the public React bundle', () => {
   assert.match(app, /function TeeSigns/);
   assert.match(app, /import \{ HoleMap \} from "\.\.\/shared\/hole-map\.js"/);
   assert.match(app, /compact: true/);
-  assert.match(html, /\.hole-map-satellite/);
-  assert.match(html, /\.hole-map-heat \{/);
-  assert.match(html, /\.hole-map-compact/);
+  assert.match(css, /\.hole-map-satellite/);
+  assert.match(css, /\.hole-map-heat \{/);
+  assert.match(css, /\.hole-map-compact/);
   assert.match(app, /function PlayerRoster/);
   assert.match(app, /EventFieldRoster/);
   assert.match(app, /WeatherStrip/);
@@ -361,7 +364,7 @@ test('Events event detail is rendered by the public React bundle', () => {
 
 test('Events fundraisers and meetings are rendered by the public React bundle', () => {
   const html = readFileSync('events.html', 'utf8');
-  const main = readFileSync('src/public-app/main.js', 'utf8');
+  const main = readFileSync('src/public-app/events-page-entry.js', 'utf8');
   const app = readFileSync('src/public-app/events-club-content-app.js', 'utf8');
 
   assert.match(html, /id="fundraisersSection"/);
@@ -386,14 +389,15 @@ test('Events fundraisers and meetings are rendered by the public React bundle', 
 
 test('Events registration is rendered by the public React bundle', () => {
   const html = readFileSync('events.html', 'utf8');
-  const main = readFileSync('src/public-app/main.js', 'utf8');
+  const css = readFileSync('events-page.css', 'utf8');
+  const main = readFileSync('src/public-app/events-page-entry.js', 'utf8');
   const app = readFileSync('src/public-app/events-registration-app.js', 'utf8');
   const hubData = readFileSync('src/public-app/events-hub-data.js', 'utf8');
 
   assert.match(html, /id="registerSection"/);
-  assert.match(html, /#registerSection \{ margin: 0; padding: 0; background: transparent; border-radius: 0; \}/);
-  assert.match(html, /#registerSection \[data-react-events-registration="true"\] \{ background:/);
-  assert.doesNotMatch(html, /#registerSection \{ background: .*padding:/);
+  assert.match(css, /#registerSection \{ margin: 0; padding: 0; background: transparent; border-radius: 0; \}/);
+  assert.match(css, /#registerSection \[data-react-events-registration="true"\] \{ background:/);
+  assert.doesNotMatch(css, /#registerSection \{ background: .*padding:/);
   assert.doesNotMatch(html, /new CustomEvent\('gvdg:events-registration-refresh'|function loadRegistration\(\)/);
   assert.match(hubData, /const REGISTRATION_REFRESH_EVENT = "gvdg:events-registration-refresh"/);
   assert.match(hubData, /window\.dispatchEvent\(new CustomEvent\(REGISTRATION_REFRESH_EVENT\)\)/);
@@ -422,7 +426,7 @@ test('Blog body coming-soon page is rendered by the public React bundle', () => 
   assert.match(html, /<body[^>]*data-page="gvdg-blog"/);
   assert.doesNotMatch(body, /<section class="page-hero"|<section class="construction-section"|class="disc-icon"|class="progress-fill"|class="back-btn"/);
   assert.doesNotMatch(html, /🥏/);
-  assert.match(main, /import \{ BlogApp \} from "\.\/blog-app\.js"/);
+  assert.match(main, /import\("\.\/blog-app\.js"\)/);
   assert.match(main, /const blogMount = document\.getElementById\("blogReactApp"\)/);
   assert.match(main, /createRoot\(blogMount\)\.render\(h\(BlogApp\)\)/);
   assert.match(app, /export function BlogApp/);
@@ -441,6 +445,7 @@ test('Ryder Cup body results are rendered by the public React bundle', () => {
 
   assert.match(html, /id="ryderCupReactApp"/);
   assert.doesNotMatch(html, /id="scoreboard"|id="weeks"|id="status"|id="lastUpdated"|parseMatchGrid|parseRyderWorkbook|parseScoreboard|seedPairNames/);
+  assert.match(main, /import\("\.\/ryder-cup-app\.js"\)/);
   assert.match(main, /createRoot\(ryderCupMount\)\.render\(h\(RyderCupApp\)\)/);
   assert.match(app, /export function RyderCupApp/);
   assert.match(app, /data-react-ryder-cup/);
@@ -466,6 +471,7 @@ test('Pro Shop body storefront is rendered by the public React bundle', () => {
 
   assert.match(html, /id="proShopReactApp"/);
   assert.doesNotMatch(html, /id="productGrid"|id="cartList"|id="checkoutBtn"|id="paypalRedirectBtn"|function renderProducts|function renderCart|LOCAL_AUTH_BASE/);
+  assert.match(main, /import\("\.\/pro-shop-app\.js"\)/);
   assert.match(main, /createRoot\(proShopMount\)\.render\(h\(ProShopApp\)\)/);
   assert.match(app, /export function ProShopApp/);
   assert.match(app, /data-react-pro-shop/);
