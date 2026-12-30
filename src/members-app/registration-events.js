@@ -14,6 +14,7 @@ import { memberAlert, memberConfirm } from "./member-dialogs.js";
 import { PayPalButtons, WalletPayButton } from "./registration-payments.js";
 import { clientOwed, eventFromRegistration, eventMeta, isDoublesRegistration, isTeamRegistration, parseArray, parseObject, sortRegistrations } from "./registration-utils.js";
 import { AutocompleteInput, useMemberNameSuggestions } from "../shared/autocomplete.js";
+import { EventPreRoundPack } from "./event-pre-round-pack.js";
 
 const h = React.createElement;
 
@@ -245,6 +246,9 @@ export function EventRegistrationCard({ event, registration, token, paymentsConf
       : null,
     registration && !registration.paid_entry && owed > 0 && !paymentsConfig?.enabled && !tournament
       ? h("div", { className: "register-fee", key: "offline" }, "Or pay at the event (an admin will mark you paid).")
+      : null,
+    registration && (event.status === "scheduled" || event.status === "live")
+      ? h(EventPreRoundPack, { event, key: "pre-round-pack" })
       : null,
     tournament && event.status !== "final"
       ? h("div", { className: "register-actions", key: "actions" }, h("a", { className: "passkey-btn", href: `/events#event/${encodeURIComponent(event.id)}` },

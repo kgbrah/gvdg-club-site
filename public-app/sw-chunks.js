@@ -6,7 +6,7 @@ self.GVDG_PUBLIC_CHUNKS = [
   "public-app/chunks/check-BGeoVU5m.js",
   "public-app/chunks/createLucideIcon-CXm2cW4T.js",
   "public-app/chunks/disc-3-BOoqkWe6.js",
-  "public-app/chunks/events-page-entry-rNYge3By.js",
+  "public-app/chunks/events-page-entry-CLx_Fnir.js",
   "public-app/chunks/lf-app-C-k04NNH.js",
   "public-app/chunks/lf-bag-C3mg0y6D.js",
   "public-app/chunks/map-pin-CFa6xoAr.js",

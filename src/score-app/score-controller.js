@@ -362,8 +362,10 @@ export function startScoreApp(options) {
         const ledgerScore = scorecardState.rows.find((row) => row.source.playerIndexes.includes(scorerIndex));
         renderScoreBody('scorecard', {
             ...scorecardState,
+            courseId: Number(S.courseId) || null,
             lostFoundCourseId: Number(S.courseId) || null,
             watchApi: !WATCH && (memberToken() || (ROUND_CODE && readOpenPlayToken())) ? api : null,
+            courseConditionApi: !WATCH ? phoneActivityApi() : null,
             phoneActivityApi: !WATCH ? phoneActivityApi() : null,
             phoneOwnerId: decodeJwtPayload(memberToken())?.sub || null,
             eventId: EVENT_ID,

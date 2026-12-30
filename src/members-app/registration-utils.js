@@ -27,6 +27,8 @@ export function eventFromRegistration(row) {
     name: row.event_name || "Event",
     date: row.event_date || null,
     status: row.event_status || null,
+    course_id: row.course_id ?? null,
+    layout_id: row.layout_id ?? null,
     course_name: row.course_name || null,
     layout_name: row.layout_name || null,
     starts_at: row.event_starts_at || null,

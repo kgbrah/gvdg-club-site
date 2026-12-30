@@ -24,8 +24,16 @@ test("_headers enforces strict CSP, COOP, and pins every inline script hash", ()
   const htmlFiles = readdirSync(".").filter((f) => f.endsWith(".html")).sort();
   for (const file of htmlFiles) {
     const html = readFileSync(file, "utf8");
-    for (const match of html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)) {
-      const hash = "sha256-" + createHash("sha256").update(match[1], "utf8").digest("base64");
+    for (const match of html.matchAll(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/gi)) {
+      const attrs = match[1].trim();
+      const body = match[2];
+      if (attrs === 'type="application/ld+json"') {
+        const parsed = JSON.parse(body);
+        assert.equal(parsed["@context"], "https://schema.org", `${file} JSON-LD must declare https://schema.org @context`);
+        assert.equal(typeof parsed["@type"], "string", `${file} JSON-LD must declare a string @type`);
+        continue;
+      }
+      const hash = "sha256-" + createHash("sha256").update(body, "utf8").digest("base64");
       assert.ok(csp.includes(`'${hash}'`), `${file} inline script hash '${hash}' must be listed in _headers CSP`);
     }
   }

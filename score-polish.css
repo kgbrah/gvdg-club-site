@@ -1077,3 +1077,54 @@ body.score-glove.player-theme-page .score-bottom-layout .score-glove-dock { back
 .field-test-track.is-on { background: var(--primary-strong); border-color: var(--primary-strong); }
 .field-test-track.is-on .field-test-knob { background: var(--light); transform: translateX(1.05rem); }
 @media (prefers-reduced-motion: reduce) { .field-test-knob { transition: none; } }
+
+/* Recent course condition chips on course pick + in-round condition report panel. */
+.course-condition-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: .12rem .5rem;
+  border-radius: 999px;
+  font-size: .72rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: white;
+  background: var(--condition-playable);
+}
+.course-condition-chip.dry { background: var(--condition-dry); }
+.course-condition-chip.playable { background: var(--condition-playable); }
+.course-condition-chip.wet { background: var(--condition-wet); }
+.course-condition-chip.flooded { background: var(--condition-flooded); }
+.course-condition-chip.closed { background: var(--condition-closed); }
+
+.condition-report-panel {
+  display: grid;
+  gap: .75rem;
+}
+.condition-status-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+  gap: .4rem;
+}
+.condition-status-btn {
+  min-height: 44px;
+  margin: 0;
+  padding: .45rem .6rem;
+  font-size: .86rem;
+  font-weight: 700;
+}
+.condition-status-btn.active {
+  color: white;
+  border-color: transparent;
+}
+.condition-status-btn.is-dry.active { background: var(--condition-dry); }
+.condition-status-btn.is-playable.active { background: var(--condition-playable); }
+.condition-status-btn.is-wet.active { background: var(--condition-wet); }
+.condition-status-btn.is-flooded.active { background: var(--condition-flooded); }
+.condition-status-btn.is-closed.active { background: var(--condition-closed); }
+.condition-feedback {
+  margin: 0;
+  font-size: .88rem;
+  font-weight: 600;
+}
+.condition-feedback.error { color: var(--over); }
+.condition-feedback.success { color: var(--under); }

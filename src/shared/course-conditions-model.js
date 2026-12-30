@@ -144,3 +144,16 @@ export function homeConditionRows(reports, now = Date.now(), limit = 4) {
     .sort((a, b) => (HOME_CONDITION_RANK[a.status] ?? 9) - (HOME_CONDITION_RANK[b.status] ?? 9) || String(a.courseName).localeCompare(String(b.courseName)))
     .slice(0, Math.max(0, Number(limit) || 0));
 }
+
+export async function fetchRecentCourseConditions(apiBase, { signal, fetchImpl = globalThis.fetch, now = Date.now() } = {}) {
+  const base = String(apiBase || "").replace(/\/+$/, "");
+  if (!base || typeof fetchImpl !== "function") return [];
+  const response = await fetchImpl(base + "/course-conditions", {
+    cache: "default",
+    headers: { Accept: "application/json" },
+    signal,
+  });
+  if (!response || !response.ok) return [];
+  const data = await response.json().catch(() => null);
+  return latestConditionsByCourse(data?.reports, now).filter((row) => !row.stale);
+}

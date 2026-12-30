@@ -1,6 +1,6 @@
 import React from "react";
 import { createPortal } from "react-dom";
-import { ClipboardList, Eye, HandHeart, Link2, ListChecks, Lock, Ruler, Search, Settings2, Share2, UserPlus, Watch } from "lucide-react";
+import { ClipboardList, Eye, Flag, HandHeart, Link2, ListChecks, Lock, Ruler, Search, Settings2, Share2, UserPlus, Watch } from "lucide-react";
 
 import { useAccessibleDialog } from "../shared/a11y.js";
 import { FieldTestToolSwitch } from "./field-test-chip.js";
@@ -13,6 +13,7 @@ const RoundSharing = React.lazy(() => import("./round-sharing.js").then((m) => (
 const WatchSharingDetails = React.lazy(() => import("./round-sharing.js").then((m) => ({ default: m.WatchSharingDetails })));
 const WatchPairing = React.lazy(() => import("./watch-pairing.js").then((m) => ({ default: m.WatchPairing })));
 const PhoneActivityPairing = React.lazy(() => import("../shared/phone-activity-view.js").then((m) => ({ default: m.PhoneActivityPairing })));
+const CourseConditionReportPanel = React.lazy(() => import("./course-condition-dialog.js").then((m) => ({ default: m.CourseConditionReportPanel })));
 
 const h = React.createElement;
 
@@ -174,39 +175,41 @@ export function RoundToolActions(props) {
   ]);
 }
 
+const PANEL_TITLES = {
+  sharing: "Share watch link",
+  details: "Round details",
+  condition: "Report course condition",
+  main: "Round tools",
+};
+
 export function RoundTools(props) {
   const [open, setOpen] = React.useState(false);
-  const [shots, setShots] = React.useState(false);
-  const [sharing, setSharing] = React.useState(false);
-  const [details, setDetails] = React.useState(false);
+  const [panel, setPanel] = React.useState("main");
   const titleId = React.useId();
   const titleRef = React.useRef(null);
   const ledgerButton = React.useRef(null);
   const detailsButton = React.useRef(null);
-  function close() { setShots(false); setSharing(false); setDetails(false); setOpen(false); }
+  const conditionButton = React.useRef(null);
+  function close() { setPanel("main"); setOpen(false); }
   function openSharing() {
-    if (props.roundSharingApi) { setSharing(true); setOpen(true); }
+    if (props.roundSharingApi) { setPanel("sharing"); setOpen(true); }
     else props.onWatchShare?.();
   }
   const dialog = useAccessibleDialog({ open, onClose: close, labelledBy: titleId, label: "Round tools" });
   const closeThen = (action) => (...args) => { close(); action?.(...args); };
+  function showPanel(next) {
+    setPanel(next);
+    requestAnimationFrame(() => titleRef.current?.focus());
+  }
+  function backToMain(ref) {
+    setPanel("main");
+    requestAnimationFrame(() => ref.current?.focus());
+  }
   function openLedger() {
-    setShots(true);
     void props.onRefreshShots?.();
-    requestAnimationFrame(() => titleRef.current?.focus());
+    showPanel("shots");
   }
-  function backFromLedger() {
-    setShots(false);
-    requestAnimationFrame(() => ledgerButton.current?.focus());
-  }
-  function openDetails() {
-    setDetails(true);
-    requestAnimationFrame(() => titleRef.current?.focus());
-  }
-  function backFromDetails() {
-    setDetails(false);
-    requestAnimationFrame(() => detailsButton.current?.focus());
-  }
+  const heading = panel === "shots" ? `Shot details · Hole ${props.hole.hole}` : (PANEL_TITLES[panel] || "Round tools");
   return h(React.Fragment, null,
     h("div", { className: "score-glove-tools round-quick-tools" },
       h(OptionalToolBoundary, { key: "film" }, h(React.Suspense, { fallback: null }, h(ThrowFilm, { hole: props.hole, offline: props.offline, putting: props.putting, recovery: props.clipDrafts, rows: props.rows, offlineRows: props.clipRows }))),
@@ -232,26 +235,39 @@ export function RoundTools(props) {
       "aria-labelledby": titleId, tabIndex: -1, ref: dialog.panelRef,
     },
         h("div", { className: "grab" }),
-        h("h2", { id: titleId, className: "section", ref: titleRef, tabIndex: -1 }, shots ? `Shot details · Hole ${props.hole.hole}` : sharing ? "Share watch link" : details ? "Round details" : "Round tools"),
+        h("h2", { id: titleId, className: "section", ref: titleRef, tabIndex: -1 }, heading),
         h(React.Suspense, { fallback: null },
-          sharing ? h(RoundSharing, { api: props.roundSharingApi, onCopyWatch: props.onCopyWatch })
-            : shots ? h(React.Fragment, null,
+          panel === "sharing" ? h(RoundSharing, { api: props.roundSharingApi, onCopyWatch: props.onCopyWatch })
+            : panel === "condition" ? h(CourseConditionReportPanel, {
+              api: props.courseConditionApi,
+              courseId: props.courseId,
+              courseName: props.courseName,
+              onBack: () => backToMain(conditionButton),
+            })
+            : panel === "shots" ? h(React.Fragment, null,
             h(ShotLedgerPanel, { key: `${props.scorerIndex}:${props.hole.hole}`, model: props.shotLedger, score: props.ledgerScore,
               onSave: props.onSaveShots, onDiscard: props.onDiscardRecovery, getFix: props.getShotFix, enableGps: props.enableGps,
               measured: props.shotMeasurement }),
-            h("button", { type: "button", className: "btn secondary", onClick: backFromLedger }, "Back to round tools"))
-            : details ? h("div", { className: "round-details" },
+            h("button", { type: "button", className: "btn secondary", onClick: () => backToMain(ledgerButton) }, "Back to round tools"))
+            : panel === "details" ? h("div", { className: "round-details" },
               props.roundDetails,
-              h("button", { type: "button", className: "btn secondary", onClick: backFromDetails }, "Back to round tools"))
+              h("button", { type: "button", className: "btn secondary", onClick: () => backToMain(detailsButton) }, "Back to round tools"))
             : h(React.Fragment, null,
               props.roundSharingApi && h(WatchSharingDetails, { api: props.roundSharingApi, onCopyWatch: props.onCopyWatch }),
               h("div", { className: "round-tools-direct" },
-                h("button", { type: "button", ref: detailsButton, className: "btn secondary", onClick: openDetails },
+                h("button", { type: "button", ref: detailsButton, className: "btn secondary", onClick: () => showPanel("details") },
                   icon(ListChecks), "Round details"),
                 props.onFullScorecard && h("button", { type: "button", className: "btn secondary", onClick: closeThen(props.onFullScorecard) },
                   icon(ClipboardList), "Full scorecard"),
                 props.shotLedger && h("button", { type: "button", ref: ledgerButton, className: "btn secondary", onClick: openLedger },
-                  icon(ListChecks), "Shot details")),
+                  icon(ListChecks), "Shot details"),
+                !props.offline && props.courseConditionApi && props.courseId && h("button", {
+                  type: "button",
+                  ref: conditionButton,
+                  className: "btn secondary",
+                  "data-round-report-condition": "true",
+                  onClick: () => showPanel("condition"),
+                }, icon(Flag), "Report condition")),
               h(ScorecardOwner, props),
               h(LostFoundTools, props),
               (props.onMarkTee || props.onMarkPin) && h("div", { className: "round-tools-direct", role: "group", "aria-label": "Survey this hole" },
