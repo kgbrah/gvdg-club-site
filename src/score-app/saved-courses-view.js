@@ -1,8 +1,9 @@
 import React from "react";
 
-import { coursePackStore } from "../shared/course-packs.js";
+import { coursePackKey, coursePackStore } from "../shared/course-packs.js";
 import { COVERAGE_LABELS, layoutRows, mappedHole } from "../shared/course-quality.js";
 import { projectHoleMap } from "../shared/hole-map-model.js";
+import { computePreRoundReadiness, readMapPackMeta, removeMapPackMeta, warmPreRoundPack } from "./pre-round-pack.js";
 
 const h = React.createElement;
 
@@ -90,12 +91,32 @@ export function SavedLayoutPreview({ pack, onBack }) {
 
 export function PackLayoutActions({ course, layout, pack, refresh, onOpen, allowSave, busy, onBusy, onStatus }) {
   const outdated = pack && layout?.revision && pack.revision !== layout.revision;
+  const mapMeta = pack ? readMapPackMeta(pack.key) : null;
+  const mapsCached = Boolean(
+    pack
+      && computePreRoundReadiness({ pack, layout, mapMeta }).state === "ready"
+      && mapMeta?.cachedTiles > 0,
+  );
   async function update(remove) {
     onBusy(true);
-    const reply = remove ? await coursePackStore.remove(course.id, layout.id) : await coursePackStore.save(course, layout);
+    if (remove) {
+      const reply = await coursePackStore.remove(course.id, layout.id);
+      if (reply.ok) {
+        removeMapPackMeta(coursePackKey(course.id, layout.id));
+        await refresh();
+        onStatus("Removed from this device.");
+      } else {
+        onStatus(PACK_ERRORS[reply.error] || "Could not update this saved layout.");
+      }
+      onBusy(false);
+      return;
+    }
+    const reply = await warmPreRoundPack({ course, layout });
     if (reply.ok) {
       await refresh();
-      onStatus(remove ? "Removed from this device." : "Layout and available schematics saved on this device.");
+      onStatus(reply.cachedTiles > 0
+        ? "Layout and " + reply.cachedTiles + " map tiles saved on this device."
+        : "Layout and available schematics saved on this device.");
     } else {
       onStatus(PACK_ERRORS[reply.error] || "Could not update this saved layout.");
     }
@@ -103,7 +124,9 @@ export function PackLayoutActions({ course, layout, pack, refresh, onOpen, allow
   }
   return h("div", { className: "stack", key: "pack" }, [
     pack ? h("p", { className: "muted", key: "summary" },
-      "Saved " + coursePackDate(pack.savedAt) + " · " + pack.assets.schematicHoles + " hole schematics" + (outdated ? " · Update available" : "")) : null,
+      "Saved " + coursePackDate(pack.savedAt) + " · " + pack.assets.schematicHoles + " hole schematics"
+        + (mapsCached ? " · Maps cached" : "")
+        + (outdated ? " · Update available" : "")) : null,
     h("div", { className: "course-map-holes", key: "actions" }, [
       allowSave && (!pack || outdated) ? h("button", { className: "btn secondary small", type: "button", disabled: busy, key: "save",
         onClick: () => update(false) }, outdated ? "Update saved layout" : "Save for offline") : null,

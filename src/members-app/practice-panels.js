@@ -8,6 +8,7 @@ import { DISC_COLOR_NAMES } from "../shared/disc-catalog.js";
 
 import { MoreLink } from "./more-link.js";
 import { memberConfirm } from "./member-dialogs.js";
+import { showUndoToast } from "../shared/undo-toast.js";
 import {
   distanceBetween, distanceFromMeters, localDate, metersFromDistance, practicePercent,
   puttingMakeTotals, SHOT_TYPES, stagePutting,
@@ -210,7 +211,29 @@ function editRecord(workspace, kind, record, initial = null) {
 
 function discActions(row, workspace, onEdit, setError) {
   const { record } = row;
-  const change = (patch) => setError(editRecord(workspace, "disc", { ...record, ...patch }, row));
+  const change = (patch) => {
+    const failure = editRecord(workspace, "disc", { ...record, ...patch }, row);
+    setError(failure);
+    return failure;
+  };
+  function toggleArchive() {
+    const nextArchived = !record.archived;
+    const priorRecord = { ...record };
+    const nextRev = row.revision + 1;
+    const discId = row.id;
+    const label = DiscLabel(record);
+    const failure = change({ archived: nextArchived, inBag: false });
+    if (!failure && nextArchived) {
+      showUndoToast({
+        message: "Archived " + label,
+        undoLabel: "Undo",
+        onUndo: () => {
+          const err = workspace.stage("disc", { id: discId, action: "save", expectedRevision: nextRev, record: priorRecord });
+          if (err) setError(err);
+        },
+      });
+    }
+  }
   async function remove() {
     const confirmed = await memberConfirm({
       title: "Delete this archived disc?",
@@ -218,7 +241,21 @@ function discActions(row, workspace, onEdit, setError) {
       confirmText: "Delete disc",
       tone: "danger",
     });
-    if (confirmed) setError(workspace.stage("disc", { id: row.id, action: "delete", expectedRevision: row.revision }));
+    if (!confirmed) return;
+    const snapshot = { ...record };
+    const label = DiscLabel(record);
+    const failure = workspace.stage("disc", { id: row.id, action: "delete", expectedRevision: row.revision });
+    setError(failure);
+    if (!failure) {
+      showUndoToast({
+        message: "Deleted " + label,
+        undoLabel: "Undo",
+        onUndo: () => {
+          const err = editRecord(workspace, "disc", snapshot);
+          if (err) setError(err);
+        },
+      });
+    }
   }
   return h("div", { className: "dashboard-actions", key: "actions" }, [
     formButton("Edit", { key: "edit", disabled: Boolean(row.draftState), onClick: () => onEdit(row) }),
@@ -226,7 +263,7 @@ function discActions(row, workspace, onEdit, setError) {
       key: "bag", disabled: Boolean(row.draftState), onClick: () => change({ inBag: !record.inBag }),
     }) : null,
     formButton(record.archived ? "Restore" : "Archive", {
-      key: "archive", disabled: Boolean(row.draftState), onClick: () => change({ archived: !record.archived, inBag: false }),
+      key: "archive", disabled: Boolean(row.draftState), onClick: toggleArchive,
     }),
     record.archived ? formButton("Delete disc", {
       className: "member-record-delete", key: "delete", disabled: Boolean(row.draftState), onClick: () => { void remove(); },
@@ -514,7 +551,20 @@ function PracticeHistory({ kind, workspace }) {
       tone: "danger",
     });
     if (!confirmed) return;
-    setError(workspace.stage(kind, { id: row.id, action: "delete", expectedRevision: row.revision }));
+    const snapshot = { ...row.record };
+    const what = kind === "throw" ? "measured throw" : "putting session";
+    const failure = workspace.stage(kind, { id: row.id, action: "delete", expectedRevision: row.revision });
+    setError(failure);
+    if (!failure) {
+      showUndoToast({
+        message: "Deleted " + what,
+        undoLabel: "Undo",
+        onUndo: () => {
+          const err = editRecord(workspace, kind, snapshot);
+          if (err) setError(err);
+        },
+      });
+    }
   }
   return h("section", { className: "player-card", "aria-label": kind === "throw" ? "Measured throw history" : "Putting history" }, [
     h("h2", { key: "heading" }, kind === "throw" ? "Measured throws" : "Putting sessions"),

@@ -1,6 +1,7 @@
 import React from "react";
 
 import { addThrow, currentRangeHud, HOLE_MAP_COMPACT_SIZE, lastThrow, lastThrowHud, nextTeeHud, remainingFt, resolveMapFocus, undoThrow } from "../shared/hole-map-model.js";
+import { dismissUndoToast, showUndoToast } from "../shared/undo-toast.js";
 import { preloadRoundMaps } from "../shared/satellite-preload.js";
 import { holePlayStats, holeStatChips, liveRoundStatsFromCard } from "../shared/play-stats.js";
 import { PotsStrip } from "./pots-strip.js";
@@ -104,6 +105,7 @@ export function ScorecardView(props) {
   const [dismissedFinishHoles, setDismissedFinishHoles] = React.useState({});
   const clipDrafts = useClipRecovery(props.clipRecovery);
   const scoreRegionRef = React.useRef(null);
+  const clearUndoRef = React.useRef(null);
   const [padRow, setPadRow] = React.useState(null);
   const [measure, setMeasure] = React.useState(null);
   const holeNumber = props.hole && props.hole.hole;
@@ -234,7 +236,21 @@ export function ScorecardView(props) {
     gps.enableGps();
   }
   function onUndoThrow() {
+    if (!throws.length) return;
+    const dropped = throws[throws.length - 1];
+    const droppedNumber = dropped?.n || throws.length;
+    const droppedHole = holeNumber;
+    const savedScorer = props.scorerIndex;
     persistThrows(undoThrow);
+    if (dropped && typeof props.onThrows === "function") {
+      showUndoToast({
+        message: "Removed lie " + droppedNumber + " on hole " + droppedHole,
+        undoLabel: "Restore",
+        onUndo: () => {
+          props.onThrows(droppedHole, (rows) => addThrow(rows, dropped, 0), savedScorer);
+        },
+      });
+    }
   }
   function onMapMark(kind) {
     const currentFix = gps.getShotFix() || gps.fix;
@@ -251,8 +267,30 @@ export function ScorecardView(props) {
     }
   }
   function onScore(source, hole, strokes, step) {
+    const row = (Array.isArray(props.rows) ? props.rows : []).find((entry) => (
+      source?.targetId ? entry.source?.targetId === source.targetId : entry.source?.index === source?.index
+    ));
+    const previousScore = row?.currentScore ?? null;
+    const targetKey = source?.targetId || ("idx:" + source?.index);
     if (strokes != null) setScoreFlight((value) => value + 1);
     if (typeof props.onScore === "function") props.onScore(source, hole, strokes, props.scorerIndex, step);
+    if (strokes == null && previousScore != null && typeof props.onScore === "function") {
+      const savedScorer = props.scorerIndex;
+      const label = row?.label || "Player";
+      const unit = props.putting ? "station" : "hole";
+      const toastId = showUndoToast({
+        message: "Cleared " + label + " (" + previousScore + ") on " + unit + " " + hole,
+        undoLabel: "Undo",
+        onUndo: () => {
+          clearUndoRef.current = null;
+          props.onScore(source, hole, previousScore, savedScorer);
+        },
+      });
+      clearUndoRef.current = { toastId, hole, targetKey };
+    } else if (strokes != null && clearUndoRef.current && clearUndoRef.current.hole === hole && clearUndoRef.current.targetKey === targetKey) {
+      dismissUndoToast(clearUndoRef.current.toastId);
+      clearUndoRef.current = null;
+    }
   }
   const measureLabel = measure && measure.b ? "Clear" : measure && measure.a ? "Mark" : "Measure";
   const statsHole = props.shotStats?.holes.find((hole) => hole.hole === holeNumber) || props.hole;

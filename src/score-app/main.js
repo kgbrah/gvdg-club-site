@@ -12,6 +12,7 @@ const WatchView = React.lazy(() => import("./watch-view.js").then((m) => ({ defa
 const SoloScorecardPreview = React.lazy(() => import("./scorecard-preview.js").then((m) => ({ default: m.SoloScorecardPreview })));
 import { InstallCoachBanner } from "../shared/install-coach-ui.js";
 import { CrottsWidget, requestCrottsHelp } from "../shared/crotts-widget.js";
+import { UndoToastHost } from "../shared/undo-toast.js";
 import { usePlayerThemeSession } from "../shared/player-theme-chrome.js";
 import { paintPlayerTheme, SCORE_AUTH_EVENT } from "../shared/player-theme-session.js";
 import { readMemberToken } from "../shared/member-session.js";
@@ -229,6 +230,7 @@ function ScoreShell() {
       previewSolo ? h(SoloScorecardPreview)
         : offline ? h(OfflineRoundView, { route: offline, onScoring: setOfflineScoring }) : h(ScoreBody, { view: bodyView }))),
     h(CrottsWidget, { key: "help" }),
+    h(UndoToastHost, { key: "undo-toast" }),
   ]);
 }
 

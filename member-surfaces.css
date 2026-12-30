@@ -2063,3 +2063,20 @@ body.player-theme-glass[data-member-shell="members"] #members :is(.field-tile, .
   border-color: var(--secondary);
   color: white;
 }
+#members .member-notices-title-line {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  flex-wrap: wrap;
+}
+#members .member-notices-unread-pill {
+  display: inline-flex;
+  align-items: center;
+  background: var(--primary-strong);
+  color: white;
+  font-size: .72rem;
+  font-weight: 700;
+  padding: .1rem .45rem;
+  border-radius: 999px;
+  line-height: 1.3;
+}

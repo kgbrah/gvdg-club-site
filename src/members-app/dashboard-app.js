@@ -35,6 +35,7 @@ const MemberBoardPanel = lazyPanel(() => import("./board-panel.js"), "MemberBoar
 const MemberTeeSignsPanel = lazyPanel(() => import("./tee-signs-panel.js"), "MemberTeeSignsPanel");
 const MemberClubPanel = lazyPanel(() => import("./club-panel.js"), "MemberClubPanel");
 const MemberMessagesPanel = lazyPanel(() => import("./messages-panel.js"), "MemberMessagesPanel");
+const MemberNoticesPanel = lazyPanel(() => import("./messages-panel.js"), "MemberNoticesPanel");
 const MemberMarketplacePage = lazyPanel(() => import("./marketplace-panel.js"), "MemberMarketplacePage");
 const MemberLostFoundPage = lazyPanel(() => import("./lost-found-panel.js"), "MemberLostFoundPage");
 const ActiveStandingsPanel = lazyPanel(() => import("./active-standings-panel.js"), "ActiveStandingsPanel");
@@ -61,6 +62,7 @@ const TAB_PRELOADERS = {
   install: [MemberInstallPage],
   "field-test": [MemberFieldTestPage],
   messages: [MemberMessagesPanel],
+  notices: [MemberNoticesPanel],
   marketplace: [MemberMarketplacePage],
   "lost-found": [MemberLostFoundPage],
   standings: [ActiveStandingsPanel],
@@ -148,6 +150,7 @@ export function MemberDashboardApp() {
     tab === "field-test" ? h(MemberFieldTestPage, { key: "field-test" }) : null,
     tab === "tags" && token ? h(BagTagPanel, { key: "tags", token }) : null,
     tab === "messages" && token ? h(MemberMessagesPanel, { key: "messages", token }) : null,
+    tab === "notices" && token ? h(MemberNoticesPanel, { key: "notices", token }) : null,
     tab === "marketplace" && token ? h(MemberMarketplacePage, { key: "marketplace", token }) : null,
     tab === "lost-found" && token ? h(MemberLostFoundPage, { key: "lost-found", token }) : null,
     tab === "standings" ? h(ActiveStandingsPanel, { key: "standings", standalone: true }) : null,

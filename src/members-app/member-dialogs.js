@@ -1,6 +1,7 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { useAccessibleDialog } from "../shared/a11y.js";
+import { UndoToastHost } from "../shared/undo-toast.js";
 
 const h = React.createElement;
 const subscribers = new Set();
@@ -68,10 +69,9 @@ export function MemberDialogs() {
     return () => subscribers.delete(setDialog);
   }, []);
 
-  if (!dialog) return null;
-  const confirmClass = `member-dialog-btn primary${dialog.tone === "danger" ? " danger" : ""}`;
+  const confirmClass = `member-dialog-btn primary${dialog && dialog.tone === "danger" ? " danger" : ""}`;
 
-  const modal = h("dialog", {
+  const modal = dialog ? h("dialog", {
     className: `member-dialog${dialog.tone ? ` ${dialog.tone}` : ""}`,
     "data-a11y-dialog": "true",
     "aria-modal": a11y.isolated ? "true" : undefined,
@@ -88,6 +88,7 @@ export function MemberDialogs() {
         : null,
       h("button", { type: "button", className: confirmClass, onClick: () => settle(true), key: "confirm" }, dialog.confirmText),
     ]),
-  ]);
-  return typeof document !== "undefined" && document.body ? createPortal(modal, document.body) : modal;
+  ]) : null;
+  const portalModal = modal && typeof document !== "undefined" && document.body ? createPortal(modal, document.body) : modal;
+  return h(React.Fragment, null, [portalModal, h(UndoToastHost, { key: "undo-toast" })]);
 }

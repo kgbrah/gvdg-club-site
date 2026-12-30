@@ -1159,3 +1159,26 @@
             background: var(--bg-tertiary); color: var(--text-primary); font-size: 1.05rem; font-weight: 800;
         }
         .wrist-nav-btn:disabled, .wrist-step button:disabled { opacity: 0.4; }
+        .pre-round-pack-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+        .pre-round-pack-head .lbl { margin: 0; }
+        .pre-round-pack-badge {
+            display: inline-flex;
+            align-items: center;
+            border-radius: 999px;
+            font-size: 0.74rem;
+            font-weight: 700;
+            padding: 0.2rem 0.55rem;
+            line-height: 1.25;
+        }
+        .pre-round-pack-badge.is-ready { background: var(--primary-strong); color: white; }
+        .pre-round-pack-badge.is-layout-only,
+        .pre-round-pack-badge.is-outdated { background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border-color); }
+        .pre-round-pack-badge.is-not-saved { background: var(--bg-tertiary); color: var(--text-secondary); }
+        body:not(.score-glove) .gvdg-undo-toast { bottom: calc(1.25rem + var(--safe-bottom, 0px)); }
+        body.score-glove .gvdg-undo-toast { top: calc(3.65rem + var(--safe-top, 0px)); bottom: auto; }

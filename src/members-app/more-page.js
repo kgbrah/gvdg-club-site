@@ -1,5 +1,5 @@
 import React from "react";
-import { Camera, ChevronRight, CircleHelp, ClipboardList, Disc3, ExternalLink, FlaskConical, Globe, HandHeart, KeyRound, Mail, MessageSquare, Palette,
+import { Bell, Camera, ChevronRight, CircleHelp, ClipboardList, Disc3, ExternalLink, FlaskConical, Globe, HandHeart, KeyRound, Mail, MessageSquare, Palette,
   ShieldCheck, Smartphone, Tag, Trophy, UserRound, Users, Wallet } from "lucide-react";
 
 import { ToolFinder } from "../shared/tool-finder.js";
@@ -110,7 +110,8 @@ export function MemberMorePage() {
       h(MemberLinkSection, { title: "Members and club activity", key: "people" }, [
         h(MemberLinkRow, { tab: "club", title: "Club directory", detail: "Members, course conditions and minutes", icon: Users, key: "club" }),
         h(MemberLinkRow, { tab: "community", title: "Community", detail: "Your profile and friends", icon: UserRound, key: "community" }),
-        h(MemberLinkRow, { tab: "messages", title: "Messages", detail: "Direct messages and club updates", icon: Mail, key: "messages" }),
+        h(MemberLinkRow, { tab: "messages", title: "Messages", detail: "Direct messages with club members", icon: Mail, key: "messages" }),
+        h(MemberLinkRow, { tab: "notices", title: "Notifications", detail: "Club updates and alerts", icon: Bell, key: "notices" }),
         h(MemberLinkRow, { tab: "board", title: "Message board", icon: MessageSquare, key: "board" }),
       ]),
       h(MemberLinkSection, { title: "On the course", key: "play" }, [

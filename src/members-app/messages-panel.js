@@ -223,9 +223,14 @@ function ThreadView({ token, threadId, onBack }) {
   ]);
 }
 
+export function markNoticesSeenLocal(notices, ids) {
+  const rows = Array.isArray(notices) ? notices : [];
+  const target = Array.isArray(ids) && ids.length ? new Set(ids) : null;
+  return rows.map((row) => (!target || target.has(row.id) ? { ...row, seen: true } : row));
+}
+
 function InboxView({ token, onOpen }) {
   const [threads, setThreads] = React.useState([]);
-  const [notices, setNotices] = React.useState([]);
   const [composing, setComposing] = React.useState(false);
   const [status, setStatus] = React.useState("loading");
 
@@ -241,16 +246,6 @@ function InboxView({ token, onOpen }) {
   React.useEffect(() => {
     const controller = new AbortController();
     loadThreads(controller.signal);
-    requestJson("/me/notices", { token, signal: controller.signal }).then((data) => {
-      if (controller.signal.aborted) return;
-      const rows = Array.isArray(data?.notices) ? data.notices : [];
-      setNotices(rows);
-      if (rows.some((row) => !row.seen)) {
-        requestJson("/me/notices/seen", { token, method: "POST", body: {}, signal: controller.signal })
-          .then(() => announceInboxChanged())
-          .catch(() => {});
-      }
-    }).catch(() => {});
     const timer = window.setInterval(() => {
       if (!document.hidden && dashboardShowing("messages")) loadThreads(controller.signal);
     }, 20000);
@@ -259,18 +254,6 @@ function InboxView({ token, onOpen }) {
       window.clearInterval(timer);
     };
   }, [loadThreads, token]);
-
-  function openNotice(notice) {
-    requestJson("/me/notices/seen", { token, method: "POST", body: { ids: [notice.id] } }).catch(() => {});
-    announceInboxChanged();
-    const destination = memberDestination(notice.href);
-    if (!destination) return;
-    if (destination.tab === "messages" && /^\d{1,12}$/.test(destination.thread || "")) {
-      onOpen(destination.thread);
-      return;
-    }
-    selectDashboardTab(destination.tab);
-  }
 
   return h("section", { className: "member-inbox", "aria-label": "Messages" }, [
     h("div", { className: "member-inbox-toolbar", key: "toolbar" }, [
@@ -284,21 +267,6 @@ function InboxView({ token, onOpen }) {
       }, composing ? "Close" : "New message"),
     ]),
     composing ? h(PeopleSearch, { token, onPick: (person) => onOpen({ draft: person }), key: "people" }) : null,
-    notices.length ? h("div", { className: "member-inbox-updates", key: "updates" }, [
-      h("h2", { key: "title" }, "Updates"),
-      h("div", { className: "member-list-rows", key: "rows" }, notices.map((notice) => h("button", {
-        type: "button",
-        className: "member-list-row" + (notice.seen ? "" : " is-unread"),
-        key: notice.id,
-        onClick: () => openNotice(notice),
-      }, [
-        h("span", { className: "member-list-copy", key: "copy" }, [
-          h("span", { className: "member-list-name", key: "title" }, notice.title),
-          h("small", { className: "member-list-meta", key: "body" }, notice.body),
-        ]),
-        h("span", { className: "member-list-date", key: "when" }, messageWhen(notice.at)),
-      ]))),
-    ]) : null,
     h("div", { className: "member-inbox-threads player-card", key: "threads" }, [
       h("h2", { key: "title" }, "Conversations"),
       status === "loading" ? h("p", { className: "player-card-meta", key: "loading" }, "Loading messages…") : null,
@@ -358,4 +326,103 @@ export function MemberMessagesPanel({ token }) {
   if (draft) return h(DraftView, { token, person: draft, onBack: () => setDraft(null), onSent: (id) => open(id) });
   if (threadId) return h(ThreadView, { token, threadId, onBack: () => open(null) });
   return h(InboxView, { token, onOpen: open });
+}
+
+export function MemberNoticesPanel({ token }) {
+  const [notices, setNotices] = React.useState([]);
+  const [status, setStatus] = React.useState("loading");
+  const [markingAll, setMarkingAll] = React.useState(false);
+  const [actionError, setActionError] = React.useState("");
+
+  const loadNotices = React.useCallback((signal) => requestJson("/me/notices", { token, signal }).then((data) => {
+    if (signal?.aborted) return;
+    setNotices(Array.isArray(data?.notices) ? data.notices : []);
+    setStatus("ready");
+  }).catch((caught) => {
+    if (caught?.name === "AbortError" || signal?.aborted) return;
+    setStatus("error");
+  }), [token]);
+
+  React.useEffect(() => {
+    const controller = new AbortController();
+    loadNotices(controller.signal);
+    const timer = window.setInterval(() => {
+      if (!document.hidden && dashboardShowing("notices")) loadNotices(controller.signal);
+    }, 20000);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+    };
+  }, [loadNotices, token]);
+
+  const unseenCount = notices.filter((row) => !row.seen).length;
+
+  async function markAllRead() {
+    if (markingAll || unseenCount === 0) return;
+    setMarkingAll(true);
+    setActionError("");
+    try {
+      await requestJson("/me/notices/seen", { token, method: "POST", body: {} });
+      setNotices((current) => markNoticesSeenLocal(current, null));
+      announceInboxChanged();
+    } catch {
+      setActionError("Could not mark notifications read.");
+    } finally {
+      setMarkingAll(false);
+    }
+  }
+
+  function openNotice(notice) {
+    if (!notice.seen) {
+      setNotices((current) => markNoticesSeenLocal(current, [notice.id]));
+      requestJson("/me/notices/seen", { token, method: "POST", body: { ids: [notice.id] } })
+        .catch(() => {})
+        .finally(() => announceInboxChanged());
+    }
+    const destination = memberDestination(notice.href);
+    if (!destination) return;
+    if (destination.tab === "messages" && /^\d{1,12}$/.test(destination.thread || "")) {
+      window.location.hash = "#messages?thread=" + destination.thread;
+      return;
+    }
+    selectDashboardTab(destination.tab);
+  }
+
+  return h("section", { className: "member-inbox member-notices", "aria-label": "Notifications", "data-member-notices": status }, [
+    h("div", { className: "member-inbox-toolbar", key: "toolbar" }, [
+      h("p", { className: "player-card-meta", key: "note" }, unseenCount > 0
+        ? `${unseenCount} unread ${unseenCount === 1 ? "notification" : "notifications"}`
+        : "All caught up."),
+      h("button", {
+        type: "button",
+        className: "player-btn",
+        disabled: markingAll || unseenCount === 0,
+        "data-notices-mark-all": "true",
+        onClick: () => { void markAllRead(); },
+        key: "mark-all",
+      }, markingAll ? "Marking…" : "Mark all read"),
+    ]),
+    actionError ? h("p", { className: "player-card-meta member-composer-error", role: "status", key: "action-error" }, actionError) : null,
+    h("div", { className: "member-inbox-threads player-card", key: "list" }, [
+      h("h2", { key: "title" }, "Updates"),
+      status === "loading" ? h("p", { className: "player-card-meta", key: "loading" }, "Loading notifications...") : null,
+      status === "error" ? h("p", { className: "player-card-meta", role: "status", key: "error" }, "Could not load notifications.") : null,
+      status === "ready" && !notices.length ? h("p", { className: "player-card-meta", key: "empty" }, "No notifications yet.") : null,
+      notices.length ? h("div", { className: "member-list-rows", key: "rows" }, notices.map((notice) => h("button", {
+        type: "button",
+        className: "member-list-row" + (notice.seen ? "" : " is-unread"),
+        key: notice.id,
+        onClick: () => openNotice(notice),
+      }, [
+        h("span", { className: "member-list-copy", key: "copy" }, [
+          h("span", { className: "member-notices-title-line", key: "title-line" }, [
+            h("span", { className: "member-list-name", key: "title" }, notice.title),
+            !notice.seen ? h("span", { className: "member-notices-unread-pill", key: "new" }, "New") : null,
+          ]),
+          h("small", { className: "member-list-meta", key: "body" }, notice.body),
+        ]),
+        h("span", { className: "member-list-date", key: "when" }, messageWhen(notice.at)),
+      ]))) : null,
+    ]),
+  ]);
 }
