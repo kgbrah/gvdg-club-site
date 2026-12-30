@@ -317,13 +317,19 @@ function AssistantBubble({ message, onClose }) {
   ]);
 }
 
+const WELCOME_MESSAGE = {
+  content: "Ask me about club events, courses, scoring, or rules questions. Share a photo or short video of a lie for help with a ruling. I can also open the page you need.",
+  id: "crotts-welcome",
+  kind: "them",
+};
+
 export function CrottsWidget() {
   const [open, setOpen] = React.useState(false);
   const [operation, setOperation] = React.useState(null);
   const [error, setError] = React.useState("");
   const [draft, setDraft] = React.useState("");
   const [shot, setShot] = React.useState(null);
-  const [messages, setMessages] = React.useState([]);
+  const [messages, setMessages] = React.useState(() => [WELCOME_MESSAGE]);
   const historyRef = React.useRef([]);
   const operationRef = React.useRef(null);
   const restoreFocus = React.useRef(null);
@@ -337,11 +343,12 @@ export function CrottsWidget() {
   const busy = operation != null;
   const dialog = useAccessibleDialog({ open, onClose: closeHelp, labelledBy: titleId,
     label: "Crotts assistant", returnFocus: () => restoreFocus.current?.() });
+  const { panelRef } = dialog;
   const keyboard = useKeyboardViewport(open, threadRef);
 
   React.useEffect(() => {
     function openHelp(event) {
-      if (dialog.panelRef.current) return;
+      if (panelRef.current) return;
       const restore = event?.detail?.returnFocus;
       restoreFocus.current = typeof restore === "function" ? restore : null;
       setOpen(true);
@@ -356,19 +363,7 @@ export function CrottsWidget() {
       window.removeEventListener(CROTTS_HELP_EVENT, openHelp);
       window.removeEventListener("hashchange", openHelpFromHash);
     };
-  }, []);
-
-  React.useEffect(() => {
-    if (!open) return;
-    setMessages((current) => {
-      if (current.length) return current;
-      return [{
-        content: "Ask me about club events, courses, scoring, or rules questions. Share a photo or short video of a lie for help with a ruling. I can also open the page you need.",
-        id: "crotts-welcome",
-        kind: "them",
-      }];
-    });
-  }, [open]);
+  }, [panelRef]);
 
   React.useEffect(() => {
     const thread = threadRef.current;

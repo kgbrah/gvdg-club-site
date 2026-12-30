@@ -45,7 +45,7 @@ function useConnection() {
       if (current && actor && sameOfflineOwner(actor, offlineAccount())) setConnection({ account: actor, online: navigator.onLine });
     });
     return () => { current = false; };
-  }, [online, account?.kind, account?.active, account?.openArchive, account?.token]);
+  }, [online, account]);
   return connection;
 }
 
@@ -209,7 +209,7 @@ function useRemoteRounds(connection, refreshKey) {
     if (request.signal.aborted || !sameOfflineOwner(account, offlineAccount())) return;
     if (result.ok && Array.isArray(result.data?.rounds)) setPage((previous) => ({ token, rows: [...(before && previous.token === token ? previous.rows : []), ...result.data.rounds],
       before: result.data.before }));
-  }, [online, token, account?.active]);
+  }, [online, token, account]);
   React.useEffect(() => {
     void load();
     return () => controller.current?.abort();
@@ -230,10 +230,12 @@ function OfflineHub({ route, connection }) {
     setRounds((rows) => rows.map((item) => item.localId === row.localId ? row : item));
     if (row.receipt) refresh();
   }, []);
+  const accountRef = React.useRef(account);
+  React.useLayoutEffect(() => { accountRef.current = account; }, [account]);
   const retryUpload = useArchiveSync(visible, connection, onRound, setNotice);
   React.useEffect(() => {
     let current = true;
-    offlineRoundStore.list(account).then((items) => { if (current) setRounds(items); },
+    offlineRoundStore.list(accountRef.current).then((items) => { if (current) setRounds(items); },
       (failure) => { if (current) setNotice(storageNotice(failure)); });
     return () => { current = false; };
   }, [ownerKey, connection.online, revision]);
@@ -352,7 +354,7 @@ function useArchive(roundId, connection) {
       controller?.abort();
       window.removeEventListener(CLIPS_EVENT, load);
     };
-  }, [roundId, token, account?.active, online]);
+  }, [roundId, token, account, online]);
   return result?.roundId === roundId && result?.token === token ? result : null;
 }
 
@@ -372,7 +374,7 @@ function FinalRound({ round, connection, edit, onRetry, busy, notice, setNotice 
   const uploadClip = React.useCallback((record) => {
     const sent = uploadOfflineClip(round, offlineAccount(), record);
     return fieldTestOn() ? fieldTrackClip(sent, record, "offline") : sent;
-  }, [round.receipt, round.owner]);
+  }, [round]);
   const clips = useClipRecovery({ scopeKey: "offline-round:" + round.localId, upload: round.receipt ? uploadClip : CLOSED_CLIP_UPLOAD });
   const archive = useArchive(round.receipt?.id, connection);
 

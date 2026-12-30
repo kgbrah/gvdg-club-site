@@ -52,22 +52,18 @@ function useLayouts(courseId, enabled) {
 function CasualRoundForm({ token, onReload, open = false }) {
   const coursesState = useCourses(token, open);
   const courses = coursesState.courses;
-  const [courseId, setCourseId] = React.useState("");
+  const [selectedCourseId, setSelectedCourseId] = React.useState("");
+  const courseId = selectedCourseId || (courses[0]?.id != null ? String(courses[0].id) : "");
   const layoutsState = useLayouts(courseId, open);
   const layouts = layoutsState.layouts;
-  const [layoutId, setLayoutId] = React.useState("");
+  const [selectedLayout, setSelectedLayout] = React.useState({ courseId: "", layoutId: "" });
+  const layoutId = selectedLayout.courseId === courseId && layouts.some((item) => String(item.id) === selectedLayout.layoutId)
+    ? selectedLayout.layoutId
+    : (layouts[0]?.id != null ? String(layouts[0].id) : "");
   const [startsAt, setStartsAt] = React.useState(() => localDateTimeValue(Date.now() + 2 * 60 * 60 * 1000));
   const [notes, setNotes] = React.useState("");
   const [status, setStatus] = React.useState({ message: "", error: false });
   const [posting, setPosting] = React.useState(false);
-
-  React.useEffect(() => {
-    setCourseId((current) => current || (courses[0]?.id != null ? String(courses[0].id) : ""));
-  }, [courses]);
-
-  React.useEffect(() => {
-    setLayoutId(layouts[0]?.id != null ? String(layouts[0].id) : "");
-  }, [layouts]);
 
   async function submit(event) {
     event.preventDefault();
@@ -103,12 +99,12 @@ function CasualRoundForm({ token, onReload, open = false }) {
   return h("form", { className: "casual-form", onSubmit: submit, "data-react-casual-form": "ready" }, [
     h("label", { className: "casual-field", key: "course" }, [
       h("span", { key: "label" }, "Course"),
-      h("select", { className: "form-input", key: "control", value: courseId, onChange: (change) => setCourseId(change.target.value) },
+      h("select", { className: "form-input", key: "control", value: courseId, onChange: (change) => setSelectedCourseId(change.target.value) },
         courses.map((course) => h("option", { value: String(course.id), key: course.id }, course.name || "Course"))),
     ]),
     h("label", { className: "casual-field", key: "layout" }, [
       h("span", { key: "label" }, "Layout"),
-      h("select", { className: "form-input", key: "control", value: layoutId, disabled: !layouts.length, onChange: (change) => setLayoutId(change.target.value) },
+      h("select", { className: "form-input", key: "control", value: layoutId, disabled: !layouts.length, onChange: (change) => setSelectedLayout({ courseId, layoutId: change.target.value }) },
         layouts.map((layout) => h("option", { value: String(layout.id), key: layout.id }, layout.name || "Layout"))),
     ]),
     h("label", { className: "casual-field time", key: "time" }, [

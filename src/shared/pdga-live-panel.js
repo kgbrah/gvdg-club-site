@@ -63,20 +63,18 @@ function roundLabel(event, roundNum) {
   return `Rd ${roundNum}`;
 }
 
-export function PdgaLivePanel({ apiBase, pdgaEventId, showEmptyState = false, initialDivision = "" }) {
+export function PdgaLivePanel(props) {
+  const id = Number(props.pdgaEventId);
+  return h(PdgaLivePanelInner, { key: `${id}:${props.initialDivision || ""}`, ...props });
+}
+
+function PdgaLivePanelInner({ apiBase, pdgaEventId, showEmptyState = false, initialDivision = "" }) {
   const id = Number(pdgaEventId);
   const base = String(apiBase || "").replace(/\/+$/, "");
   const [selection, setSelection] = React.useState({ eventId: id, division: initialDivision || "", round: "" });
   const [showStats, setShowStats] = React.useState(false);
   const [status, setStatus] = React.useState("loading");
   const [payload, setPayload] = React.useState(null);
-
-  React.useEffect(() => {
-    setSelection({ eventId: id, division: initialDivision || "", round: "" });
-    setShowStats(false);
-    setPayload(null);
-    setStatus("loading");
-  }, [id, initialDivision]);
 
   const activeDivisionParam = selection.eventId === id ? selection.division : (initialDivision || "");
   const activeRoundParam = selection.eventId === id ? selection.round : "";

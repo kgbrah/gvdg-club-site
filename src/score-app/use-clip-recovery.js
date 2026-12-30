@@ -45,11 +45,12 @@ export function useClipRecovery(context) {
         if (!active) return;
         if (wake) {
           wake = false;
-          for (const row of await refresh()) {
-            if (row.state === "auth" || (row.state === "pending" && row.nextAt)) {
-              await clipStore.put({ ...row, state: "pending", nextAt: 0 });
-            }
-          }
+          const rows = await refresh();
+          await Promise.all(
+            rows
+              .filter((row) => row.state === "auth" || (row.state === "pending" && row.nextAt))
+              .map((row) => clipStore.put({ ...row, state: "pending", nextAt: 0 })),
+          );
         }
         const next = await drainClipDrafts(clipStore, scopeKey, upload, {
           active: () => active,

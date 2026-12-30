@@ -201,8 +201,8 @@ export function MarketSell({ editId = null, fromBag = false }) {
     setPhotoBusy(true);
     try {
       const added = [];
-      for (const file of files) {
-        const dataUrl = await resizeImageFile(file, 1280);
+      const resized = await Promise.all(Array.from(files, (file) => resizeImageFile(file, 1280)));
+      for (const dataUrl of resized) {
         if (!dataUrl || dataUrl.length > MAX_PHOTO_DATA_URL) {
           action.setMessage({ text: "One photo couldn't be used. Try a JPEG or PNG.", tone: "error" });
           continue;

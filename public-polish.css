@@ -861,8 +861,8 @@
 [data-public-polish="events"] .detail-card[data-react-events-event-detail] { background: none; border: 0; padding: 0; box-shadow: none; margin-bottom: 1rem; }
 [data-public-polish="events"] .detail-card[data-react-events-event-detail] .detail-head { gap: 8px; margin: 0 0 8px; align-items: center; }
 [data-public-polish="events"] .detail-card[data-react-events-event-detail] .detail-head .detail-title { flex-basis: 100%; order: 3; margin: 8px 0 0; font-size: clamp(2.25rem, 8vw, 3.5rem); line-height: 1; }
-.detail-live-pill { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 999px; background: var(--primary-strong); color: #fff; font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
-.detail-live-pill .live-dot { background: #fff; width: .5rem; height: .5rem; animation: none; box-shadow: none; }
+.detail-live-pill { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 999px; background: var(--primary-strong); color: white; font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.detail-live-pill .live-dot { background: white; width: .5rem; height: .5rem; animation: none; box-shadow: none; }
 .detail-when { margin: 0 0 20px; }
 .detail-when-line { margin: 0 0 14px; color: var(--text-primary); font-size: 1.0625rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .detail-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -890,7 +890,7 @@
 [data-public-polish="events"] .event-register-panel .register-fee { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 [data-public-polish="events"] .event-register-panel .meta-icon { display: inline-flex; color: var(--text-muted); }
 [data-public-polish="events"] .event-register-panel .register-status { color: var(--under); font-weight: 700; display: flex; align-items: center; gap: 8px; }
-[data-public-polish="events"] .event-register-panel .event-registration-form > summary { list-style: none; display: flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 12px; background: var(--primary-strong); color: #fff; font-weight: 800; cursor: pointer; }
+[data-public-polish="events"] .event-register-panel .event-registration-form > summary { list-style: none; display: flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 12px; background: var(--primary-strong); color: white; font-weight: 800; cursor: pointer; }
 [data-public-polish="events"] .event-register-panel .event-registration-form > summary::-webkit-details-marker { display: none; }
 [data-public-polish="events"] .event-register-panel .event-registration-form[open] > summary { margin-bottom: 12px; }
 
@@ -932,9 +932,9 @@
 .bagtag-changes-list li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border-color); color: var(--text-secondary); font-size: .9375rem; }
 .bagtag-changes-count { color: var(--text-muted); font-size: .8125rem; white-space: nowrap; }
 [data-public-polish="events"] .event-register-panel .event-registration-form > summary { position: relative; }
-[data-public-polish="events"] .event-register-panel .event-registration-form > summary::after { position: absolute; right: 18px; top: 50%; margin: -7px 0 0; border-color: #fff; }
+[data-public-polish="events"] .event-register-panel .event-registration-form > summary::after { position: absolute; right: 18px; top: 50%; margin: -7px 0 0; border-color: white; }
 [data-public-polish="events"] button.back-link:has(.back-link-icon) { color: var(--secondary-text); }
-[data-public-polish="events"] .detail-card[data-react-events-event-detail] .btn-watch-live { background: var(--primary-strong); border-color: var(--primary-strong); color: #fff; }
+[data-public-polish="events"] .detail-card[data-react-events-event-detail] .btn-watch-live { background: var(--primary-strong); border-color: var(--primary-strong); color: white; }
 
 /* Ryder Cup on phones: match cards scrolled sideways inside their link (names never wrapped), so the winner
    was cut off with no hint to scroll, and the scroll box clipped the "#1" pill that sits above each card.

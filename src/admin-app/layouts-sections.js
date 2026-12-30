@@ -14,18 +14,16 @@ function nextRequestId(prefix, ref) {
   return `${prefix}-${ref.current}`;
 }
 
-export function AdminLayoutUdiscImport({ courseId, onApply }) {
+export function AdminLayoutUdiscImport(props) {
+  return h(AdminLayoutUdiscImportInner, { key: props.courseId || "", ...props });
+}
+
+function AdminLayoutUdiscImportInner({ courseId, onApply }) {
   const [url, setUrl] = React.useState("");
   const [result, setResult] = React.useState({ message: "", layouts: [] });
   const [busy, setBusy] = React.useState(false);
   const requestCounter = React.useRef(0);
   const currentRequest = React.useRef({ id: "", layout: null, type: "" });
-
-  React.useEffect(() => {
-    setResult({ message: "", layouts: [] });
-    setBusy(false);
-    currentRequest.current = { id: "", layout: null, type: "" };
-  }, [courseId]);
 
   React.useEffect(() => {
     function update(event) {

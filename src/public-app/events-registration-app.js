@@ -170,11 +170,6 @@ function RegisterForm({ api, event, onRefresh, onSessionExpired, token }) {
   const doubles = isDoublesRegistration(event);
   const teamEvent = isTeamRegistration(event);
 
-  React.useEffect(() => {
-    setDivision(divisions[0] || "");
-    setTeam("");
-  }, [event.id]);
-
   async function submit() {
     if (busy) return;
     const body = {
@@ -363,7 +358,7 @@ function RegistrationCard({ api, event, guestReg, inline = false, myReg, onRefre
         ? h(RegisteredCardActions, { api, event, guestReg, key: "actions", myReg, onRefresh, token })
         : h("details", { className: "event-registration-form", key: "registration-form" }, [
             h("summary", { key: "summary" }, "Sign up"),
-            h(RegisterForm, { api, event, key: "form", onRefresh, onSessionExpired, token }),
+            h(RegisterForm, { api, event, key: `form-${event.id}`, onRefresh, onSessionExpired, token }),
           ]),
   ]);
 }

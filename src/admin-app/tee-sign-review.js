@@ -198,11 +198,6 @@ function TeeSignReviewCard({ state, sign }) {
   const layouts = layoutsFor(state, sign.courseId);
 
   React.useEffect(() => {
-    setRows(defaultRows(sign));
-    setPending("");
-  }, [sign.key, sign.suggestedRows]);
-
-  React.useEffect(() => {
     function update(event) {
       if (event.detail?.requestId === pending) setPending("");
     }
@@ -319,5 +314,5 @@ export function AdminTeeSignReviewList() {
   if (view.status === "loading") return h("div", { className: "ts-review-list", "data-react-admin-tee-sign-review": "loading", role: "status" }, "Loading…");
   if (view.status === "error") return h("div", { className: "ts-review-empty", "data-react-admin-tee-sign-review": "error", role: "alert" }, "Could not load tee signs.");
   if (!view.signs.length) return h("div", { className: "ts-review-empty", "data-react-admin-tee-sign-review": "empty", role: "status" }, "No tee signs in this queue.");
-  return h("div", { className: "ts-review-list", "data-react-admin-tee-sign-review": "ready" }, view.signs.map((sign) => h(TeeSignReviewCard, { key: sign.key, sign, state: view })));
+  return h("div", { className: "ts-review-list", "data-react-admin-tee-sign-review": "ready" }, view.signs.map((sign) => h(TeeSignReviewCard, { key: `${sign.key}:${JSON.stringify(sign.suggestedRows || null)}`, sign, state: view })));
 }

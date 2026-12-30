@@ -78,8 +78,8 @@ export function PhotoPicker({ photos, setPhotos, max, min, legend, hint, cameraH
     setBusy(true);
     try {
       const added = [];
-      for (const file of files.slice(0, remaining)) {
-        const dataUrl = await resizeImageFile(file, 1280);
+      const resized = await Promise.all(files.slice(0, remaining).map((file) => resizeImageFile(file, 1280)));
+      for (const dataUrl of resized) {
         if (!dataUrl || dataUrl.length > MAX_PHOTO_DATA_URL) {
           onError?.("One photo couldn't be used. Try a JPEG or PNG.");
           continue;
@@ -215,24 +215,21 @@ export function NewPost({ kind, route, edit = null }) {
     const hole = /^\d{1,2}$/.test(query?.get("hole") || "") && Number(query.get("hole")) >= 1 && Number(query.get("hole")) <= 40 ? query.get("hole") : "";
     return { ...EMPTY, courseId: course, hole: course ? hole : "", eventDate: todayEastern() };
   });
-  const layout = useCourseLayout(draft.courseId);
-  const holes = layout.count;
   // Where you are: read on open when location is already allowed (never prompts by itself); "Use my location" asks.
   const here = useHere();
-  // What location filled in (and was left alone since), for the notes under the fields.
-  const [located, setLocated] = React.useState(() => ({ course: "", hole: "", tried: editing ? "edit" : route?.query?.get("course") ? "prefilled" : "" }));
-  React.useEffect(() => {
-    if (here.status !== "ready" || !courses.length || located.tried || draft.courseId) return;
-    const near = nearestCourse(courses, here.here);
-    setLocated((current) => ({ ...current, tried: "course", course: near ? String(near.course.id) : "" }));
-    if (near) setDraft((current) => (current.courseId ? current : { ...current, courseId: String(near.course.id), hole: "" }));
-  }, [here.status, here.here, courses, located.tried, draft.courseId]);
-  React.useEffect(() => {
-    if (editing || here.status !== "ready" || !layout.ready || draft.hole || located.holeFor === draft.courseId) return;
-    const near = nearestHole(layout.holes, here.here);
-    setLocated((current) => ({ ...current, holeFor: draft.courseId, hole: near ? String(near.hole) : "" }));
-    if (near) setDraft((current) => (current.hole ? current : { ...current, hole: String(near.hole) }));
-  }, [here.status, here.here, layout.ready, layout.holes, draft.hole, draft.courseId, located.holeFor]);
+  const [userPickedCourse, setUserPickedCourse] = React.useState(() => Boolean(editing || route?.query?.get("course")));
+  const [userPickedHole, setUserPickedHole] = React.useState(() => Boolean(editing || route?.query?.get("hole")));
+  const autoCourse = !userPickedCourse && here.status === "ready" && courses.length ? nearestCourse(courses, here.here) : null;
+  const autoCourseId = autoCourse ? String(autoCourse.course.id) : "";
+  const effectiveCourseId = draft.courseId || autoCourseId;
+  const layout = useCourseLayout(effectiveCourseId);
+  const holes = layout.count;
+  const autoHole = !editing && !userPickedHole && here.status === "ready" && layout.ready && effectiveCourseId
+    ? nearestHole(layout.holes, here.here)
+    : null;
+  const autoHoleVal = autoHole ? String(autoHole.hole) : "";
+  const effectiveHole = draft.hole || autoHoleVal;
+  const effectiveDraft = { ...draft, courseId: effectiveCourseId, hole: effectiveHole };
   const position = here.status === "ready" ? here.here : null;
   const spokenCourse = (transcript) => {
     const course = matchSpokenCourse(transcript, courses, position);
@@ -250,6 +247,12 @@ export function NewPost({ kind, route, edit = null }) {
   const found = kind === "found";
   const set = (key, value) => setDraft((current) => (key === "brand" ? withBrand(current, value) : { ...current, [key]: value }));
   const heard = (fields) => {
+    if (fields.courseId) {
+      setUserPickedCourse(true);
+      setUserPickedHole(Boolean(fields.hole));
+    } else if (fields.hole) {
+      setUserPickedHole(true);
+    }
     const picked = Object.fromEntries(
       ["mold", "plastic", "color", "weightG", "hole", "area"]
         .filter((key) => fields[key])
@@ -267,7 +270,7 @@ export function NewPost({ kind, route, edit = null }) {
 
   async function save() {
     await action.run(async () => {
-      const { ok, data } = await lfRequest("/lost-found/posts/" + edit.id, { body: postEditPayload(kind, draft), method: "PATCH" });
+      const { ok, data } = await lfRequest("/lost-found/posts/" + edit.id, { body: postEditPayload(kind, effectiveDraft), method: "PATCH" });
       if (ok && data.post?.id) {
         announceLfChange();
         window.location.hash = postHref(data.post.id).slice(1);
@@ -280,7 +283,7 @@ export function NewPost({ kind, route, edit = null }) {
 
   async function send() {
     await action.run(async () => {
-      const body = postPayload(kind, draft, photos.map((photo) => photo.dataUrl));
+      const body = postPayload(kind, effectiveDraft, photos.map((photo) => photo.dataUrl));
       if (fromBag) {
         body.bagDiscId = fromBag.discId;
         body.bagPhotoIds = bagChosen;
@@ -302,8 +305,8 @@ export function NewPost({ kind, route, edit = null }) {
 
   function submit(event) {
     event.preventDefault();
-    const issue = validatePost(kind, draft, editing ? remotePhotos.length : photos.length + bagChosen.length, {
-      keepEventDate: Boolean(editing && draft.eventDate === (edit?.date || "")),
+    const issue = validatePost(kind, effectiveDraft, editing ? remotePhotos.length : photos.length + bagChosen.length, {
+      keepEventDate: Boolean(editing && effectiveDraft.eventDate === (edit?.date || "")),
     });
     setProblem(issue);
     if (issue) {
@@ -355,14 +358,23 @@ export function NewPost({ kind, route, edit = null }) {
       h("div", { className: "market-grid-2", key: "where" }, [
         h(CoursePicker, {
           courses, error: fieldError("courseId"), here, id: "lfCourse", key: "course",
-          note: located.course && located.course === draft.courseId ? "Filled in from your location. Change it if that's wrong." : "",
-          onChange: (value) => setDraft((current) => ({ ...current, courseId: value, hole: "" })), value: draft.courseId,
+          note: !draft.courseId && autoCourseId ? "Filled in from your location. Change it if that's wrong." : "",
+          onChange: (value) => {
+            setUserPickedCourse(true);
+            setUserPickedHole(false);
+            setDraft((current) => ({ ...current, courseId: value, hole: "" }));
+          },
+          value: effectiveCourseId,
         }),
         h(PickList, {
-          allowOther: false, error: fieldError("hole"), field: "hole", id: "lfHole", key: "hole", label: found ? "Hole found on" : "Hole lost on", onChange: (value) => set("hole", value),
-          hint: located.hole && located.hole === draft.hole && located.holeFor === draft.courseId ? "The hole closest to you." : "",
+          allowOther: false, error: fieldError("hole"), field: "hole", id: "lfHole", key: "hole", label: found ? "Hole found on" : "Hole lost on",
+          onChange: (value) => {
+            setUserPickedHole(true);
+            set("hole", value);
+          },
+          hint: !draft.hole && autoHoleVal ? "The hole closest to you." : "",
           options: [...Array.from({ length: holes }, (_, index) => [String(index + 1), "Hole " + (index + 1)]), ["off", "Not on a hole"]],
-          placeholder: "Choose a hole", value: draft.hole,
+          placeholder: "Choose a hole", value: effectiveHole,
         }),
         text("lfArea", "area", "Where exactly (optional)", { input: { maxLength: LF_LIMITS.areaDetail, placeholder: found ? "By the pond, left of the fairway" : "Parking lot, the creek…" } }),
         h(Field, { id: "lfDate", key: "date", label: found ? "Date found" : "Date lost" },

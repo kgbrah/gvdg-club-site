@@ -1045,7 +1045,7 @@ body.admin-page.player-theme-active {
   padding: 0 .2rem;
   border-radius: 999px;
   background: var(--primary);
-  color: #1a120c;
+  color: var(--on-primary-ink);
   font: 750 .58rem/1 Archivo, system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
 }
@@ -1072,7 +1072,7 @@ body.admin-page.player-theme-active {
 .admin-wallet-zero { display: inline-flex; align-items: center; gap: .4rem; color: var(--text-secondary); }
 .admin-wallet-balance-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
 .admin-wallet-balance { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text-primary); }
-.admin-wallet-balance.negative { color: var(--over, #c62828); }
+.admin-wallet-balance.negative { color: var(--over); }
 .admin-wallet-search-label { flex-basis: 100%; font-weight: 700; color: var(--text-primary); }
 /* Wallet drill-down: a member's transactions under their balance. */
 .admin-wallet-actions { display: flex; flex-wrap: wrap; gap: .5rem; width: 100%; }
@@ -1084,8 +1084,8 @@ body.admin-page.player-theme-active {
 .admin-wallet-tx-top { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; }
 .admin-wallet-tx-what { font-weight: 700; color: var(--text-primary); min-width: 0; overflow-wrap: anywhere; }
 .admin-wallet-tx-amount { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.admin-wallet-tx-amount.credit { color: var(--green-text, #1b7f3b); }
-.admin-wallet-tx-amount.debit { color: var(--over, #c62828); }
+.admin-wallet-tx-amount.credit { color: var(--green-text); }
+.admin-wallet-tx-amount.debit { color: var(--over); }
 .admin-wallet-tx-note { color: var(--text-secondary); font-size: .9rem; margin-top: .15rem; }
 /* Light/dark in the admin top bar: drawn like the envelope and bell beside it (as the member app's top bar does). */
 .admin-page .admin-header-actions .theme-toggle {
