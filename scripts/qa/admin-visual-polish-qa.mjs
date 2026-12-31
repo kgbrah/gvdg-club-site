@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import { ADMIN_DESTINATIONS, appHref } from "../../src/shared/app-navigation.js";
+import { auditPageAccessibility } from "./a11y-audit.mjs";
 
 const photos = process.env.GVDG_ADMIN_SCREENSHOTS;
 const fontDir = process.env.GVDG_ADMIN_FONT_DIR;
@@ -577,6 +578,7 @@ async function readable(page, label) {
 }
 // Collected across every screen and theme, reported once at the end (so one run lists them all).
 const unreadable = new Set();
+const a11yFindings = new Set();
 
 async function shot(page, name) {
   if (photos) await page.screenshot({ path: join(photos, name + ".png"), animations: "disabled", timeout: 20_000 });
@@ -610,6 +612,8 @@ async function verifyRoutes(variant) {
         }
         await fit(page, variant.name + " " + item.key);
         await readable(page, variant.name + " " + item.key);
+        const a11yIssues = await auditPageAccessibility(page);
+        for (const issue of a11yIssues) a11yFindings.add(`${item.key} [${variant.name}]: ${issue}`);
         if (item.key === "today" && variant.dark) {
           // Today's "Up next" rows are whole buttons: their names follow the theme (the owner's dark-on-dark screenshot).
           const upNext = page.locator("button.admin-evrow").first();
@@ -1209,6 +1213,7 @@ try {
   assert.deepEqual(errors, []);
   assert.deepEqual(warnings.filter((warning) => !warning.includes("CrottsWidget")), [], "Admin renders without missing React keys");
   assert.deepEqual([...unreadable], [], "Admin text the theme left unreadable (under 3:1), by screen [size/theme]");
+  assert.deepEqual([...a11yFindings], [], "Admin WCAG AA structural accessibility findings");
 } finally {
   await browser.close();
   await vite.close();

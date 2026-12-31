@@ -405,7 +405,7 @@ export function EventsEventDetailApp() {
         event.status === "live"
           ? h("span", { className: "detail-live-pill", key: "status" }, [h("span", { className: "live-dot", key: "dot" }), "Live"])
           : event.status ? h(Badge, { className: `status-badge ${statusClass}`, key: "status", text: statusLabel(event.status) }) : null,
-        h("h2", { className: "detail-title", key: "title" },
+        h("h1", { className: "detail-title", key: "title" },
           event.pdga_event_id
             ? h(PdgaLink, { href: pdgaEventHref(event.pdga_event_id) }, displayEventTitle(event.name || "Event", event.league_name))
             : displayEventTitle(event.name || "Event", event.league_name)),

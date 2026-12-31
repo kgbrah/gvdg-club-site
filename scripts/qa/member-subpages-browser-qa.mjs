@@ -7,6 +7,7 @@ import { chromium } from "playwright";
 import { createServer } from "vite";
 import { buildTheme } from "../../src/shared/dashboard-theme-model.js";
 import { MEMBER_DESTINATIONS } from "../../src/shared/app-navigation.js";
+import { auditPageAccessibility } from "./a11y-audit.mjs";
 
 process.env.VITE_DISABLE_REACT_DEVTOOLS = "1";
 
@@ -537,6 +538,8 @@ async function verifyDestinations(width, mode) {
         await view.page.locator("section[aria-label='Completed league rounds']").getByText("Sunday Baggers Nov 8th").waitFor();
         await view.page.locator("section[aria-label='Your completed events']").getByText("Fall Finale Doubles").waitFor();
       }
+      const a11yIssues = await auditPageAccessibility(view.page);
+      for (const issue of a11yIssues) view.errors.push(`${item.key} [${width}/${mode}]: ${issue}`);
       await view.screen(item.key + "-" + width + "-" + mode);
     }
     assert.deepEqual(view.errors, []);
