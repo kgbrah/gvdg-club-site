@@ -114,7 +114,7 @@ function CameraStage({ videoRef, facing, count, status, errorKind, retry, onNati
   ]);
 }
 
-function useCameraSheetLifecycle({ streamRef, shotsRef, sheetRef, shutterRef, videoRef, facing, attempt, hidden, status, setStatus, setErrorKind, setCanFlip, setHidden, confirmDiscard, requestClose, keepShooting, onClose }) {
+function useCameraSheetLifecycle({ streamRef, shotsRef, shotUrls, sheetRef, shutterRef, videoRef, facing, attempt, hidden, status, setStatus, setErrorKind, setCanFlip, setHidden, confirmDiscard, requestClose, keepShooting, onClose }) {
   const onCloseRef = React.useRef(onClose);
   React.useLayoutEffect(() => { onCloseRef.current = onClose; }, [onClose]);
   React.useEffect(() => {
@@ -135,10 +135,11 @@ function useCameraSheetLifecycle({ streamRef, shotsRef, sheetRef, shutterRef, vi
       window.removeEventListener("hashchange", handleNav);
       window.removeEventListener("popstate", handleNav);
       root.style.overflow = overflow;
-      shotsRef.current.forEach((shot) => URL.revokeObjectURL(shot.url));
+      shotUrls.forEach((url) => URL.revokeObjectURL(url));
+      shotUrls.clear();
       if (opener && typeof opener.focus === "function" && document.contains(opener)) opener.focus();
     };
-  }, [streamRef, shotsRef]);
+  }, [streamRef, shotUrls]);
 
   React.useEffect(() => {
     const onVisibility = () => {
@@ -244,6 +245,7 @@ export function CameraSheet({ max, hint, onDone, onClose, onNativeCamera, onChoo
   const sheetRef = React.useRef(null);
   const shutterRef = React.useRef(null);
   const shotsRef = React.useRef([]);
+  const [shotUrls] = React.useState(() => new Set());
   const [facing, setFacing] = React.useState("environment");
   const [attempt, setAttempt] = React.useState(0);
   const [hidden, setHidden] = React.useState(() => document.visibilityState === "hidden");
@@ -269,7 +271,7 @@ export function CameraSheet({ max, hint, onDone, onClose, onNativeCamera, onChoo
     shutterRef.current?.focus();
   }
   useCameraSheetLifecycle({
-    streamRef, shotsRef, sheetRef, shutterRef, videoRef, facing, attempt, hidden, status,
+    streamRef, shotsRef, shotUrls, sheetRef, shutterRef, videoRef, facing, attempt, hidden, status,
     setStatus, setErrorKind, setCanFlip, setHidden, confirmDiscard, requestClose, keepShooting, onClose,
   });
 
@@ -280,13 +282,16 @@ export function CameraSheet({ max, hint, onDone, onClose, onNativeCamera, onChoo
     setSnapping(false);
     if (!file) return;
     try { navigator.vibrate?.(12); } catch { /* no buzz */ }
-    const shot = { file, key: "shot-" + file.lastModified + "-" + Math.random().toString(36).slice(2, 6), url: URL.createObjectURL(file) };
+    const url = URL.createObjectURL(file);
+    shotUrls.add(url);
+    const shot = { file, key: "shot-" + file.lastModified + "-" + Math.random().toString(36).slice(2, 6), url };
     const count = shots.length + 1;
     setShots((current) => current.concat(shot));
     setAnnouncement(count >= max ? `Photo ${count} taken. That's the most for this post.` : `Photo ${count} taken.`);
   }
   function removeShot(shot, index) {
     URL.revokeObjectURL(shot.url);
+    shotUrls.delete(shot.url);
     setShots((current) => current.filter((item) => item.key !== shot.key));
     setAnnouncement(`Photo ${index + 1} removed.`);
     shutterRef.current?.focus();

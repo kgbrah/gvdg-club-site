@@ -80,12 +80,19 @@ export function BagPhotoStrip({ photos, target, label, max, token, extras, hint,
     setBusy(true);
     setNote("");
     try {
-      for (const file of files.slice(0, Math.max(0, room))) {
-        const image = await resizeImageFile(file, 1280);
-        if (!image) { setNote("That photo couldn't be used. Try a JPEG or PNG."); continue; }
-        const response = await request("/me/bag/photos", { body: { ...target, image }, method: "POST", token });
-        if (!response.ok) setNote(response.status === 404 ? "Save the disc first, then add photos." : "The photo didn't upload. Try again in a moment.");
+      const resized = await Promise.all(files.slice(0, Math.max(0, room)).map((file) => resizeImageFile(file, 1280)));
+      async function uploadAt(index) {
+        if (index >= resized.length) return;
+        const image = resized[index];
+        if (!image) {
+          setNote("That photo couldn't be used. Try a JPEG or PNG.");
+        } else {
+          const response = await request("/me/bag/photos", { body: { ...target, image }, method: "POST", token });
+          if (!response.ok) setNote(response.status === 404 ? "Save the disc first, then add photos." : "The photo didn't upload. Try again in a moment.");
+        }
+        await uploadAt(index + 1);
       }
+      await uploadAt(0);
     } finally {
       setBusy(false);
       extras.refresh();

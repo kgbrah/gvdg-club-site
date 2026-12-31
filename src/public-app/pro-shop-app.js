@@ -92,14 +92,6 @@ const ORDER_LABELS = {
 
 let paypalSdkPromise = null;
 
-function useLatest(value) {
-  const ref = React.useRef(value);
-  React.useEffect(() => {
-    ref.current = value;
-  }, [value]);
-  return ref;
-}
-
 function currentToken() {
   return readMemberToken();
 }
@@ -381,12 +373,20 @@ function CartRow({ onChange, product, quantity }) {
 
 function PayPalButtons({ config, createOrder, onApprove, onLoadError, onCancel, onError, signature }) {
   const hostRef = React.useRef(null);
-  const createOrderRef = useLatest(createOrder);
-  const onApproveRef = useLatest(onApprove);
-  const onCancelRef = useLatest(onCancel);
-  const onErrorRef = useLatest(onError);
-  const onLoadErrorRef = useLatest(onLoadError);
-  const configRef = useLatest(config);
+  const createOrderRef = React.useRef(createOrder);
+  const onApproveRef = React.useRef(onApprove);
+  const onCancelRef = React.useRef(onCancel);
+  const onErrorRef = React.useRef(onError);
+  const onLoadErrorRef = React.useRef(onLoadError);
+  const configRef = React.useRef(config);
+  React.useLayoutEffect(() => {
+    createOrderRef.current = createOrder;
+    onApproveRef.current = onApprove;
+    onCancelRef.current = onCancel;
+    onErrorRef.current = onError;
+    onLoadErrorRef.current = onLoadError;
+    configRef.current = config;
+  });
   const configClientId = config?.clientId;
   const configEnabled = config?.enabled;
   const hostKey = `${configClientId || "paypal-disabled"}:${signature || "empty-cart"}`;

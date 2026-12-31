@@ -124,11 +124,18 @@ function EditPhotos({ post, photos, setPhotos, onError }) {
     }
   }
   async function add(files) {
-    for (const file of files.slice(0, remaining)) {
-      const image = await resizeImageFile(file, 1280);
-      if (!image || image.length > MAX_PHOTO_DATA_URL) { onError("One photo couldn't be used. Try a JPEG or PNG."); continue; }
-      await change("photos", { image }, "That photo didn't upload. Try again.");
+    const resized = await Promise.all(files.slice(0, remaining).map((file) => resizeImageFile(file, 1280)));
+    async function uploadAt(index) {
+      if (index >= resized.length) return;
+      const image = resized[index];
+      if (!image || image.length > MAX_PHOTO_DATA_URL) {
+        onError("One photo couldn't be used. Try a JPEG or PNG.");
+      } else {
+        await change("photos", { image }, "That photo didn't upload. Try again.");
+      }
+      await uploadAt(index + 1);
     }
+    await uploadAt(0);
   }
   return h("fieldset", { className: "market-fieldset market-photos", "data-lf-edit-photos": photos.length, "data-lf-field": "photos" }, [
     h("legend", { key: "legend" }, found ? "Photos (1 to 3)" : "Photos (optional, up to 2)"),

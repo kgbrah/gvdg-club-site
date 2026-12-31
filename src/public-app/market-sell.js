@@ -213,11 +213,15 @@ export function MarketSell({ editId = null, fromBag = false }) {
         setPhotos((current) => current.concat(added).slice(0, MAX_PHOTOS));
         return;
       }
-      for (const photo of added) {
+      async function uploadAt(index) {
+        if (index >= added.length) return;
+        const photo = added[index];
         const { ok, data } = await marketRequest(`/market/listings/${editId}/photos`, { body: { image: photo.dataUrl }, method: "POST" });
         if (ok && data.listing) setPhotos((data.listing.photos || []).map((row) => ({ key: "remote-" + row.id, remote: row })));
         else action.setMessage({ text: errorMessage(data), tone: "error" });
+        await uploadAt(index + 1);
       }
+      await uploadAt(0);
     } finally {
       setPhotoBusy(false);
     }
