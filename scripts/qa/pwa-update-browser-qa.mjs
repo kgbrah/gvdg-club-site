@@ -276,17 +276,18 @@ try {
   await legacy.evaluate(() => window.dispatchEvent(new Event("online")));
   await banner(legacy).waitFor();
   assert.equal(await build(legacy), D, "an offline legacy document does not adopt the first later marker");
+  await context.close();
 
   // Chromium sometimes leaves a waiting worker un-activated for a long time while a page stays open, with no
   // requests in flight (seen in CI: waiting "installed", active unchanged, in-flight []). Members then get the
-  // update on the next launch and pwa.js's Refresh says so. Retry only that stall, once, from a fresh fixture
-  // and context; any other failure, or a second stall, still fails the check.
+  // update on the next launch and pwa.js's Refresh says so. Retry only that stall, once, in a fresh Chromium
+  // browser instance; any other failure, or a second stall, still fails the check.
   try {
-    await lazyScreensAcrossUpdates();
+    await lazyScreensAcrossUpdates(false);
   } catch (error) {
     if (!/did not activate/.test(String(error && error.message))) throw error;
-    console.warn("lazy screens across updates: worker activation stalled; retrying once from scratch. " + error.message);
-    await lazyScreensAcrossUpdates();
+    console.warn("lazy screens across updates: worker activation stalled; retrying once in a fresh browser. " + error.message);
+    await lazyScreensAcrossUpdates(true);
   }
 
   await stalledWorkerRefresh();
@@ -294,6 +295,7 @@ try {
   console.log("Chromium PWA update QA passed a stalled new service worker, cross-tab versions, per-release Later, offline recovery, explicit refresh safety, stored card data and lazily loaded member screens across updates.");
 } finally {
   if (scoreHead) scoreHead();
+  await context.close().catch(() => {});
   await browser.close();
   await new Promise((resolve) => server.close(resolve));
 }
@@ -301,9 +303,10 @@ try {
 // The real sw.js with a member-app release whose screens load on demand from per-release chunk files.
 // A deploy removes the previous release's chunks from the server; a page that stays open across the
 // update must still open its screens, online and offline, and a third release drops the oldest chunks.
-async function lazyScreensAcrossUpdates() {
+async function lazyScreensAcrossUpdates(freshBrowser = false) {
   const fixture = await startMemberChunkFixture();
-  const chunkContext = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "allow" });
+  const targetBrowser = freshBrowser ? await chromium.launch({ executablePath: process.env.CHROMIUM_PATH }) : browser;
+  const chunkContext = await targetBrowser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "allow" });
   chunkContext.setDefaultTimeout(15_000);
   // Every request in this context since it opened, including the service worker's own fetches when
   // PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS=1: a never-settling one keeps the old worker busy.
@@ -355,8 +358,16 @@ async function lazyScreensAcrossUpdates() {
       // one and replace the first new worker (it then reports "redundant", a CI flake). Still fail if no new
       // worker ever activates.
       const started = Date.now();
+      const nudgedAt = new WeakMap();
       while (Date.now() - started < 20_000) {
-        if (registration.waiting) registration.waiting.postMessage({ type: "SKIP_WAITING" });
+        const waiting = registration.waiting;
+        if (waiting) {
+          const last = nudgedAt.get(waiting) || 0;
+          if (!last || Date.now() - last >= 5_000) {
+            nudgedAt.set(waiting, Date.now());
+            waiting.postMessage({ type: "SKIP_WAITING" });
+          }
+        }
         if (registration.active && registration.active !== before && registration.active.state === "activated") return;
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
@@ -403,6 +414,7 @@ async function lazyScreensAcrossUpdates() {
     if (screenshots) await app.screenshot({ path: screenshots + "/member-chunks-after-update-390.png" });
   } finally {
     await chunkContext.close();
+    if (freshBrowser) await targetBrowser.close();
     await fixture.close();
   }
 }

@@ -18,3 +18,11 @@ declare module "node:sqlite" {
     };
   }
 }
+
+declare module "node:process" {
+  export interface CpuUsage {
+    user: number;
+    system: number;
+  }
+  export function cpuUsage(previousValue?: CpuUsage): CpuUsage;
+}

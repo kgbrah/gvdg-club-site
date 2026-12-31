@@ -2,6 +2,7 @@
 // a CPU-limit kill can't be caught). The Worker does I/O only; photos are public as uploaded; matching and
 // notices never depend on a photo; the cron does the cheap work first.
 import { readFileSync, readdirSync } from "node:fs";
+import { cpuUsage } from "node:process";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import worker from "../src/index.js";
@@ -211,17 +212,21 @@ describe("lost & found CPU budget (Workers Free: 10 ms per invocation)", () => {
     big.set([0xff, 0xd9], big.length - 2);
     const photo = dataUrl(big);
     const bo = await t.token("m_bo");
+    const cpuMs = (since: ReturnType<typeof cpuUsage>) => {
+      const diff = cpuUsage(since);
+      return (diff.user + diff.system) / 1000;
+    };
     const timed = async (path: string, method: string, body?: unknown) => {
       const pending: Promise<unknown>[] = [];
       const headers: Record<string, string> = { Origin: "http://localhost:8080", Authorization: "Bearer " + bo, "CF-Connecting-IP": "203.0.113.9" };
       if (body) headers["Content-Type"] = "application/json";
       const request = new Request("https://worker.example" + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
-      const start = performance.now();
+      const start = cpuUsage();
       const response = await worker.fetch(request, t.env, { waitUntil: (p: Promise<unknown>) => pending.push(p) } as unknown as ExecutionContext);
-      const requestMs = performance.now() - start;
-      const bgStart = performance.now();
+      const requestMs = cpuMs(start);
+      const bgStart = cpuUsage();
       await Promise.all(pending);
-      return { status: response.status, data: await response.json().catch(() => null) as any, requestMs, backgroundMs: performance.now() - bgStart };
+      return { status: response.status, data: await response.json().catch(() => null) as any, requestMs, backgroundMs: cpuMs(bgStart) };
     };
     t.gemini.replies = [INK];
     const create = await timed("/lost-found/posts", "POST", { ...foundBody(photo) });
@@ -235,9 +240,9 @@ describe("lost & found CPU budget (Workers Free: 10 ms per invocation)", () => {
     t.db.raw.prepare("UPDATE lf_photos SET read_state = 'pending', next_attempt_at = datetime('now', '-1 minute') WHERE post_id = ?").run(second.data.post.id);
     t.db.raw.prepare("DELETE FROM lf_extractions WHERE post_id = ?").run(second.data.post.id);
     nextMinute();
-    const tickStart = performance.now();
+    const tickStart = cpuUsage();
     await runLostFoundTick(t.env);
-    const tickMs = performance.now() - tickStart;
+    const tickMs = cpuMs(tickStart);
     // A typical phone photo after the browser's resize (1280 px, ~350 KB).
     const typicalBytes = Uint8Array.from(big.subarray(0, 350_000));
     typicalBytes.set([0xff, 0xd9], typicalBytes.length - 2);
@@ -248,9 +253,9 @@ describe("lost & found CPU budget (Workers Free: 10 ms per invocation)", () => {
       createWithPhotoMs: Math.round(create.requestMs), readInWaitUntilMs: Math.round(create.backgroundMs),
       replacePhotoMs: Math.round(replace.requestMs), readAfterReplaceMs: Math.round(replace.backgroundMs), cronTickMs: Math.round(tickMs),
     };
-    console.log("lost & found step timings (local wall clock, AI and storage mocked): " + JSON.stringify(timings));
-    // Generous bounds: these are wall-clock numbers on a test machine, not Workers CPU. They catch an image
-    // decode/encode sneaking back in (photon took ~80 ms for a 960x720 photo here).
+    console.log("lost & found step timings (process CPU ms, AI and storage mocked): " + JSON.stringify(timings));
+    // Generous bounds: process CPU time ignores sibling Vitest worker contention while still catching an image
+    // decode/encode sneaking back in (photon took ~80 ms CPU for a 960x720 photo here).
     for (const value of Object.values(timings)) expect(value).toBeLessThan(250);
   });
 });

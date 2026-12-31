@@ -2,6 +2,7 @@
 // The owner's rules: the sheets are canon; rows match by PDGA #, UDisc name or name; anyone not in the app gets a held
 // account that carries over when they set up their sign-in; tiers are Admin / Member / Guest, set by an admin.
 import { readdirSync, readFileSync } from "node:fs";
+import { cpuUsage } from "node:process";
 import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../src/index.js";
 import type { Env } from "../src/env.js";
@@ -329,9 +330,10 @@ describe("a smooth first import (owner QA run)", () => {
     await call("/admin/sheet-import/plan", { kind: "balances", rows: rows.slice(0, 5) }); // warm up
     let best = Infinity;
     for (let run = 0; run < 3; run++) {
-      const started = performance.now();
+      const started = cpuUsage();
       const planned = await call("/admin/sheet-import/plan", { kind: "balances", rows });
-      best = Math.min(best, performance.now() - started);
+      const cpu = cpuUsage(started);
+      best = Math.min(best, (cpu.user + cpu.system) / 1000);
       expect(planned.status).toBe(200);
       expect(planned.data.counts.new).toBe(200);
     }
