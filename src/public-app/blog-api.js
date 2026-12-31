@@ -1,12 +1,13 @@
 // Public API helpers for the Club Blog and member scouting reports (kept outside React effects).
 
-export async function loadBlogPosts(base, { category = "all", query = "", limit = 60 } = {}) {
+export async function loadBlogPosts(base, { category = "all", query = "", limit = 60, token = "" } = {}) {
   if (!base) return { posts: [], counts: {} };
   const qs = new URLSearchParams({ limit: String(limit) });
   if (category !== "all") qs.set("category", category);
   if (query.trim()) qs.set("q", query.trim());
+  const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
   try {
-    const res = await fetch(`${base}/blog/posts?${qs.toString()}`);
+    const res = await fetch(`${base}/blog/posts?${qs.toString()}`, headers ? { headers } : undefined);
     if (!res.ok) return { posts: [], counts: {} };
     const data = await res.json();
     return {
@@ -18,12 +19,27 @@ export async function loadBlogPosts(base, { category = "all", query = "", limit 
   }
 }
 
-export async function loadBlogPost(base, slug) {
+export async function loadBlogPost(base, slug, { token = "" } = {}) {
   if (!base || !slug) throw new Error("not_found");
-  const res = await fetch(`${base}/blog/posts/${encodeURIComponent(slug)}`);
+  const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
+  const res = await fetch(`${base}/blog/posts/${encodeURIComponent(slug)}`, headers ? { headers } : undefined);
   if (!res.ok) throw new Error("not_found");
   const data = await res.json();
   return data?.post || null;
+}
+
+export async function loadBlogMentions(base, token, limit = 3) {
+  if (!base || !token) return [];
+  try {
+    const res = await fetch(`${base}/blog/mentions?limit=${encodeURIComponent(String(limit))}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data?.posts) ? data.posts : [];
+  } catch {
+    return [];
+  }
 }
 
 export async function loadBlogSpotlights(base) {

@@ -415,7 +415,7 @@ export async function handleClubLive(
       const data = await r.json().catch(() => ({}));
       if (r.status === 200) {
         await dropLiveRound(env, "event:" + eid);
-        const blogJob = generateEventBlogPost(env, eid, { useAi: true }).catch(() => {});
+        const blogJob = generateEventBlogPost(env, eid, { useAi: true, notify: true, ctx }).catch(() => {});
         if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(blogJob);
       }
       return auditLive(json(data, r.status, origin), force ? { force: true } : undefined);

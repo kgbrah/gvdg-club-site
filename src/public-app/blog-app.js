@@ -14,6 +14,7 @@ const CATEGORY_TABS = [
   { key: "tournament", label: "Tournaments" },
   { key: "league_round", label: "Sunday Baggers" },
   { key: "ryder_cup", label: "Ryder Cup" },
+  { key: "casual_round", label: "Casual Rounds" },
   { key: "league_recap", label: "League Recaps" },
   { key: "scouting", label: "Player Scouting" },
 ];
@@ -22,6 +23,7 @@ const CATEGORY_LABELS = {
   tournament: "Tournament",
   league_round: "Sunday Baggers",
   ryder_cup: "Ryder Cup",
+  casual_round: "Casual Round",
   league_recap: "League Recap",
 };
 
@@ -54,11 +56,25 @@ function HighlightPills({ highlights }) {
   )));
 }
 
+function postArchiveLink(post, className, labelOverride) {
+  if (post.eventId != null) {
+    return h("a", { className, href: `events.html#event/${encodeURIComponent(post.eventId)}`, key: "ev" }, labelOverride || "Official results");
+  }
+  if (post.leagueId != null) {
+    return h("a", { className, href: `events.html#league/${encodeURIComponent(post.leagueId)}`, key: "lg" }, labelOverride || "League standings");
+  }
+  if (post.roundCode) {
+    return h("a", { className, href: `score.html?round=${encodeURIComponent(String(post.roundCode).toUpperCase().replace(/[^A-Z0-9]/g, ""))}&watch=1`, key: "rd" }, labelOverride || "View scorecard");
+  }
+  return null;
+}
+
 function StoryCard({ post, onOpen }) {
   const catLabel = CATEGORY_LABELS[post.category] || "Club News";
   return h("article", { className: "blog-story-card", "data-blog-post": post.slug }, [
     h("div", { className: "blog-story-meta", key: "meta" }, [
       h("span", { className: `blog-cat-pill cat-${post.category}`, key: "cat" }, catLabel),
+      post.visibility === "card" ? h("span", { className: "blog-vis-pill", key: "vis" }, "Card only") : null,
       h("time", { className: "blog-story-date", dateTime: post.publishedAt, key: "date" }, formatEventDate(post.publishedAt)),
     ]),
     h("h2", { className: "blog-story-title", key: "title" },
@@ -70,11 +86,7 @@ function StoryCard({ post, onOpen }) {
         h("span", { key: "t" }, "Read recap"),
         h(ChevronRight, { "aria-hidden": "true", key: "i", size: 16 }),
       ]),
-      post.eventId != null
-        ? h("a", { className: "blog-archive-link", href: `events.html#event/${encodeURIComponent(post.eventId)}`, key: "ev" }, "Official results")
-        : post.leagueId != null
-          ? h("a", { className: "blog-archive-link", href: `events.html#league/${encodeURIComponent(post.leagueId)}`, key: "lg" }, "League standings")
-          : null,
+      postArchiveLink(post, "blog-archive-link"),
     ]),
   ]);
 }
@@ -84,12 +96,13 @@ function ArticleReader({ slug, onBack }) {
   React.useEffect(() => {
     let active = true;
     const base = apiBase();
+    const token = readMemberToken();
     if (!base || !slug) {
       setState({ status: "error", post: null });
       return undefined;
     }
     setState({ status: "loading", post: null });
-    loadBlogPost(base, slug)
+    loadBlogPost(base, slug, { token })
       .then((post) => { if (active) setState({ status: "ready", post }); })
       .catch(() => { if (active) setState({ status: "error", post: null }); });
     return () => { active = false; };
@@ -118,6 +131,7 @@ function ArticleReader({ slug, onBack }) {
     ]),
     h("div", { className: "blog-story-meta", key: "meta" }, [
       h("span", { className: `blog-cat-pill cat-${post.category}`, key: "cat" }, CATEGORY_LABELS[post.category] || "Club News"),
+      post.visibility === "card" ? h("span", { className: "blog-vis-pill", key: "vis" }, "Card only") : null,
       h("time", { className: "blog-story-date", dateTime: post.publishedAt, key: "date" }, formatEventDate(post.publishedAt)),
     ]),
     h("h2", { className: "blog-reader-title", key: "title" }, post.headline),
@@ -130,11 +144,7 @@ function ArticleReader({ slug, onBack }) {
       ] : text)
     ))),
     h("div", { className: "blog-reader-links", key: "links" }, [
-      post.eventId != null
-        ? h("a", { className: "back-btn", href: `events.html#event/${encodeURIComponent(post.eventId)}`, key: "ev" }, "View official results")
-        : post.leagueId != null
-          ? h("a", { className: "back-btn", href: `events.html#league/${encodeURIComponent(post.leagueId)}`, key: "lg" }, "View league standings")
-          : null,
+      postArchiveLink(post, "back-btn", post.roundCode ? "View scorecard" : post.eventId != null ? "View official results" : "View league standings"),
     ]),
   ]);
 }
@@ -322,7 +332,7 @@ export function BlogApp() {
       return undefined;
     }
     setFeed((s) => ({ ...s, status: "loading" }));
-    loadBlogPosts(base, { category, query: search, limit: 60 })
+    loadBlogPosts(base, { category, query: search, limit: 60, token: readMemberToken() })
       .then((data) => {
         if (active) setFeed({ status: "ready", posts: data.posts, counts: data.counts });
       })

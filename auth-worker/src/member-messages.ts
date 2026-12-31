@@ -89,7 +89,7 @@ export async function recordMemberNotices(
   }
 }
 
-async function counts(env: Env, memberId: string): Promise<{ unread: number; unseen: number }> {
+async function counts(env: Env, memberId: string): Promise<{ unread: number; unseen: number; blogMentions: number }> {
   const unread = await env.DB.prepare(
     `SELECT COUNT(*) AS n FROM member_threads t
      WHERE (t.member_low = ? OR t.member_high = ?)
@@ -102,7 +102,10 @@ async function counts(env: Env, memberId: string): Promise<{ unread: number; uns
   const unseen = await env.DB.prepare(
     "SELECT COUNT(*) AS n FROM member_notices WHERE member_id = ? AND seen_at IS NULL AND kind != 'message'",
   ).bind(memberId).first<{ n: number }>();
-  return { unread: Number(unread?.n) || 0, unseen: Number(unseen?.n) || 0 };
+  const blogMentions = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM member_notices WHERE member_id = ? AND seen_at IS NULL AND kind = 'blog'",
+  ).bind(memberId).first<{ n: number }>();
+  return { unread: Number(unread?.n) || 0, unseen: Number(unseen?.n) || 0, blogMentions: Number(blogMentions?.n) || 0 };
 }
 
 async function threadFor(env: Env, memberId: string, threadId: number): Promise<ThreadRow | null> {

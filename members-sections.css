@@ -1598,3 +1598,12 @@
 .course-records-row{display:flex;align-items:center;justify-content:space-between;gap:.75rem;}
 .course-records-score{font-size:.96rem;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums;}
 .course-records-toggle{justify-self:start;}
+.blog-mentions-card{display:grid;gap:.6rem;}
+.blog-mentions-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;}
+.blog-mentions-title-wrap{display:inline-flex;align-items:center;gap:.45rem;color:var(--primary);}
+.blog-mentions-title-wrap h2{margin:0;color:var(--text-primary);font-size:1.05rem;}
+.blog-mentions-all{font-size:.82rem;font-weight:700;color:var(--primary);text-decoration:none;}
+.blog-mentions-all:hover{text-decoration:underline;}
+.blog-mentions-list{display:grid;gap:.35rem;}
+.blog-mentions-row{display:flex;align-items:center;justify-content:space-between;gap:.6rem;}
+.blog-mentions-chevron{flex-shrink:0;color:var(--text-muted);}

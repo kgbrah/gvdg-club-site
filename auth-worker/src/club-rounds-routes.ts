@@ -23,6 +23,7 @@ import { handleRoundMessages } from "./round-message-routes.js";
 import { archivedRoundActor, readRoundSharing, resolveWatchRound, roundViewerAccess, socketRequest, spectatorScorecard, spectatorSnapshot, watchKey } from "./spectator-access.js";
 import { dropLiveRound, noteLiveRound } from "./course-traffic.js";
 import { sanitizeProfilePhoto } from "./profile-photo.js";
+import { generateCasualBlogPost } from "./blog-routes.js";
 
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // unambiguous (no 0/O/1/I/L)
 function genCode(): string {
@@ -108,6 +109,7 @@ export async function handleCasualRounds(
   origin: string | null,
   method: string,
   seg: string[],
+  ctx?: ExecutionContext,
 ): Promise<Response | null> {
   const linked = seg[0] === "watch-round";
   if (linked) {
@@ -339,7 +341,11 @@ export async function handleCasualRounds(
     let admin = false;
     if (force && actor.kind === "member") { const m = await getMember(env.ROSTER, actor.sub); admin = m?.isAdmin === true; }
     const response = await proxy(stub, "/finalize", { method: "POST", headers: { ...hdr, "X-Auth-Admin": String(admin) }, body: JSON.stringify({ force }) }, origin);
-    if (response.status === 200) await dropLiveRound(env, "round:" + code);
+    if (response.status === 200) {
+      await dropLiveRound(env, "round:" + code);
+      const blogJob = generateCasualBlogPost(env, code, { useAi: true, notify: true, ctx }).catch(() => {});
+      if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(blogJob);
+    }
     return response;
   }
   if (sub === "live" && seg[3] === "sharing" && (method === "GET" || method === "PUT")) {
@@ -363,7 +369,11 @@ export async function handleCasualRounds(
     const b = (await readJson(request)) ?? {};
     const r = await stub.fetch("https://do/finish-card", { method: "POST", headers: hdr, body: JSON.stringify({ playerIndex: b.playerIndex, recovery: b.recovery }) });
     const data = (await r.json().catch(() => ({}))) as { status?: unknown };
-    if (r.status === 200 && data?.status === "final") await dropLiveRound(env, "round:" + code);
+    if (r.status === 200 && data?.status === "final") {
+      await dropLiveRound(env, "round:" + code);
+      const blogJob = generateCasualBlogPost(env, code, { useAi: true, notify: true, ctx }).catch(() => {});
+      if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(blogJob);
+    }
     return json(data, r.status, origin);
   }
   if (sub === "live" && method === "POST" && seg[3] === "location") {

@@ -27,12 +27,42 @@ test("Club Blog AI sports desk, scouting card, admin backfill, and PDGA purge ar
   assert.match(announcements, /\/admin\/blog\/backfill/);
   assert.match(announcements, /Backfill missing event recaps/);
 
+  assert.ok(existsSync("auth-worker/migrations/0089_blog_casual_rounds.sql"));
+  const roundsRoutes = readFileSync("auth-worker/src/club-rounds-routes.ts", "utf8");
+  assert.match(roundsRoutes, /generateCasualBlogPost/);
+  assert.match(roundsRoutes, /finish-card/);
+  const spectator = readFileSync("auth-worker/src/spectator-access.ts", "utf8");
+  assert.match(spectator, /UPDATE club_blog_posts SET visibility/);
+  const messages = readFileSync("src/members-app/messages-panel.js", "utf8");
+  assert.match(messages, /export function blogStoryHref/);
+  const homeAlert = readFileSync("src/members-app/inbox-home-alert.js", "utf8");
+  assert.match(homeAlert, /data-member-blog-alert/);
+  const overview = readFileSync("src/members-app/overview-dashboard.js", "utf8");
+  assert.match(overview, /BlogMentionsCard/);
+  const blogApp = readFileSync("src/public-app/blog-app.js", "utf8");
+  assert.match(blogApp, /Casual Rounds/);
+  assert.match(blogApp, /Card only/);
+
   for (const file of [
     "src/public-app/blog-app.js",
+    "src/public-app/blog-api.js",
     "src/members-app/scouting-report-card.js",
+    "src/members-app/blog-mentions-card.js",
+    "src/members-app/inbox-home-alert.js",
+    "src/members-app/messages-panel.js",
     "src/admin-app/announcements-panel.js",
   ]) {
     const src = readFileSync(file, "utf8");
     assert.doesNotMatch(src, /dangerouslySetInnerHTML|innerHTML|appendChild|[☰✕🔒🌙☀️🏆⚠⏱🥏📅📍✅]/, file);
   }
+});
+
+test("blogStoryHref only allows safe relative Club Blog story links", async () => {
+  const { blogStoryHref } = await import("../src/members-app/messages-panel.js");
+  assert.equal(blogStoryHref("/gvdg-blog.html#story/casual-abc123"), "/gvdg-blog.html#story/casual-abc123");
+  assert.equal(blogStoryHref("/gvdg-blog.html#story/event-1049"), "/gvdg-blog.html#story/event-1049");
+  assert.equal(blogStoryHref("https://evil.example/gvdg-blog.html#story/x"), null);
+  assert.equal(blogStoryHref("/gvdg-blog.html#story/a\\b"), null);
+  assert.equal(blogStoryHref("/gvdg-members.html#events"), null);
+  assert.equal(blogStoryHref("/gvdg-blog.html#story/<script>"), null);
 });

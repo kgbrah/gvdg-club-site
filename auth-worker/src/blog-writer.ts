@@ -3,7 +3,7 @@ import type { ChatMessage } from "./assistant.js";
 import type { PdgaStats } from "./pdga-types.js";
 import type { PlayTotals } from "./play-stats.js";
 
-export type BlogCategory = "tournament" | "league_round" | "ryder_cup" | "league_recap";
+export type BlogCategory = "tournament" | "league_round" | "ryder_cup" | "league_recap" | "casual_round";
 
 export interface BlogHighlight {
   label: string;
@@ -75,6 +75,34 @@ export interface LeagueBlogInput {
     current_place?: number;
   }>;
   teamStandings?: Array<{ team: string; wins?: number; losses?: number; ties?: number; points?: number }>;
+}
+
+export interface CasualBlogInput {
+  round: {
+    code: string;
+    date: string;
+    courseName?: string | null;
+    layoutName?: string | null;
+    groupFormat?: string | null;
+    scoringStyle?: string | null;
+    holeCount?: number | null;
+  };
+  results: Array<{
+    name: string;
+    member_id?: string | null;
+    place?: number | null;
+    total?: number | null;
+    to_par?: number | null;
+    match_result?: string | null;
+    breakdown?: {
+      aces?: number;
+      eagles?: number;
+      birdies?: number;
+      pars?: number;
+      bogeys?: number;
+      doubles_plus?: number;
+    } | null;
+  }>;
 }
 
 export interface MemberClubProfile {
@@ -191,7 +219,7 @@ export function parseScoutingJson(raw: string): GeneratedScouting | null {
   return { headline, writeup, recommendations };
 }
 
-function sortedResults(rows: EventBlogInput["results"]) {
+function sortedResults<T extends EventBlogInput["results"][number]>(rows: T[]): T[] {
   return [...rows].sort((a, b) => {
     const pa = Number.isFinite(Number(a.place)) && Number(a.place) > 0 ? Number(a.place) : Infinity;
     const pb = Number.isFinite(Number(b.place)) && Number(b.place) > 0 ? Number(b.place) : Infinity;
@@ -425,6 +453,136 @@ export function fallbackLeagueArticle(input: LeagueBlogInput): GeneratedArticle 
       `Across ${input.events.length} recorded round${input.events.length === 1 ? "" : "s"}, the ${season} ${input.league.name} series has produced consistent local competition for Greenville Disc Golf Club players.${teamLine}`,
       top.length ? `At the top of the table: ${topLine}.` : topLine + ".",
       `Every round result and standings snapshot is tracked inside the GVDG events archive.`,
+    ].join("\n\n"),
+  };
+}
+
+export function buildCasualHighlights(input: CasualBlogInput): BlogHighlight[] {
+  const sorted = sortedResults(input.results);
+  const out: BlogHighlight[] = [];
+  if (sorted.length === 1) {
+    const solo = sorted[0]!;
+    out.push({ label: "Player", value: solo.name });
+    const score = describeResultScore(solo);
+    if (score) out.push({ label: "Score", value: score });
+    out.push({ label: "Card", value: "Solo round" });
+  } else if (sorted.length > 1) {
+    const winner = sorted[0]!;
+    out.push({ label: "Low Round", value: winner.name });
+    const score = describeResultScore(winner);
+    if (score) out.push({ label: input.round.scoringStyle === "matchplay" ? "Result" : "Score", value: score });
+    out.push({ label: "Card", value: `${sorted.length} players` });
+  }
+  if (input.round.courseName) {
+    out.push({
+      label: "Course",
+      value: input.round.layoutName ? `${input.round.courseName} (${input.round.layoutName})` : input.round.courseName,
+    });
+  }
+  const aces = input.results.reduce((sum, r) => sum + (Number(r.breakdown?.aces) || 0), 0);
+  const birdies = input.results.reduce((sum, r) => sum + (Number(r.breakdown?.birdies) || 0), 0);
+  if (aces > 0) out.push({ label: aces === 1 ? "Ace" : "Aces", value: String(aces) });
+  else if (birdies > 0) out.push({ label: "Card Birdies", value: String(birdies) });
+  return out.slice(0, 5);
+}
+
+export function buildCasualBlogPrompt(input: CasualBlogInput): ChatMessage[] {
+  const sorted = sortedResults(input.results);
+  const facts = {
+    category: "casual_round",
+    round: {
+      date: input.round.date,
+      course: input.round.courseName || "local course",
+      layout: input.round.layoutName || null,
+      format: input.round.groupFormat || "singles",
+      style: input.round.scoringStyle || "stroke",
+      holes: input.round.holeCount ?? null,
+    },
+    cardSize: sorted.length,
+    players: sorted.slice(0, 8).map((r) => ({
+      place: r.place ?? null,
+      name: r.name,
+      score: describeResultScore(r) || null,
+      total: r.total ?? null,
+      toPar: r.to_par ?? null,
+      matchStatus: parseMatchSummary(r.match_result)?.status || null,
+      aces: Number(r.breakdown?.aces) || 0,
+      eagles: Number(r.breakdown?.eagles) || 0,
+      birdies: Number(r.breakdown?.birdies) || 0,
+      pars: Number(r.breakdown?.pars) || 0,
+      bogeys: Number(r.breakdown?.bogeys) || 0,
+      doublesPlus: Number(r.breakdown?.doubles_plus) || 0,
+    })),
+  };
+  return [
+    {
+      role: "system",
+      content: [
+        "You are the friendly beat sports reporter for the Greenville Disc Golf Club (GVDG) in Greenville, North Carolina.",
+        "Write an upbeat, crisp AP-style mini-recap of a casual round completed in the club scoring app.",
+        "Mention the players on the card by name using the real scores and birdie/ace highlights provided.",
+        "STRICT ACCURACY: Use ONLY facts explicitly present in the JSON payload. NEVER invent weather, hole numbers, shots, discs, quotes, putts, scores, margins, or players not in the JSON.",
+        "Write in past tense as if posting a quick clubhouse recap after the round.",
+        "Respond with STRICT JSON only (no markdown fences, no commentary): {\"headline\": string, \"dek\": string, \"body\": string}.",
+        "headline: punchy sports headline (<= 90 chars). dek: one-sentence subhead (<= 150 chars). body: 2 short paragraphs separated by \\n\\n (100-170 words total). No emojis.",
+      ].join(" "),
+    },
+    { role: "user", content: JSON.stringify(facts) },
+  ];
+}
+
+export function fallbackCasualArticle(input: CasualBlogInput): GeneratedArticle {
+  const course = input.round.courseName || "Greenville";
+  const layoutNote = input.round.layoutName ? ` (${input.round.layoutName})` : "";
+  const sorted = sortedResults(input.results);
+  const leader = sorted[0];
+
+  if (!leader) {
+    return {
+      headline: `Casual Round Completed at ${course}`.slice(0, 110),
+      dek: `A casual round wrapped on ${input.round.date} at ${course}${layoutNote}.`,
+      body: `A casual card wrapped up on ${input.round.date} at ${course}${layoutNote}.\n\nScores are saved in the Greenville Disc Golf Club round archive.`,
+    };
+  }
+
+  const leaderScore = describeResultScore(leader);
+  const totalBirdies = input.results.reduce((sum, r) => sum + (Number(r.breakdown?.birdies) || 0), 0);
+  const totalAces = input.results.reduce((sum, r) => sum + (Number(r.breakdown?.aces) || 0), 0);
+  const highlights: string[] = [];
+  if (totalAces > 0) highlights.push(`${totalAces} ace${totalAces === 1 ? "" : "s"}`);
+  if (totalBirdies > 0) highlights.push(`${totalBirdies} birdie${totalBirdies === 1 ? "" : "s"}`);
+  const highlightSentence = highlights.length ? ` The card tallied ${highlights.join(" and ")}.` : "";
+
+  if (sorted.length === 1) {
+    const scoreText = leaderScore ? ` with a ${leaderScore}` : "";
+    return {
+      headline: `${leader.name} Cards ${leaderScore || "Round"} at ${course}`.slice(0, 110),
+      dek: `${leader.name} logged a casual solo round at ${course}${layoutNote} on ${input.round.date}.`,
+      body: [
+        `${leader.name} completed a casual solo round at ${course}${layoutNote} on ${input.round.date}${scoreText}.${highlightSentence}`,
+        `The round scorecard is archived in the Greenville Disc Golf Club app.`,
+      ].join("\n\n"),
+    };
+  }
+
+  const runnerUp = sorted[1];
+  const margin = leader.total != null && runnerUp?.total != null ? Number(runnerUp.total) - Number(leader.total) : null;
+  const finishNote = margin === 0
+    ? `tying ${runnerUp!.name} at the top`
+    : margin != null && margin > 0
+      ? `edging ${runnerUp!.name} by ${margin} stroke${margin === 1 ? "" : "s"}`
+      : runnerUp ? `ahead of ${runnerUp.name}` : "";
+  const scorecardLine = sorted
+    .slice(0, 6)
+    .map((r) => `${r.name}${describeResultScore(r) ? ` (${describeResultScore(r)})` : ""}`)
+    .join(", ");
+
+  return {
+    headline: `${leader.name} Leads Casual Card at ${course}${leader.to_par != null ? ` (${formatToPar(leader.to_par)})` : ""}`.slice(0, 110),
+    dek: `${leader.name} paced a ${sorted.length}-player casual round at ${course}${layoutNote} on ${input.round.date}.`,
+    body: [
+      `${leader.name} topped a ${sorted.length}-player casual card at ${course}${layoutNote} on ${input.round.date}${leaderScore ? `, turning in ${leaderScore}` : ""}${finishNote ? ` and ${finishNote}` : ""}.${highlightSentence}`,
+      `Final card: ${scorecardLine}.`,
     ].join("\n\n"),
   };
 }

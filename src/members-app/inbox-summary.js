@@ -4,7 +4,7 @@ import { requestJson } from "./api.js";
 
 const listeners = new Set();
 const NO_LOST_FOUND = { waiting: 0, recent: [] };
-let cache = { token: "", at: 0, unread: 0, unseen: 0, market: 0, lostFound: NO_LOST_FOUND, pending: null };
+let cache = { token: "", at: 0, unread: 0, unseen: 0, blogMentions: 0, market: 0, lostFound: NO_LOST_FOUND, pending: null };
 
 // Lost & Found rides along the same request: what waits on the member and the latest returns (for Home).
 function lostFoundOf(value) {
@@ -36,6 +36,7 @@ export function refreshInbox(token, force = false) {
       at: Date.now(),
       unread: Number(data?.unread) || 0,
       unseen: Number(data?.unseen) || 0,
+      blogMentions: Number(data?.blogMentions) || 0,
       market: Number(data?.market) || 0,
       lostFound: lostFoundOf(data?.lostFound),
     });
@@ -91,15 +92,15 @@ function syncSharedPolling(token) {
 export function useInboxSummary(token) {
   const [summary, setSummary] = React.useState(() => (
     cache.token === token
-      ? { unread: cache.unread, unseen: cache.unseen, market: cache.market, lostFound: cache.lostFound }
-      : { unread: 0, unseen: 0, market: 0, lostFound: NO_LOST_FOUND }
+      ? { unread: cache.unread, unseen: cache.unseen, blogMentions: cache.blogMentions || 0, market: cache.market, lostFound: cache.lostFound }
+      : { unread: 0, unseen: 0, blogMentions: 0, market: 0, lostFound: NO_LOST_FOUND }
   ));
 
   React.useEffect(() => {
     if (!token) return undefined;
     let live = true;
     const apply = (next) => {
-      if (live && next.token === token) setSummary({ unread: next.unread, unseen: next.unseen, market: next.market || 0, lostFound: next.lostFound || NO_LOST_FOUND });
+      if (live && next.token === token) setSummary({ unread: next.unread, unseen: next.unseen, blogMentions: next.blogMentions || 0, market: next.market || 0, lostFound: next.lostFound || NO_LOST_FOUND });
     };
     listeners.add(apply);
     syncSharedPolling(token);
@@ -112,7 +113,11 @@ export function useInboxSummary(token) {
   }, [token]);
 
   return {
-    unread: summary.unread, unseen: summary.unseen, market: summary.market || 0, lostFound: summary.lostFound || NO_LOST_FOUND,
+    unread: summary.unread,
+    unseen: summary.unseen,
+    blogMentions: summary.blogMentions || 0,
+    market: summary.market || 0,
+    lostFound: summary.lostFound || NO_LOST_FOUND,
     total: summary.unread + summary.unseen,
   };
 }

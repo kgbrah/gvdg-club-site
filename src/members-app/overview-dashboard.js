@@ -39,6 +39,7 @@ const LiveScoringPanel = lazyPanel(activityPanels, "LiveScoringPanel");
 const WalletPanel = lazyPanel(activityPanels, "WalletPanel");
 const FirstUseGuide = lazyPanel(() => import("./first-use-guide.js"), "FirstUseGuide");
 const AnnouncementsHomeCard = lazyPanel(() => import("./announcements-home-card.js"), "AnnouncementsHomeCard");
+const BlogMentionsCard = lazyPanel(() => import("./blog-mentions-card.js"), "BlogMentionsCard");
 const PlayStatsPanel = lazyPanel(() => import("./play-stats-panel.js"), "PlayStatsPanel");
 const OnDemandPdgaLiveDrawer = lazyPanel(() => import("../shared/pdga-live-panel.js"), "OnDemandPdgaLiveDrawer");
 const BagTagPanel = lazyPanel(() => import("./bag-tag-panel.js"), "BagTagPanel");
@@ -471,6 +472,7 @@ export function MemberOverviewDashboard() {
       ]),
     ]),
     h(React.Suspense, { fallback: null, key: "announcements" }, h(AnnouncementsHomeCard, { token })),
+    h(React.Suspense, { fallback: null, key: "blog-mentions" }, h(BlogMentionsCard, { token })),
     h(React.Suspense, { fallback: null, key: "workdays" }, h(WorkdaysHomeCard, { token })),
     h(HomeJobs, {
       events: registration.state.events,

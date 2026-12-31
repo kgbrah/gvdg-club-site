@@ -250,7 +250,7 @@ export function AdminAnnouncementsPanel() {
     ]),
     h("section", { className: "admin-surface admin-form admin-blog-backfill", key: "blog-backfill", "aria-label": "Club Blog AI Recaps" }, [
       h("h2", { className: "al-h", key: "heading" }, "Club Blog AI Recaps"),
-      h("p", { className: "al-note", key: "sub" }, "Generate backdated sports-desk recaps for finalized club events and leagues that do not have a blog story yet."),
+      h("p", { className: "al-note", key: "sub" }, "Generate backdated sports-desk recaps for finalized club events, leagues, and casual rounds that do not have a blog story yet."),
       backfillNote ? h("p", { className: "al-note", key: "status", role: "status" }, backfillNote) : null,
       h("div", { className: "admin-announcement-actions", key: "actions" }, [
         h("button", {

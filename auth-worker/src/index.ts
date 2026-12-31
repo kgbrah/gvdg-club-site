@@ -343,7 +343,7 @@ export default {
               console.error(JSON.stringify({ message: "udisc_league_refresh_failed", cron: controller.cron, error: error instanceof Error ? error.stack : String(error) }));
             }
             try {
-              const blogFill = await backfillMissingBlogPosts(env, { batch: 2, useAi: true });
+              const blogFill = await backfillMissingBlogPosts(env, { batch: 2, useAi: true, includeCasual: true, notifyRecentCasual: true, ctx });
               if (blogFill.generated) console.log(JSON.stringify({ message: "club_blog_backfill", ...blogFill }));
             } catch (error) {
               console.error(JSON.stringify({ message: "club_blog_backfill_failed", error: error instanceof Error ? error.message : String(error) }));
