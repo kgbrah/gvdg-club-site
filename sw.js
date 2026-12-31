@@ -1,4 +1,4 @@
-const CACHE = "gvdg-club-v383";
+const CACHE = "gvdg-club-v384";
 // Member, public, scorer, and admin screens past initial load are content-hashed chunks. They live in their own cache,
 // which keeps the chunks of this version and the one before it, so a page that was open across an update
 // can still open its screens (online or offline) after their files are gone from the server.
@@ -377,9 +377,14 @@ self.addEventListener("fetch", (event) => {
       // HTML cache-busters must also work on the first offline scorer visit:
       // install precaches the canonical bundle before any ?v= URL is opened.
       const asset = url.pathname.slice(1);
-      if (ASSETS.includes(asset) && [...url.searchParams.keys()].every((key) => key === "v")) {
-        const installed = await caches.match(asset);
-        if (installed && rightType(installed, url)) return installed;
+      if ([...url.searchParams.keys()].every((key) => key === "v")) {
+        if (ASSETS.includes(asset)) {
+          const installed = await caches.match(asset);
+          if (installed && rightType(installed, url)) return installed;
+        } else if (/\.css$/i.test(url.pathname)) {
+          const matched = await caches.match(req, { ignoreSearch: true });
+          if (matched && rightType(matched, url)) return matched;
+        }
       }
       return null;
     };

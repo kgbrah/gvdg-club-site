@@ -61,12 +61,16 @@ export function LazyGroup({ panels, children }) {
 }
 
 function useLoaded(panels) {
+  const panelsRef = React.useRef(panels);
+  React.useLayoutEffect(() => {
+    panelsRef.current = panels;
+  }, [panels]);
   const done = panels.every((panel) => panel.loaded());
   const [state, setState] = React.useState({ attempt: 0, failed: false });
   React.useEffect(() => {
     if (done || state.failed) return undefined;
     let live = true;
-    Promise.all(panels.map((panel) => panel.preload())).then(
+    Promise.all(panelsRef.current.map((panel) => panel.preload())).then(
       () => { if (live) setState((current) => ({ ...current })); },
       () => {
         if (!live) return;
@@ -75,7 +79,6 @@ function useLoaded(panels) {
       },
     );
     return () => { live = false; };
-    // The panel list is fixed per call site, so it is not a dependency; a retry bumps the attempt.
   }, [done, state.failed, state.attempt]);
   if (done) return { status: "ready" };
   if (!state.failed) return { status: "loading" };

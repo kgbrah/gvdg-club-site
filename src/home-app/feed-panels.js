@@ -126,30 +126,48 @@ function TournamentItem({ tournament, visible }) {
   ]);
 }
 
-export function HomeEventsFeed() {
-  const [state, setState] = React.useState({ status: "loading", events: [] });
-  const [expanded, setExpanded] = React.useState(false);
+const HOME_EVENTS_LOADING = { status: "loading", events: [] };
+const homeEventsStore = {
+  state: HOME_EVENTS_LOADING,
+  started: false,
+  listeners: new Set(),
+};
 
-  React.useEffect(() => {
-    let active = true;
-    async function load() {
-      try {
-        const response = await fetch(`${EVENT_FEED_URL}&_cb=${Date.now()}`);
-        if (!response.ok) throw new Error("feed_error");
-        const events = parseHomepageEventCsv(await response.text())
-          .filter((event) => !isClubEvent(event))
-          .filter((event) => !parseHomepageEventDate(event.date).isPast)
-          .sort((a, b) => parseHomepageEventDate(a.date).dateObj - parseHomepageEventDate(b.date).dateObj);
-        if (active) setState({ status: events.length ? "ready" : "empty", events });
-      } catch (error) {
-        if (active) setState({ status: "error", events: [] });
-      }
-    }
-    load();
-    return () => {
-      active = false;
-    };
-  }, []);
+function startHomeEventsLoad() {
+  if (homeEventsStore.started || typeof globalThis.fetch !== "function") return;
+  homeEventsStore.started = true;
+  fetch(`${EVENT_FEED_URL}&_cb=${Date.now()}`)
+    .then(async (response) => {
+      if (!response.ok) throw new Error("feed_error");
+      const events = parseHomepageEventCsv(await response.text())
+        .filter((event) => !isClubEvent(event))
+        .filter((event) => !parseHomepageEventDate(event.date).isPast)
+        .sort((a, b) => parseHomepageEventDate(a.date).dateObj - parseHomepageEventDate(b.date).dateObj);
+      homeEventsStore.state = { status: events.length ? "ready" : "empty", events };
+    })
+    .catch(() => {
+      homeEventsStore.state = { status: "error", events: [] };
+    })
+    .finally(() => {
+      homeEventsStore.listeners.forEach((listener) => listener());
+    });
+}
+
+function subscribeHomeEvents(listener) {
+  homeEventsStore.listeners.add(listener);
+  startHomeEventsLoad();
+  return () => {
+    homeEventsStore.listeners.delete(listener);
+  };
+}
+
+export function HomeEventsFeed() {
+  const state = React.useSyncExternalStore(
+    subscribeHomeEvents,
+    () => homeEventsStore.state,
+    () => HOME_EVENTS_LOADING,
+  );
+  const [expanded, setExpanded] = React.useState(false);
 
   if (state.status === "loading") {
     return h("div", { "data-react-home-events": "loading" }, h("div", { className: "event-list" }, loading("event-loading", "spinner", "Loading events.")));

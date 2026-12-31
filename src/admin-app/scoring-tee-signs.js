@@ -2,6 +2,7 @@ import React from "react";
 
 import { HoleMap } from "../shared/hole-map.js";
 import { TeeSignSvg } from "../shared/tee-sign-svg.js";
+import { useAuthBlobImage } from "../shared/auth-image-store.js";
 import { parseLayoutHoles } from "./scoring-model.js";
 
 const h = React.createElement;
@@ -27,27 +28,8 @@ function holeData(layouts, layoutId) {
 }
 
 function CandidatePhoto({ authBase, signId, token }) {
-  const [src, setSrc] = React.useState("");
-
-  React.useEffect(() => {
-    let alive = true;
-    let objectUrl = "";
-    setSrc("");
-    if (!authBase || !signId) return undefined;
-    fetch(`${authBase}/tee-signs/${encodeURIComponent(signId)}/image`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    }).then((response) => response.ok ? response.blob() : null)
-      .then((blob) => {
-        if (!blob || !alive) return;
-        objectUrl = URL.createObjectURL(blob);
-        setSrc(objectUrl);
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [authBase, signId, token]);
+  const url = authBase && signId ? `${authBase}/tee-signs/${encodeURIComponent(signId)}/image` : "";
+  const src = useAuthBlobImage(url, token);
 
   return h("img", {
     alt: "Candidate tee sign",

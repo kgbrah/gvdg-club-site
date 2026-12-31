@@ -54,75 +54,153 @@ async function favoriteRequest(token, signal, courseId = "", method = "GET") {
   return response.json();
 }
 
-export function useCourseFavorites() {
-  const [identity, setIdentity] = React.useState(favoriteIdentity);
-  const { token, owner } = identity;
-  const [state, setState] = React.useState(() => ({ owner, ids: readFavoriteCache(owner), loading: Boolean(token), error: "" }));
-  const pending = React.useRef(null);
-  const [busy, setBusy] = React.useState("");
-  React.useEffect(() => {
-    const refresh = () => setIdentity(favoriteIdentity());
-    window.addEventListener("storage", refresh);
-    window.addEventListener(SCORE_AUTH_EVENT, refresh);
-    window.addEventListener("online", refresh);
-    return () => {
-      window.removeEventListener("storage", refresh);
-      window.removeEventListener(SCORE_AUTH_EVENT, refresh);
-      window.removeEventListener("online", refresh);
-    };
-  }, []);
-  React.useEffect(() => {
-    pending.current?.abort();
-    pending.current = null;
-    setBusy("");
-    setState({ owner, ids: readFavoriteCache(owner), loading: Boolean(token), error: "" });
-    if (!owner || !token) return undefined;
-    const controller = new AbortController();
-    favoriteRequest(token, controller.signal).then((response) => {
-      if (controller.signal.aborted) return;
-      const favorites = ids(response.courseIds);
-      writeFavoriteCache(owner, favorites);
-      setState({ owner, ids: favorites, loading: false, error: "" });
-    }).catch(() => {
-      if (!controller.signal.aborted) setState({ owner, ids: readFavoriteCache(owner), loading: false, error: "Could not refresh account favorites." });
-    });
-    return () => {
-      controller.abort();
-      pending.current?.abort();
-    };
-  }, [identity, owner, token]);
-  const favorites = state.owner === owner ? state.ids : new Set();
-  async function toggle(courseId) {
-    const id = String(courseId);
-    if (!owner || pending.current || state.loading || !ids([id]).size) return;
-    const favorite = !favorites.has(id);
-    const next = new Set(favorites);
-    if (favorite) next.add(id);
-    else next.delete(id);
-    if (!token) {
-      if (!writeFavoriteCache(owner, next)) {
-        setState({ owner, ids: favorites, loading: false, error: "Could not save favorites on this device." });
-        return;
-      }
-      setState({ owner, ids: next, loading: false, error: "" });
+const EMPTY_FAVORITE_IDS = new Set();
+const favoritesStore = {
+  token: null,
+  owner: null,
+  ids: EMPTY_FAVORITE_IDS,
+  loading: false,
+  error: "",
+  busy: "",
+  snapshot: { token: null, owner: null, ids: EMPTY_FAVORITE_IDS, loading: false, error: "", busy: "" },
+  listeners: new Set(),
+  refreshController: null,
+  toggleController: null,
+  eventsInstalled: false,
+};
+
+function emitFavorites() {
+  favoritesStore.snapshot = {
+    token: favoritesStore.token,
+    owner: favoritesStore.owner,
+    ids: favoritesStore.ids,
+    loading: favoritesStore.loading,
+    error: favoritesStore.error,
+    busy: favoritesStore.busy,
+  };
+  favoritesStore.listeners.forEach((listener) => listener());
+}
+
+function syncFavoritesIdentity() {
+  favoritesStore.refreshController?.abort();
+  favoritesStore.refreshController = null;
+  favoritesStore.toggleController?.abort();
+  favoritesStore.toggleController = null;
+  const { token, owner } = favoriteIdentity();
+  favoritesStore.token = token;
+  favoritesStore.owner = owner;
+  favoritesStore.busy = "";
+  favoritesStore.ids = readFavoriteCache(owner);
+  favoritesStore.loading = Boolean(owner && token);
+  favoritesStore.error = "";
+  emitFavorites();
+  if (!owner || !token) return;
+  const controller = new AbortController();
+  favoritesStore.refreshController = controller;
+  favoriteRequest(token, controller.signal).then((response) => {
+    if (controller.signal.aborted || favoritesStore.owner !== owner || favoritesStore.token !== token) return;
+    const favorites = ids(response.courseIds);
+    writeFavoriteCache(owner, favorites);
+    favoritesStore.ids = favorites;
+    favoritesStore.loading = false;
+    favoritesStore.error = "";
+    emitFavorites();
+  }).catch(() => {
+    if (controller.signal.aborted || favoritesStore.owner !== owner || favoritesStore.token !== token) return;
+    favoritesStore.ids = readFavoriteCache(owner);
+    favoritesStore.loading = false;
+    favoritesStore.error = "Could not refresh account favorites.";
+    emitFavorites();
+  }).finally(() => {
+    if (favoritesStore.refreshController === controller) favoritesStore.refreshController = null;
+  });
+}
+
+function ensureFavoritesEvents() {
+  if (favoritesStore.eventsInstalled || typeof window === "undefined") return;
+  favoritesStore.eventsInstalled = true;
+  window.addEventListener("storage", syncFavoritesIdentity);
+  window.addEventListener(SCORE_AUTH_EVENT, syncFavoritesIdentity);
+  window.addEventListener("online", syncFavoritesIdentity);
+}
+
+function subscribeFavorites(listener) {
+  ensureFavoritesEvents();
+  const first = favoritesStore.listeners.size === 0;
+  favoritesStore.listeners.add(listener);
+  if (first) syncFavoritesIdentity();
+  return () => {
+    favoritesStore.listeners.delete(listener);
+    if (!favoritesStore.listeners.size) {
+      favoritesStore.refreshController?.abort();
+      favoritesStore.refreshController = null;
+      favoritesStore.toggleController?.abort();
+      favoritesStore.toggleController = null;
+    }
+  };
+}
+
+const SERVER_FAVORITES_SNAPSHOT = favoritesStore.snapshot;
+
+async function toggleFavoriteCourse(courseId) {
+  const { owner, token, loading, ids: currentIds } = favoritesStore;
+  const id = String(courseId);
+  if (!owner || favoritesStore.toggleController || loading || !ids([id]).size) return;
+  const favorite = !currentIds.has(id);
+  const next = new Set(currentIds);
+  if (favorite) next.add(id);
+  else next.delete(id);
+  if (!token) {
+    if (!writeFavoriteCache(owner, next)) {
+      favoritesStore.loading = false;
+      favoritesStore.error = "Could not save favorites on this device.";
+      emitFavorites();
       return;
     }
-    const controller = new AbortController();
-    pending.current = controller;
-    setBusy(id);
-    try {
-      await favoriteRequest(token, controller.signal, id, favorite ? "PUT" : "DELETE");
-      if (controller.signal.aborted) return;
-      writeFavoriteCache(owner, next);
-      setState({ owner, ids: next, loading: false, error: "" });
-    } catch {
-      if (!controller.signal.aborted) setState({ owner, ids: favorites, loading: false, error: "Could not change account favorites. Try again when connected." });
-    } finally {
-      if (pending.current === controller) {
-        pending.current = null;
-        if (!controller.signal.aborted) setBusy("");
-      }
+    favoritesStore.ids = next;
+    favoritesStore.loading = false;
+    favoritesStore.error = "";
+    emitFavorites();
+    return;
+  }
+  const controller = new AbortController();
+  favoritesStore.toggleController = controller;
+  favoritesStore.busy = id;
+  emitFavorites();
+  try {
+    await favoriteRequest(token, controller.signal, id, favorite ? "PUT" : "DELETE");
+    if (controller.signal.aborted) return;
+    writeFavoriteCache(owner, next);
+    favoritesStore.ids = next;
+    favoritesStore.loading = false;
+    favoritesStore.error = "";
+  } catch {
+    if (!controller.signal.aborted) {
+      favoritesStore.ids = currentIds;
+      favoritesStore.loading = false;
+      favoritesStore.error = "Could not change account favorites. Try again when connected.";
+    }
+  } finally {
+    if (favoritesStore.toggleController === controller) {
+      favoritesStore.toggleController = null;
+      favoritesStore.busy = "";
+      emitFavorites();
     }
   }
-  return { available: Boolean(owner), favorites, toggle, busy, loading: state.owner !== owner || state.loading, error: state.owner === owner ? state.error : "" };
+}
+
+export function useCourseFavorites() {
+  const state = React.useSyncExternalStore(
+    subscribeFavorites,
+    () => favoritesStore.snapshot,
+    () => SERVER_FAVORITES_SNAPSHOT,
+  );
+  return {
+    available: Boolean(state.owner),
+    favorites: state.ids,
+    toggle: toggleFavoriteCourse,
+    busy: state.busy,
+    loading: state.loading,
+    error: state.error,
+  };
 }

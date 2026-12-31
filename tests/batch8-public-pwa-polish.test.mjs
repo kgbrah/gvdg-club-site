@@ -42,21 +42,37 @@ class MemoryCaches {
     const map = this.stores.get(name);
     const keyOf = (req) => new URL(typeof req === "string" ? req : req.url, ORIGIN + "/").href;
     return {
-      async match(req) {
-        const res = map.get(keyOf(req));
-        return res ? (res.clone ? res.clone() : res) : null;
+      async match(req, opts) {
+        const key = keyOf(req);
+        if (map.has(key)) {
+          const res = map.get(key);
+          return res ? (res.clone ? res.clone() : res) : null;
+        }
+        if (opts?.ignoreSearch) {
+          const target = key.split("?")[0];
+          for (const [entryKey, res] of map.entries()) {
+            if (entryKey.split("?")[0] === target) return res ? (res.clone ? res.clone() : res) : null;
+          }
+        }
+        return null;
       },
       async put(req, res) { map.set(keyOf(req), res); },
       async delete(req) { return map.delete(keyOf(req)); },
       async keys() { return [...map.keys()].map((url) => ({ url })); },
     };
   }
-  async match(req) {
+  async match(req, opts) {
     const url = new URL(typeof req === "string" ? req : req.url, ORIGIN + "/").href;
+    const target = opts?.ignoreSearch ? url.split("?")[0] : url;
     for (const map of this.stores.values()) {
       if (map.has(url)) {
         const res = map.get(url);
         return res.clone ? res.clone() : res;
+      }
+      if (opts?.ignoreSearch) {
+        for (const [entryKey, res] of map.entries()) {
+          if (entryKey.split("?")[0] === target) return res.clone ? res.clone() : res;
+        }
       }
     }
     return undefined;
@@ -396,4 +412,49 @@ test("Batch 8 PWA, cache-header, widget, and hero accessibility invariants hold 
 
   const clubContent = fs.readFileSync(path.join(ROOT, "src/public-app/events-club-content-app.js"), "utf8");
   assert.match(clubContent, /role:\s*"progressbar"/);
+});
+
+test("sw.js caches visited extracted public CSS, rejects HTML/5xx, and serves across ?v= changes offline", async () => {
+  const cssFiles = [
+    "events-page.css",
+    "blog-page.css",
+    "ryder-cup-page.css",
+    "pro-shop-page.css",
+    "lost-found-page.css",
+    "scoring-app.css",
+  ];
+  for (const name of cssFiles) {
+    const caches = new MemoryCaches();
+    const v1Url = `${ORIGIN}/${name}?v=1`;
+    const v2Url = `${ORIGIN}/${name}?v=2`;
+    const body = `/* ${name} */ body { color: var(--text-primary); }`;
+    const w1 = bootWorker(caches, {
+      files: new Map([[v1Url, { status: 200, type: "text/css; charset=utf-8", body }]]),
+    });
+    const liveRes = await w1.respondFetch(v1Url);
+    assert.equal(liveRes.status, 200);
+    for (let i = 0; i < 20 && !(await caches.match(v1Url)); i += 1) {
+      await new Promise((r) => setImmediate(r));
+    }
+    assert.ok(await caches.match(v1Url), `${name} cached`);
+
+    // HTML fallback or 503 for a new ?v= query must still fall back to the cached CSS copy.
+    const w2 = bootWorker(caches, {
+      files: new Map([[v2Url, { status: 200, type: "text/html; charset=utf-8", body: "<!doctype html>" }]]),
+    });
+    const fallbackHtml = await w2.respondFetch(v2Url);
+    assert.equal(await fallbackHtml.text(), body, `${name} falls back across ?v= on HTML`);
+
+    const w3 = bootWorker(caches, {
+      files: new Map([[v2Url, { status: 503, type: "text/plain", body: "error" }]]),
+    });
+    const fallback503 = await w3.respondFetch(v2Url);
+    assert.equal(await fallback503.text(), body, `${name} falls back across ?v= on 503`);
+
+    // Without a cached copy, HTML returned for CSS must fail cleanly as Response.error().
+    const wEmpty = bootWorker(new MemoryCaches(), {
+      files: new Map([[v2Url, { status: 200, type: "text/html; charset=utf-8", body: "<!doctype html>" }]]),
+    });
+    assert.equal((await wEmpty.respondFetch(v2Url)).type, "error", `${name} rejects uncached HTML`);
+  }
 });

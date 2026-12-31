@@ -60,7 +60,9 @@ test('admin tee-sign review queue is rendered by React from direct loader events
   assert.match(review, /id: "tsRefresh"/);
   assert.match(review, /className: "ts-review-card"/);
   assert.match(review, /className: "ts-review-row"/);
-  assert.match(review, /URL\.createObjectURL/);
-  assert.match(review, /URL\.revokeObjectURL/);
+  const imageStore = readFileSync('src/shared/auth-image-store.js', 'utf8');
+  assert.match(review, /useAuthBlobImage/);
+  assert.match(imageStore, /URL\.createObjectURL/);
+  assert.match(imageStore, /URL\.revokeObjectURL/);
   assert.doesNotMatch(review, /innerHTML|insertAdjacentHTML|replaceChildren|document\.createElement|querySelector|classList|textContent\s*=|☰|✕|🔒|🌙|☀️|🏆|⚠|⏱|—/);
 });

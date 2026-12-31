@@ -303,6 +303,12 @@ function Payment({ event, tournament, registration, token, guest, onDone, onPaym
   const [zelleBusy, setZelleBusy] = React.useState(false);
   const [error, setError] = React.useState("");
   const paypalHost = React.useRef(null);
+  const onDoneRef = React.useRef(onDone);
+  const onPaymentNoticeRef = React.useRef(onPaymentNotice);
+  React.useLayoutEffect(() => {
+    onDoneRef.current = onDone;
+    onPaymentNoticeRef.current = onPaymentNotice;
+  });
   const guestToken = guest && guest.guestToken;
   const gt = guestToken ? `&gt=${encodeURIComponent(guestToken)}` : "";
   const base = `/events/${encodeURIComponent(event.id)}/pay`;
@@ -324,21 +330,21 @@ function Payment({ event, tournament, registration, token, guest, onDone, onPaym
       if (!live || !window.paypal) return;
       window.paypal.Buttons({
         createOrder: async () => {
-          onPaymentNotice?.("");
+          onPaymentNoticeRef.current?.("");
           const result = await api(`${base}/create-order`, { method: "POST", token, body: { guestToken, donate } });
           if (!result.ok) {
             const msg = errorText(result.data);
             setError(msg);
             if (result.data?.error === "field_full" || result.data?.error === "offer_expired") {
-              onPaymentNotice?.(msg);
-              onDone();
+              onPaymentNoticeRef.current?.(msg);
+              onDoneRef.current();
             }
             throw new Error(result.data?.error || "order");
           }
           return result.data.orderId;
         },
         onApprove: async (data) => {
-          onPaymentNotice?.("");
+          onPaymentNoticeRef.current?.("");
           const result = await api(`${base}/capture`, { method: "POST", token, body: { guestToken, orderId: data.orderID } });
           if (!result.ok) {
             const msg = result.data?.error === "network"
@@ -346,12 +352,12 @@ function Payment({ event, tournament, registration, token, guest, onDone, onPaym
               : errorText(result.data);
             setError(msg);
             if (result.data?.error !== "network") {
-              onPaymentNotice?.(msg);
-              onDone();
+              onPaymentNoticeRef.current?.(msg);
+              onDoneRef.current();
             }
             return;
           }
-          onDone();
+          onDoneRef.current();
         },
         onError: () => setError("PayPal didn't finish. You haven't been charged; try again."),
       }).render(host);

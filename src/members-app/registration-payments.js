@@ -137,13 +137,19 @@ export function PayPalButtons({ eventId, token, paymentsConfig, onReload }) {
   const [fallback, setFallback] = React.useState("");
   const hostKey = `${paymentsConfig?.clientId || "paypal-disabled"}:${eventId || "event"}`;
 
+  const paymentsConfigRef = React.useRef(paymentsConfig);
+  React.useLayoutEffect(() => {
+    paymentsConfigRef.current = paymentsConfig;
+  });
+  const paypalClientId = paymentsConfig?.clientId;
+  const paypalEnabled = paymentsConfig?.enabled;
   React.useEffect(() => {
     const host = hostRef.current;
-    if (!host || !paymentsConfig?.enabled) return undefined;
+    if (!host || !paypalEnabled) return undefined;
     let active = true;
     let buttons = null;
     setFallback("");
-    loadPaypalSdk(paymentsConfig)
+    loadPaypalSdk(paymentsConfigRef.current)
       .then(() => {
         if (!active || !window.paypal) return;
         buttons = window.paypal.Buttons({
@@ -193,7 +199,7 @@ export function PayPalButtons({ eventId, token, paymentsConfig, onReload }) {
         buttons.close().catch(() => {});
       }
     };
-  }, [hostKey, paymentsConfig?.clientId, paymentsConfig?.enabled]);
+  }, [hostKey, paypalClientId, paypalEnabled]);
 
   return h("div", { className: "paypal-buttons" }, [
     fallback ? h("div", { className: "register-fee", key: "fallback", role: "status" }, fallback) : null,

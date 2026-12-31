@@ -162,12 +162,10 @@ export function ScorecardView(props) {
   const rangeNoteTitle = rangeNote ? rangeNote.title : "";
   const rangeNoteBody = rangeNote ? rangeNote.body : "";
   React.useEffect(() => {
+    if (!rangeLockOn) return undefined;
     const note = rangeNoteTitle || rangeNoteBody ? { title: rangeNoteTitle, body: rangeNoteBody } : null;
-    if (!rangeLockOn) {
-      void closeRangeLock();
-      return undefined;
-    }
     if (!note) {
+      rangePosted.current = null;
       void closeRangeLock();
       return undefined;
     }

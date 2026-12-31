@@ -3,6 +3,7 @@ import React from "react";
 import { useSettledWhileLoading } from "../shared/settled-state.js";
 
 import { adminConfirm } from "./admin-dialogs.js";
+import { useAuthBlobImage } from "../shared/auth-image-store.js";
 import { readMemberToken } from "../shared/member-session.js";
 
 const h = React.createElement;
@@ -127,32 +128,11 @@ function rowsPayload(rows) {
 }
 
 function TeeSignPhoto({ authBase, sign }) {
-  const [src, setSrc] = React.useState("");
-
-  React.useEffect(() => {
-    let alive = true;
-    let objectUrl = "";
-    setSrc("");
-    if (!authBase || !sign.id) return undefined;
-    if (sign.status === "official") {
-      setSrc(`${authBase}/tee-signs/${encodeURIComponent(sign.id)}/image`);
-      return undefined;
-    }
-    if (sign.status !== "candidate") return undefined;
-    const token = readMemberToken();
-    fetch(`${authBase}/tee-signs/${encodeURIComponent(sign.id)}/image`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    }).then((response) => response.ok ? response.blob() : null)
-      .then((blob) => {
-        if (!blob || !alive) return;
-        objectUrl = URL.createObjectURL(blob);
-        setSrc(objectUrl);
-      }).catch(() => {});
-    return () => {
-      alive = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [authBase, sign.id, sign.status]);
+  const url = authBase && sign.id ? `${authBase}/tee-signs/${encodeURIComponent(sign.id)}/image` : "";
+  const isOfficial = sign.status === "official";
+  const isCandidate = sign.status === "candidate";
+  const token = isCandidate ? readMemberToken() : "";
+  const src = useAuthBlobImage(isOfficial || isCandidate ? url : "", token, { direct: isOfficial });
 
   return h("img", {
     alt: `Tee sign for hole ${sign.holeNumber}`,

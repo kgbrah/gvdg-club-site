@@ -20,10 +20,8 @@ export function useSettledWhileLoading(state, scope) {
   const [kept, setKept] = React.useState(null);
   const scopeKey = scope == null ? "" : String(scope);
   const next = settleWhileLoading(kept, state, scopeKey);
-  React.useLayoutEffect(() => {
-    if (!next.held && (kept?.scopeKey !== scopeKey || kept?.state !== state)) {
-      setKept(next.snapshot);
-    }
-  }, [next.held, next.snapshot, kept, scopeKey, state]);
+  if (!next.held && (kept?.scopeKey !== scopeKey || kept?.state !== state)) {
+    setKept(next.snapshot);
+  }
   return next.view;
 }
