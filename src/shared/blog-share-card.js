@@ -6,6 +6,8 @@ export const BLOG_CATEGORY_LABELS = {
   ryder_cup: "Ryder Cup",
   casual_round: "Casual Round",
   league_recap: "League Recap",
+  scouting: "Player Scouting",
+  event_results: "Final Results",
 };
 
 const DEFAULT_ORIGIN = "https://gvdgclub.com";
@@ -17,9 +19,92 @@ function cleanOrigin(origin) {
 }
 
 export function blogShareUrl(post, origin = DEFAULT_ORIGIN) {
+  const base = cleanOrigin(origin);
+  if (post?.shareUrl) {
+    try {
+      const resolved = new URL(String(post.shareUrl), `${base}/`);
+      if (resolved.protocol === "http:" || resolved.protocol === "https:") return resolved.href;
+    } catch {}
+  }
   const slug = encodeURIComponent(String(post?.slug || "").trim());
-  if (!slug) return `${cleanOrigin(origin)}/gvdg-blog.html`;
-  return `${cleanOrigin(origin)}/gvdg-blog.html#story/${slug}`;
+  if (!slug) return `${base}/gvdg-blog.html`;
+  return `${base}/gvdg-blog.html#story/${slug}`;
+}
+
+function formatToParCompact(value) {
+  if (value == null || !Number.isFinite(Number(value))) return "";
+  const n = Math.round(Number(value));
+  return n === 0 ? "E" : n > 0 ? `+${n}` : String(n);
+}
+
+/** Public-safe share card payload for a member scouting report (strict allow-list: no emails, notes, or full writeup). */
+export function scoutingSharePost(report) {
+  if (!report || typeof report !== "object") return null;
+  const name = String(report.memberName || "Club Member").trim() || "Club Member";
+  const pdgaNo = report.pdgaNo != null && String(report.pdgaNo).trim() ? String(report.pdgaNo).trim() : "";
+  const headline = String(report.headline || `${name} Scouting Report`).trim();
+  const metrics = Array.isArray(report.metrics)
+    ? report.metrics
+      .filter((item) => item && item.label != null && item.value != null && String(item.label).trim() && String(item.value).trim())
+      .slice(0, 3)
+      .map((item) => ({ label: String(item.label).trim(), value: String(item.value).trim() }))
+    : [];
+  const dek = pdgaNo
+    ? `PDGA #${pdgaNo} · Personal performance & club stat snapshot`
+    : "Greenville Disc Golf Club performance snapshot";
+  const slugBase = pdgaNo ? `scouting-${pdgaNo}` : `scouting-${name}`;
+  return {
+    slug: slugBase,
+    category: "scouting",
+    headline,
+    dek,
+    highlights: metrics,
+    publishedAt: report.generatedAt ? String(report.generatedAt) : "",
+    visibility: "public",
+    footerLabel: "PDGA & Club Stats",
+    shareUrl: "gvdg-blog.html#scouting",
+  };
+}
+
+/** Public-safe share card payload for finalized event results. */
+export function eventResultsSharePost(event, course, results) {
+  if (!event || typeof event !== "object") return null;
+  const list = Array.isArray(results) ? results.filter(Boolean) : [];
+  const title = String(event.displayName || event.name || "Event Results").trim() || "Event Results";
+  const courseName = course && course.name ? String(course.name).trim() : "";
+  const fieldLabel = `${list.length} player${list.length === 1 ? "" : "s"} finished`;
+  const dek = [courseName, fieldLabel].filter(Boolean).join(" · ");
+  const putting = event.format === "putting";
+  const isWeighted = Boolean(event.weightedPutting);
+  const rankLabels = ["Winner", "2nd Place", "3rd Place"];
+  const highlights = list.slice(0, 3).map((row, idx) => {
+    const player = String(row.name || "Player").trim() || "Player";
+    let stat = "";
+    if (row.matchLabel) {
+      stat = `${player} (${row.matchLabel})`;
+    } else if (putting && row.total != null) {
+      stat = `${player} (${row.total}${isWeighted ? " pts" : ""})`;
+    } else {
+      const tp = formatToParCompact(row.to_par);
+      stat = tp ? `${player} (${tp})` : row.total != null ? `${player} (${row.total})` : player;
+    }
+    return { label: rankLabels[idx] || `#${idx + 1}`, value: stat };
+  });
+  if (list.length > 0 && list.length < 3) {
+    highlights.push({ label: "Field", value: `${list.length} player${list.length === 1 ? "" : "s"}` });
+  }
+  const eventId = event.id != null ? String(event.id).trim() : "";
+  return {
+    slug: eventId ? `results-${eventId}` : `results-${title}`,
+    category: "event_results",
+    headline: title,
+    dek,
+    highlights: highlights.slice(0, 3),
+    publishedAt: event.date ? String(event.date) : "",
+    visibility: "public",
+    footerLabel: "Official Event Results",
+    shareUrl: eventId ? `events.html#event/${encodeURIComponent(eventId)}` : "events.html",
+  };
 }
 
 export function shareCardFilename(post) {
@@ -234,7 +319,7 @@ export function renderBlogShareCanvas(post, { siteLabel = "gvdgclub.com", canvas
 
   ctx.fillStyle = muted;
   ctx.font = "600 26px Archivo, system-ui, sans-serif";
-  ctx.fillText("Sports Desk Recap", left, 922);
+  ctx.fillText(String(post?.footerLabel || "Sports Desk Recap"), left, 922);
 
   ctx.fillStyle = accent;
   ctx.font = "800 28px Archivo, system-ui, sans-serif";

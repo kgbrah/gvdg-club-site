@@ -902,73 +902,11 @@
             gap: 0.65rem;
             align-items: center;
         }
-        dialog.blog-share-dialog {
-            width: min(calc(100% - 1.5rem), 30rem);
-            max-width: 30rem;
-            margin: auto;
-            padding: 1.1rem;
-            border: 1px solid var(--border-color);
-            border-radius: 18px;
-            background: var(--bg-secondary);
-            color: var(--text-primary);
-            box-shadow: 0 18px 48px var(--card-shadow);
-            display: grid;
-            gap: 0.85rem;
-        }
-        dialog.blog-share-dialog:not([open]) {
-            display: none;
-        }
-        dialog.blog-share-dialog::backdrop {
-            background: rgba(0, 0, 0, 0.65);
-        }
-        .blog-share-head {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 0.5rem;
-        }
-        .blog-share-title {
-            margin: 0;
-            font-size: 1.1rem;
-            font-weight: 800;
-        }
-        .blog-share-close {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            min-width: 44px;
-            min-height: 44px;
-            border-radius: 10px;
-            border: 1px solid var(--border-color);
-            background: var(--bg-primary);
-            color: var(--text-primary);
-            cursor: pointer;
-        }
-        .blog-share-preview {
-            width: 100%;
-            height: auto;
-            border-radius: 12px;
-            border: 1px solid var(--border-color);
-            display: block;
-        }
-        .blog-share-actions {
+        .blog-scout-actions {
             display: flex;
             flex-wrap: wrap;
             gap: 0.5rem;
-        }
-        .blog-share-primary {
-            display: inline-flex;
             align-items: center;
-            gap: 0.35rem;
-            min-height: 44px;
-            padding: 0.45rem 0.95rem;
-            border-radius: 10px;
-            border: 1px solid var(--primary-strong);
-            background: var(--primary-strong);
-            color: white;
-            font: 700 0.86rem/1.2 'Archivo', sans-serif;
-            cursor: pointer;
-            text-decoration: none;
         }
         @media (max-width: 480px) {
             .blog-shell {

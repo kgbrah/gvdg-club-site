@@ -1,6 +1,6 @@
 import React from "react";
 import { KarmaChip } from "../shared/karma.js";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Share2 } from "lucide-react";
 
 import {
   formatClubDateTime,
@@ -27,6 +27,8 @@ import { formatEntryFeeLabel } from "../members-app/registration-utils.js";
 import { PdgaCredit, PdgaLink, pdgaEventHref } from "../shared/pdga-credit.js";
 import { PdgaLivePanel } from "./pdga-live-panel.js";
 import { buildEventJsonLd, serializeJsonLd, syncEventJsonLd } from "../shared/seo-jsonld.js";
+import { eventResultsSharePost } from "../shared/blog-share-card.js";
+import { ShareCardDialog } from "../shared/share-card-dialog.js";
 import { CourseConditionAlert } from "../shared/course-condition-alert.js";
 import { matchEventCourseCondition, useRecentCourseConditions } from "../shared/course-conditions-model.js";
 import { publicApiBase } from "./public-api.js";
@@ -244,7 +246,9 @@ function fmtBreakdown(raw) {
 }
 
 function FinalResults({ course, data, event }) {
-  const results = Array.isArray(data.finalResults) ? data.finalResults : [];
+  const [shareOpen, setShareOpen] = React.useState(false);
+  const rawResults = data.finalResults;
+  const results = Array.isArray(rawResults) ? rawResults : [];
   const loaded = data.finalResultsLoaded === true;
   const matchplay = results.some((result) => parseMatchResult(result && result.match_result));
   const putting = event && event.format === "putting";
@@ -253,9 +257,33 @@ function FinalResults({ course, data, event }) {
   const udiscCourseId = course && course.udisc_course_id;
   const addable = results.filter((result) => result && result.scorecard);
   const canExportToUdisc = Boolean(udiscDeepLink(udiscCourseId) && addable.length);
+  const sharePost = React.useMemo(() => {
+    if (!loaded || !Array.isArray(rawResults) || !rawResults.length || !event) return null;
+    const shareRows = rawResults.map((row) => {
+      const match = parseMatchResult(row && row.match_result);
+      return match ? { ...row, matchLabel: displayMatchStatus(match) } : row;
+    });
+    return eventResultsSharePost(
+      { ...event, displayName: displayEventTitle(event.name || "Event", event.league_name), weightedPutting: weighted },
+      course,
+      shareRows,
+    );
+  }, [course, event, loaded, rawResults, weighted]);
 
   return h("section", { "data-react-events-final-results": "true" }, [
-    h("h3", { className: "roster-title", key: "title" }, "Final results"),
+    h("div", { className: "final-results-head", key: "head" }, [
+      h("h3", { className: "roster-title", key: "title" }, "Final results"),
+      sharePost ? h("button", {
+        className: "event-action-btn",
+        "data-results-share-open": "true",
+        key: "share",
+        onClick: () => setShareOpen(true),
+        type: "button",
+      }, [
+        h(Share2, { "aria-hidden": "true", key: "i", size: 15 }),
+        " Share results",
+      ]) : null,
+    ]),
     !loaded
       ? h("p", { className: "lb-empty", key: "loading" }, "Loading results.")
       : !results.length
@@ -297,6 +325,14 @@ function FinalResults({ course, data, event }) {
         })),
       ])
       : null,
+    sharePost ? h(ShareCardDialog, {
+      dialogTitle: "Share results card",
+      imageAltPrefix: "Results card for",
+      key: "share-dialog",
+      onClose: () => setShareOpen(false),
+      open: shareOpen,
+      post: sharePost,
+    }) : null,
   ]);
 }
 

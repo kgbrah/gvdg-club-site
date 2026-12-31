@@ -5,6 +5,8 @@ import test from "node:test";
 import {
   blogShareUrl,
   buildBlogShareText,
+  eventResultsSharePost,
+  scoutingSharePost,
   shareCardFilename,
   wrapCanvasLines,
 } from "../src/shared/blog-share-card.js";
@@ -31,6 +33,68 @@ test("blog share helpers build safe URLs, captions, filenames, and skip private 
   assert.equal(buildBlogShareText({ ...post, visibility: "card" }, "https://gvdgclub.com"), "");
 });
 
+test("scoutingSharePost keeps strictly public-safe stats and never leaks private fields", () => {
+  const card = scoutingSharePost({
+    memberId: "m_alice",
+    memberName: "Alice Green",
+    pdgaNo: "123456",
+    headline: "Alice Green — Steady Climber",
+    email: "secret@example.com",
+    privateNote: "Internal TD note",
+    writeup: "Long narrative that should not appear on the PNG.",
+    metrics: [
+      { label: "Rating", value: "942" },
+      { label: "Wins", value: "3" },
+      { label: "Avg", value: "-4.2" },
+      { label: "Extra", value: "ignored" },
+    ],
+    generatedAt: "2026-12-30T12:00:00Z",
+  });
+  assert.equal(card.category, "scouting");
+  assert.equal(card.footerLabel, "PDGA & Club Stats");
+  assert.equal(card.highlights.length, 3);
+  assert.equal(blogShareUrl(card, "https://gvdgclub.com"), "https://gvdgclub.com/gvdg-blog.html#scouting");
+  const serialized = JSON.stringify(card) + buildBlogShareText(card, "https://gvdgclub.com");
+  assert.doesNotMatch(serialized, /secret@example\.com|Internal TD note|Long narrative/);
+  assert.match(buildBlogShareText(card, "https://gvdgclub.com"), /Player Scouting: Alice Green/);
+});
+
+test("eventResultsSharePost formats stroke, putting, matchplay, and small-field results safely", () => {
+  const stroke = eventResultsSharePost(
+    { id: 1053, name: "Hangover Classic", date: "2027-01-01", format: "stroke" },
+    { name: "West Meadowbrook" },
+    [
+      { place: 1, name: "Alice", to_par: -8, total: 46 },
+      { place: 2, name: "Bob", to_par: -5, total: 49 },
+    ],
+  );
+  assert.equal(stroke.category, "event_results");
+  assert.equal(blogShareUrl(stroke, "https://gvdgclub.com"), "https://gvdgclub.com/events.html#event/1053");
+  assert.deepEqual(stroke.highlights, [
+    { label: "Winner", value: "Alice (-8)" },
+    { label: "2nd Place", value: "Bob (-5)" },
+    { label: "Field", value: "2 players" },
+  ]);
+
+  const putting = eventResultsSharePost(
+    { id: 44, name: "Winter Putting", date: "2026-12-10", format: "putting", weightedPutting: true },
+    { name: "Pitt Street" },
+    [
+      { place: 1, name: "Cara", total: 24 },
+      { place: 2, name: "Dan", total: 21 },
+      { place: 3, name: "Eve", total: 19 },
+    ],
+  );
+  assert.equal(putting.highlights[0].value, "Cara (24 pts)");
+
+  const match = eventResultsSharePost(
+    { id: 55, name: "Match Bracket", date: "2026-11-15", format: "matchplay" },
+    { name: "Ayden Park" },
+    [{ place: 1, name: "Fin", matchLabel: "3 & 2" }],
+  );
+  assert.equal(match.highlights[0].value, "Fin (3 & 2)");
+});
+
 test("wrapCanvasLines wraps words cleanly and ellipsizes overflow at maxLines", () => {
   const ctx = { measureText: (s) => ({ width: s.length * 10 }) };
   const lines = wrapCanvasLines(ctx, "Greenville Disc Golf Club hosts an unforgettable championship weekend", 160, 2);
@@ -39,11 +103,16 @@ test("wrapCanvasLines wraps words cleanly and ellipsizes overflow at maxLines", 
   assert.ok(lines.every((l) => ctx.measureText(l).width <= 160));
 });
 
-test("blog share card modules obey repo safety, token, and glyph invariants", () => {
-  for (const file of ["src/shared/blog-share-card.js", "src/public-app/blog-app.js"]) {
+test("share card modules obey repo safety, token, and glyph invariants", () => {
+  for (const file of [
+    "src/shared/blog-share-card.js",
+    "src/shared/share-card-dialog.js",
+    "src/public-app/blog-app.js",
+    "src/public-app/events-detail-app.js",
+  ]) {
     const src = readFileSync(file, "utf8");
     assert.doesNotMatch(src, /dangerouslySetInnerHTML|innerHTML|appendChild|[☰✕🔒🌙☀️🏆⚠⏱🥏📅📍✅]/, `${file} failed invariant`);
   }
-  const css = readFileSync("blog-page.css", "utf8");
+  const css = readFileSync("public-polish.css", "utf8");
   assert.doesNotMatch(css.slice(css.indexOf("dialog.blog-share-dialog")), /#[0-9a-fA-F]{3,8}\b/, "share dialog CSS must use tokens only");
 });
