@@ -55,7 +55,7 @@ test('public React page chrome owns menu, active link, theme, and scroll state',
   assert.match(themeChrome, /localStorage\.getItem\("theme"\)/);
   assert.match(themeChrome, /localStorage\.setItem\("theme", theme\)/);
   assert.match(deploy, /home-app public-app admin-app tee-sign-preview-app members-app score-app/);
-  assert.match(sw, /const CACHE = "gvdg-club-v384"/);
+  assert.match(sw, /const CACHE = "gvdg-club-v385"/);
   assert.match(sw, /isCodeAsset\(req, url\)/);
   assert.match(sw, /\/public-app\/chunks\//);
   assert.doesNotMatch(sw, /"nav\.js"/);
@@ -98,6 +98,7 @@ test('Crotts assistant stays hidden until Help is requested', () => {
   const membersChrome = readFileSync('src/members-app/page-chrome.js', 'utf8');
   const adminChrome = readFileSync('src/admin-app/page-chrome.js', 'utf8');
   const widget = readFileSync('src/shared/crotts-widget.js', 'utf8');
+  const dialog = readFileSync('src/shared/crotts-dialog.js', 'utf8');
 
   for (const page of publicPages) {
     const html = readFileSync(page, 'utf8');
@@ -135,15 +136,17 @@ test('Crotts assistant stays hidden until Help is requested', () => {
   assert.match(widget, /export function CrottsHelpLink/);
   assert.match(widget, /export function requestCrottsHelp/);
   assert.match(widget, /CROTTS_HELP_EVENT = "gvdg:help-request"/);
-  assert.match(widget, /id: "crotts-panel"/);
-  assert.match(widget, /if \(!open\) return null/);
-  assert.doesNotMatch(widget, /id: "crotts-fab"/);
-  assert.match(widget, /\/assistant/);
-  assert.match(widget, /Send, X/);
-  assert.match(widget, /sanitizeCrottsActions/);
-  assert.match(widget, /crotts-action/);
-  assert.match(widget, /I can also open the page you need/);
-  assert.doesNotMatch(widget, /innerHTML|insertAdjacentHTML|replaceChildren|document\.createElement|querySelector|classList|textContent\s*=|dangerouslySetInnerHTML|☰|✕|🌙|☀️|🥏/);
+  assert.match(widget, /import\("\.\/crotts-dialog\.js"\)/);
+  assert.match(widget, /if \(!mounted\) return null/);
+  assert.match(dialog, /id: "crotts-panel"/);
+  assert.match(dialog, /if \(!open\) return null/);
+  assert.doesNotMatch(widget + dialog, /id: "crotts-fab"/);
+  assert.match(dialog, /\/assistant/);
+  assert.match(dialog, /Send, X/);
+  assert.match(dialog, /sanitizeCrottsActions/);
+  assert.match(dialog, /crotts-action/);
+  assert.match(dialog, /I can also open the page you need/);
+  assert.doesNotMatch(widget + dialog, /innerHTML|insertAdjacentHTML|replaceChildren|document\.createElement|querySelector|classList|textContent\s*=|dangerouslySetInnerHTML|☰|✕|🌙|☀️|🥏/);
 });
 
 test('Events previous results panel is rendered by the public React bundle', () => {

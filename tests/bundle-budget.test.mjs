@@ -20,7 +20,7 @@ const APP_DIRS = [
   "admin-app",
   "tee-sign-preview-app",
 ];
-const CHUNKED_APPS = ["public-app", "members-app", "score-app", "admin-app"];
+const CHUNKED_APPS = ["home-app", "public-app", "members-app", "score-app", "admin-app"];
 
 function collectSourceMaps(dir) {
   const found = [];

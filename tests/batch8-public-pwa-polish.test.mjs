@@ -388,8 +388,9 @@ test("Batch 8 PWA, cache-header, widget, and hero accessibility invariants hold 
   assert.match(homepagePolish, /\.hero \.carousel-pause\s*\{[^}]*right:\s*156px;[^}]*padding:\s*0/);
 
   const crottsWidget = fs.readFileSync(path.join(ROOT, "src/shared/crotts-widget.js"), "utf8");
-  assert.match(crottsWidget, /maxLength:\s*2000/);
-  assert.match(crottsWidget, /status === 413/);
+  const crottsDialog = fs.readFileSync(path.join(ROOT, "src/shared/crotts-dialog.js"), "utf8");
+  assert.match(crottsDialog, /maxLength:\s*2000/);
+  assert.match(crottsDialog, /status === 413/);
   assert.match(crottsWidget, /onClose:\s*closeHelp/);
 
   const donatePrompt = fs.readFileSync(path.join(ROOT, "src/shared/donate-prompt.js"), "utf8");

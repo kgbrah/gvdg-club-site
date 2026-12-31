@@ -9,7 +9,7 @@ test("admin phone chrome hides the public hamburger and stacks the dock above Cr
   const more = readFileSync("src/admin-app/more-page.js", "utf8");
   const scorecard = readFileSync("src/admin-app/scoring-scorecard.js", "utf8");
   const scoring = readFileSync("src/admin-app/scoring-panel.js", "utf8");
-  const crotts = readFileSync("src/shared/crotts-widget.js", "utf8");
+  const crotts = readFileSync("src/shared/crotts-widget.js", "utf8") + "\n" + readFileSync("src/shared/crotts-dialog.js", "utf8");
   const tokens = readFileSync("tokens.css", "utf8");
 
   assert.match(html, /body\[data-admin-panel="visible"\] \.admin-dock \{/);
