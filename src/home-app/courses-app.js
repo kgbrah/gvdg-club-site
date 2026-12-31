@@ -3,6 +3,7 @@ import { ArrowRight, ChevronLeft, ChevronRight, Disc3, MapPin } from "lucide-rea
 
 import { resolveApiBase } from "../shared/api-base.js";
 import {
+  homeConditionRows,
   isStaleCondition,
   matchCourseCondition,
   useCourseConditionsState,
@@ -552,6 +553,49 @@ function CarouselNav({ current, onNext, onPrevious, onSelect }) {
   ]);
 }
 
+function slideIndexForCondition(report) {
+  for (let index = 0; index < COURSE_SLIDES.length; index += 1) {
+    if (COURSE_SLIDES[index].courses.some((course) => Boolean(matchCourseCondition(course, [report])))) {
+      return index;
+    }
+  }
+  return -1;
+}
+
+function TodayConditionsStrip({ onJumpSlide, reports }) {
+  const rows = React.useMemo(() => homeConditionRows(reports, Date.now(), 5), [reports]);
+  if (!rows.length) return null;
+  return h("div", {
+    "aria-label": "Today's course conditions",
+    className: "home-conditions-strip",
+    "data-home-conditions-strip": "ready",
+    role: "region",
+  }, [
+    h("div", { className: "home-conditions-head", key: "head" }, [
+      h("span", { className: "home-conditions-heading", key: "title" }, "Today's course conditions"),
+      h("a", { className: "home-conditions-more", href: "gvdg-members.html#club", key: "more" }, "Report or view all"),
+    ]),
+    h("ul", { className: "home-conditions-list", key: "list" }, rows.map((row) => {
+      const slideIndex = slideIndexForCondition(row);
+      const stamp = row.stamp || row.when || "";
+      const note = row.note ? row.note.trim() : "";
+      const inner = [
+        h("span", { className: `home-condition-pill ${row.status}`, key: "status" }, row.label),
+        h("strong", { className: "home-condition-name", key: "name" }, row.courseName || "Course"),
+        note ? h("span", { className: "home-condition-note", key: "note" }, note) : null,
+        stamp ? h("span", { className: "home-condition-time", key: "time" }, stamp) : null,
+      ];
+      return h("li", { className: "home-condition-item", key: row.id || `${row.courseId}-${row.courseName}` }, slideIndex >= 0
+        ? h("button", {
+          className: "home-condition-chip home-condition-chip-btn",
+          onClick: () => onJumpSlide(slideIndex),
+          type: "button",
+        }, inner)
+        : h("div", { className: "home-condition-chip" }, inner));
+    })),
+  ]);
+}
+
 export function HomeCoursesApp() {
   const [current, setCurrent] = React.useState(0);
   const [height, setHeight] = React.useState("");
@@ -590,6 +634,7 @@ export function HomeCoursesApp() {
       h("h2", { key: "title" }, "Where to play"),
       h("p", { key: "copy" }, "New to disc golf or Greenville? Start at West Meadowbrook. Five layouts with a mix of open and wooded holes."),
     ]),
+    h(TodayConditionsStrip, { key: "conditions-strip", onJumpSlide: go, reports }),
     h("div", {
       className: "courses-carousel-container",
       key: "container",

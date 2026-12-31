@@ -115,5 +115,33 @@ describe("Admin audit trail (GET /admin/audit + automatic mutation logging)", ()
     const byQ = (await qRes.json()) as { entries: Array<{ action: string }> };
     expect(byQ.entries).toHaveLength(1);
     expect(byQ.entries[0]!.action).toContain("passkeys");
+
+    // Date-range filtering (from / to YYYY-MM-DD) and higher export limit
+    await env.DB.prepare(
+      "UPDATE admin_audit_log SET created_at = '2026-01-10 12:00:00' WHERE category = 'members'",
+    ).run();
+    await env.DB.prepare(
+      "UPDATE admin_audit_log SET created_at = '2026-03-15 18:30:00' WHERE category = 'courses'",
+    ).run();
+
+    const fromRes = await worker.fetch(new Request("https://auth.example/admin/audit?from=2026-02-01&limit=500", { headers }), env);
+    const byFrom = (await fromRes.json()) as { entries: Array<{ category: string }> };
+    expect(byFrom.entries).toHaveLength(1);
+    expect(byFrom.entries[0]!.category).toBe("courses");
+
+    const toRes = await worker.fetch(new Request("https://auth.example/admin/audit?to=2026-02-01", { headers }), env);
+    const byTo = (await toRes.json()) as { entries: Array<{ category: string }> };
+    expect(byTo.entries).toHaveLength(1);
+    expect(byTo.entries[0]!.category).toBe("members");
+
+    const emptyRangeRes = await worker.fetch(new Request("https://auth.example/admin/audit?from=2026-04-01&to=2026-04-30", { headers }), env);
+    const byEmptyRange = (await emptyRangeRes.json()) as { entries: Array<{ category: string }> };
+    expect(byEmptyRange.entries).toHaveLength(0);
+
+    // Invalid date inputs are safely ignored rather than failing the query.
+    const invalidDateRes = await worker.fetch(new Request("https://auth.example/admin/audit?from=not-a-date&to=bad", { headers }), env);
+    expect(invalidDateRes.status).toBe(200);
+    const byInvalid = (await invalidDateRes.json()) as { entries: Array<{ category: string }> };
+    expect(byInvalid.entries).toHaveLength(2);
   });
 });

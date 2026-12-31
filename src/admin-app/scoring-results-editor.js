@@ -1,17 +1,22 @@
 import React from "react";
+import { Check, Copy } from "lucide-react";
 
 import { resolveApiBase } from "../shared/api-base.js";
 import { readMemberToken } from "../shared/member-session.js";
+import { formatEventRecap } from "./event-recap.js";
 import { toPar } from "./scoring-model.js";
 
 const h = React.createElement;
 
-export function AdminEventResultsTable({ eventId }) {
+export function AdminEventResultsTable({ event = null, eventId }) {
   const [rows, setRows] = React.useState([]);
   const [status, setStatus] = React.useState("idle");
   const [editingId, setEditingId] = React.useState(null);
   const [draft, setDraft] = React.useState({ place: "", total: "", to_par: "" });
   const [saving, setSaving] = React.useState(false);
+  const [copying, setCopying] = React.useState(false);
+  const [copied, setCopied] = React.useState(false);
+  const [recapPreview, setRecapPreview] = React.useState("");
   const [message, setMessage] = React.useState("");
 
   const load = React.useCallback(async () => {
@@ -32,8 +37,47 @@ export function AdminEventResultsTable({ eventId }) {
 
   React.useEffect(() => {
     setEditingId(null);
+    setCopied(false);
+    setRecapPreview("");
     void load();
   }, [load]);
+
+  async function copyRecap() {
+    if (copying || !eventId || !rows.length) return;
+    const base = resolveApiBase();
+    setCopying(true);
+    setCopied(false);
+    setMessage("");
+    try {
+      const [ctpsRes, aceRes] = base
+        ? await Promise.allSettled([
+          fetch(`${base}/events/${encodeURIComponent(eventId)}/ctps`).then((r) => (r.ok ? r.json() : null)),
+          fetch(`${base}/events/${encodeURIComponent(eventId)}/ace-pot`).then((r) => (r.ok ? r.json() : null)),
+        ])
+        : [{ status: "rejected" }, { status: "rejected" }];
+      const ctps = ctpsRes.status === "fulfilled" && Array.isArray(ctpsRes.value?.ctps) ? ctpsRes.value.ctps : [];
+      const acePot = aceRes.status === "fulfilled" ? (aceRes.value?.ace_pot ?? aceRes.value?.acePot ?? null) : null;
+      const text = formatEventRecap({
+        event: event && typeof event === "object" ? { ...event, id: event.id ?? eventId } : { id: eventId },
+        results: rows,
+        ctps,
+        acePot,
+        siteUrl: window.location?.origin || "https://gvdgclub.com",
+      });
+      setRecapPreview(text);
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        await navigator.clipboard.writeText(text);
+        setCopied(true);
+        setMessage("Recap copied — ready to paste into Facebook or group chat.");
+      } else {
+        setMessage("Recap generated below — copy from the preview.");
+      }
+    } catch {
+      setMessage("Recap generated below — clipboard blocked, copy from the preview.");
+    } finally {
+      setCopying(false);
+    }
+  }
 
   function startEdit(row) {
     setEditingId(row.id);
@@ -100,9 +144,26 @@ export function AdminEventResultsTable({ eventId }) {
   }
 
   return h("div", { className: "admin-scoring-card-block admin-results-editor", "data-admin-results-editor": status }, [
-    h("h4", { className: "al-h", key: "title" }, "Finalized results (post-final corrections)"),
+    h("div", { className: "admin-results-head", key: "head" }, [
+      h("h4", { className: "al-h", key: "title" }, "Finalized results (post-final corrections)"),
+      rows.length > 0 ? h("button", {
+        className: "admin-btn secondary admin-recap-btn",
+        "data-admin-copy-recap": copied ? "copied" : "ready",
+        disabled: copying,
+        key: "recap",
+        onClick: () => void copyRecap(),
+        type: "button",
+      }, [
+        h(copied ? Check : Copy, { "aria-hidden": "true", key: "ico", size: 15 }),
+        copying ? "Building recap…" : copied ? "Recap copied" : "Copy recap",
+      ]) : null,
+    ]),
     h("p", { className: "al-note", key: "note" }, "Fix a mis-scored total, to-par, or finishing place directly without reopening the round."),
     message ? h("p", { className: "al-note", key: "msg", role: "status" }, message) : null,
+    recapPreview ? h("details", { className: "admin-recap-details", key: "preview" }, [
+      h("summary", { key: "sum" }, "Preview recap text"),
+      h("pre", { className: "admin-recap-preview", key: "pre" }, recapPreview),
+    ]) : null,
     status === "loading" ? h("p", { className: "al-note", key: "loading", role: "status" }, "Loading saved results…") : null,
     status === "error" ? h("p", { className: "al-note err", key: "err", role: "alert" }, "Could not load finalized results.") : null,
     status === "ready" && rows.length === 0 ? h("p", { className: "al-note", key: "empty" }, "No finalized D1 result rows recorded for this event yet.") : null,

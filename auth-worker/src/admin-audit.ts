@@ -12,8 +12,9 @@ export interface AdminAuditEntry {
   meta?: Record<string, unknown> | null;
 }
 
-const MAX_LIMIT = 100;
+const MAX_LIMIT = 500;
 const DEFAULT_LIMIT = 50;
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 function clip(value: string | null | undefined, max: number): string | null {
   if (typeof value !== "string") return null;
@@ -79,6 +80,10 @@ export async function handleAdminAudit(
   const url = new URL(request.url);
   const category = (url.searchParams.get("category") || "").trim().slice(0, 40);
   const q = (url.searchParams.get("q") || "").trim().slice(0, 80);
+  const rawFrom = (url.searchParams.get("from") || "").trim();
+  const rawTo = (url.searchParams.get("to") || "").trim();
+  const from = ISO_DAY.test(rawFrom) ? rawFrom : "";
+  const to = ISO_DAY.test(rawTo) ? rawTo : "";
   const rawLimit = parseInt(url.searchParams.get("limit") || String(DEFAULT_LIMIT), 10);
   const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(MAX_LIMIT, rawLimit)) : DEFAULT_LIMIT;
 
@@ -87,6 +92,14 @@ export async function handleAdminAudit(
   if (category) {
     where.push("category = ?");
     binds.push(category);
+  }
+  if (from) {
+    where.push("substr(created_at, 1, 10) >= ?");
+    binds.push(from);
+  }
+  if (to) {
+    where.push("substr(created_at, 1, 10) <= ?");
+    binds.push(to);
   }
   if (q) {
     const like = `%${q.toLowerCase()}%`;

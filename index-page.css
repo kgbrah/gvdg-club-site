@@ -123,6 +123,25 @@ body::before{
         .courses-lead { text-align: center; max-width: 40rem; margin: 0 auto 1.75rem; }
         .courses-lead h2 { font-family: 'Bebas Neue', sans-serif; font-size: clamp(2.2rem, 6vw, 3.4rem); letter-spacing: 0.04em; color: var(--text-primary); }
         .courses-lead p { margin-top: 0.45rem; color: var(--text-secondary); font-size: 1.05rem; line-height: 1.5; }
+        .home-conditions-strip { max-width: 64rem; margin: 0 auto 1.5rem; padding: 0.85rem 1rem; border-radius: 16px; background: var(--bg-secondary); border: 1px solid var(--border-color); box-shadow: 0 6px 20px var(--card-shadow); }
+        .home-conditions-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.4rem 1rem; margin-bottom: 0.65rem; }
+        .home-conditions-heading { font-size: 0.82rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); }
+        .home-conditions-more { font-size: 0.84rem; font-weight: 700; color: var(--primary); text-decoration: none; }
+        .home-conditions-more:hover { text-decoration: underline; }
+        .home-conditions-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+        .home-condition-item { max-width: 100%; }
+        .home-condition-chip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.5rem; max-width: 100%; padding: 0.45rem 0.7rem; border-radius: 12px; border: 1px solid var(--border-color); background: var(--bg-primary); color: var(--text-primary); font: inherit; font-size: 0.86rem; text-align: left; }
+        .home-condition-chip-btn { cursor: pointer; transition: border-color 0.2s ease, transform 0.2s ease; }
+        .home-condition-chip-btn:hover { border-color: var(--primary); transform: translateY(-1px); }
+        .home-condition-pill { display: inline-flex; align-items: center; padding: 0.16rem 0.52rem; border-radius: 999px; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: white; }
+        .home-condition-pill.dry { background: var(--condition-dry); }
+        .home-condition-pill.playable { background: var(--condition-playable); }
+        .home-condition-pill.wet { background: var(--condition-wet); }
+        .home-condition-pill.flooded { background: var(--condition-flooded); }
+        .home-condition-pill.closed { background: var(--condition-closed); }
+        .home-condition-name { font-weight: 700; color: var(--text-primary); }
+        .home-condition-note { color: var(--text-secondary); font-size: 0.82rem; overflow-wrap: anywhere; }
+        .home-condition-time { color: var(--text-muted); font-size: 0.76rem; }
         .course-start { display: inline-flex; margin: 0 0 0.35rem; background: var(--accent); color: var(--disc-ink); font-size: 0.68rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; border-radius: 999px; padding: 0.18rem 0.5rem; }
         .scroll-indicator { position: absolute; bottom: 80px; left: 50%; transform: translateX(-50%); z-index: 10; animation: bounce 2s infinite; }
         @keyframes bounce { 0%, 20%, 50%, 80%, 100% { transform: translateX(-50%) translateY(0); } 40% { transform: translateX(-50%) translateY(-10px); } 60% { transform: translateX(-50%) translateY(-5px); } }

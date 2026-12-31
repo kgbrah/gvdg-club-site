@@ -435,7 +435,7 @@ export function AdminScoringPanel() {
       ? h(React.Suspense, { fallback: h("p", { className: "al-note", role: "status" }, "Loading live scorecard…"), key: `live-${state.eventId}` }, h(LiveControls, { state }))
       : null,
     isFinal
-      ? h(React.Suspense, { fallback: null, key: `d1-results-${state.eventId}` }, h(AdminEventResultsTable, { eventId: state.eventId }))
+      ? h(React.Suspense, { fallback: null, key: `d1-results-${state.eventId}` }, h(AdminEventResultsTable, { event: selected, eventId: state.eventId }))
       : null,
     pdgaResults ? h("div", { className: "admin-scoring-card-block", key: `pdga-results-${state.eventId}`, "data-admin-results-pdga": "" }, [
       h(React.Suspense, { fallback: null, key: "rows" }, h(PdgaResults, { eventId: state.eventId })),
