@@ -172,3 +172,46 @@ export function payoutRowsToCsv(rows, eventName) {
   }
   return lines.join("\n");
 }
+
+/** Deterministic idempotency key for a division/place store credit payout. */
+export function payoutPlaceIdempotencyKey(eventId, division, place) {
+  const slug = String(division || "open").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "open";
+  const spot = Math.max(1, Math.round(Number(place) || 1));
+  return `payout:${String(eventId || "").trim()}:${slug}:place-${spot}`;
+}
+
+/** Non-guest, non-waitlisted club members registered in a specific division, deduped and sorted by name. */
+export function eligiblePayoutMembers(registrations, division) {
+  const target = String(division || "Open").trim().toLowerCase() || "open";
+  const seen = new Map();
+  for (const reg of Array.isArray(registrations) ? registrations : []) {
+    if (Number(reg?.waitlisted) === 1) continue;
+    const memberId = String(reg?.member_id || "").trim();
+    if (!memberId || memberId.startsWith("g_")) continue;
+    const regDiv = String(reg?.division || "Open").trim().toLowerCase() || "open";
+    if (regDiv !== target) continue;
+    if (!seen.has(memberId)) {
+      const name = String(reg?.name || reg?.member_name || memberId).trim() || memberId;
+      seen.set(memberId, { memberId, name });
+    }
+  }
+  return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Map local payout idempotency keys (without `event_payout:<id>:` prefix) to recorded ledger entries. */
+export function indexSentPayouts(payouts, eventId) {
+  const prefix = `event_payout:${String(eventId || "").trim()}:`;
+  const sent = new Map();
+  for (const tx of Array.isArray(payouts) ? payouts : []) {
+    const rawKey = String(tx?.idempotency_key || "").trim();
+    if (!rawKey.startsWith(prefix)) continue;
+    const key = rawKey.slice(prefix.length);
+    if (!key) continue;
+    sent.set(key, {
+      memberId: String(tx?.member_id || "").trim(),
+      memberName: String(tx?.member_name || tx?.member_id || "Member").trim(),
+      amountCents: Math.round(Number(tx?.amount_cents) || 0),
+    });
+  }
+  return sent;
+}

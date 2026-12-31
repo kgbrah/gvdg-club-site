@@ -9,7 +9,10 @@ import {
 } from "../src/members-app/registration-utils.js";
 import {
   computeDivisionPayout,
+  eligiblePayoutMembers,
   formatPayoutText,
+  indexSentPayouts,
+  payoutPlaceIdempotencyKey,
   payoutRowsToCsv,
   pdgaPayoutSpots,
 } from "../src/admin-app/payout-calculator.js";
@@ -79,6 +82,36 @@ test("payout calculator preserves exact net pot cents and formats text + formula
   const csv = payoutRowsToCsv([exact], "=HYPERLINK(\"bad\")");
   assert.match(csv, /'=HYPERLINK/);
   assert.match(csv, /MPO/);
+});
+
+test("payout store credit helpers generate deterministic keys, filter club members, and index sent payouts", () => {
+  assert.equal(payoutPlaceIdempotencyKey(42, "MPO", 1), "payout:42:mpo:place-1");
+  assert.equal(payoutPlaceIdempotencyKey(42, "Rec / MA3", 2), "payout:42:rec-ma3:place-2");
+
+  const members = eligiblePayoutMembers([
+    { member_id: "m_zoe", name: "Zoe Park", division: "MPO", waitlisted: 0 },
+    { member_id: "m_alex", name: "Alex Kim", division: "mpo", waitlisted: 0 },
+    { member_id: "m_alex", name: "Alex Kim", division: "MPO", waitlisted: 0 },
+    { member_id: "g_guest1", name: "Guest One", division: "MPO", waitlisted: 0 },
+    { member_id: "m_wait", name: "Wait Player", division: "MPO", waitlisted: 1 },
+    { member_id: "m_other", name: "Other Div", division: "MA3", waitlisted: 0 },
+  ], "MPO");
+  assert.deepEqual(members, [
+    { memberId: "m_alex", name: "Alex Kim" },
+    { memberId: "m_zoe", name: "Zoe Park" },
+  ]);
+
+  const sent = indexSentPayouts([
+    { idempotency_key: "event_payout:42:payout:42:mpo:place-1", member_id: "m_alex", member_name: "Alex Kim", amount_cents: 4500 },
+    { idempotency_key: "event_payout:99:payout:99:mpo:place-1", member_id: "m_other", member_name: "Other", amount_cents: 1000 },
+    { idempotency_key: null, member_id: "m_zoe", member_name: "Zoe Park", amount_cents: 500 },
+  ], 42);
+  assert.equal(sent.size, 1);
+  assert.deepEqual(sent.get("payout:42:mpo:place-1"), {
+    memberId: "m_alex",
+    memberName: "Alex Kim",
+    amountCents: 4500,
+  });
 });
 
 test("payout calculator and division cap controls contain no unsafe DOM or forbidden glyphs", () => {

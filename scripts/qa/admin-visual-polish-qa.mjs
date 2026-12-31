@@ -81,6 +81,7 @@ const requested = [];
 let fixtureMode = "";
 let orderStatus = "submitted";
 let checkedIn = false;
+let eventPayouts = [];
 let leagueChallengeOpen = true;
 let reviewPending = true;
 // A donation a member reported (owner: "Let's make ALL donations reward +10 karma per dollar"; an admin confirms).
@@ -206,6 +207,23 @@ function fixture(path, method, query, authorization, body) {
   if (path === "/admin/events/42/registrations/5" && method === "PATCH") {
     checkedIn = body.checked_in;
     return { ok: true };
+  }
+  if (path === "/admin/events/42/store-credit" && method === "GET") return { payouts: eventPayouts };
+  if (path === "/admin/events/42/store-credit" && method === "POST") {
+    const tx = {
+      id: 70 + eventPayouts.length,
+      event_id: 42,
+      member_id: body.member_id,
+      member_name: body.member_name || "Jordan Reyes",
+      amount_cents: body.amount_cents,
+      transaction_type: "credit",
+      source: "event_payout",
+      note: body.note || "Event payout",
+      idempotency_key: body.idempotency_key ? `event_payout:42:${body.idempotency_key}` : null,
+      created_at: date,
+    };
+    eventPayouts = [tx, ...eventPayouts];
+    return { transaction: tx, balance_cents: 3000 + body.amount_cents, payouts: eventPayouts };
   }
   if (path === "/admin/import/csv" && method === "POST") return { candidates: [{ name: "Preview Spring Open", date: "2099-04-01", type: "tournament", format: "stroke" }] };
   if (path.endsWith("/ctps")) return { ctps: [{ id: 1, hole: 5, division: "MA2", amount_cents: 800 }] };
@@ -589,6 +607,7 @@ async function verifyRoutes(variant) {
   orderStatus = "submitted";
   reviewPending = true;
   checkedIn = false;
+  eventPayouts = [];
   liveRounds = freshLiveRounds();
   workdays = freshWorkdays();
   nextWorkdayId = 11;
@@ -699,6 +718,19 @@ async function verifyRoutes(variant) {
     assert.equal((await saved).status(), 200);
     assert.ok(requested.some((call) => call.path === "/admin/events/42/config" && call.body?.entry_fee_cents === 3000 && call.body?.division_entry_fees?.MPO === 4500));
     await shot(page, "registration-fees-" + variant.name);
+    const calc = pane.locator("[data-admin-payout-calculator='ready']");
+    await calc.locator("summary").click();
+    const idemKey = "payout:42:ma2:place-1";
+    await calc.locator(`[data-payout-winner='${idemKey}']`).selectOption("m_jordan");
+    await fit(page, variant.name + " payout calculator");
+    await calc.locator(`[data-payout-send='${idemKey}']`).click();
+    const payoutDialog = page.getByRole("dialog", { name: /Send \$30\.00 store credit\?/ });
+    const creditPosted = page.waitForResponse((response) => response.url().endsWith("/admin/events/42/store-credit") && response.request().method() === "POST");
+    await payoutDialog.getByRole("button", { name: "Send $30.00" }).click();
+    assert.equal((await creditPosted).status(), 200);
+    await calc.locator(`[data-payout-sent='${idemKey}']`).waitFor();
+    assert.ok(requested.some((call) => call.path === "/admin/events/42/store-credit" && call.body?.member_id === "m_jordan" && call.body?.amount_cents === 3000 && call.body?.idempotency_key === idemKey));
+    await fit(page, variant.name + " payout credit sent");
 
     pane = await route(page, "members");
     // The top bar's envelope and bell: the member app's counts, opening Messages there.

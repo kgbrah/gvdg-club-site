@@ -1693,6 +1693,23 @@ body.admin-page .gv-camera button:focus-visible { outline: 3px solid var(--accen
   flex-wrap: wrap;
   gap: 0.35rem 0.55rem;
 }
+.admin-payout-place-list {
+  display: grid;
+  gap: 0.45rem;
+}
+.admin-payout-place-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 0.65rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--border-color);
+}
+.admin-payout-place-row:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
 .admin-payout-place {
   display: inline-flex;
   align-items: center;
@@ -1704,4 +1721,44 @@ body.admin-page .gv-camera button:focus-visible { outline: 3px solid var(--accen
   font-size: 0.8rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.admin-payout-dispatch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  flex: 1 1 13rem;
+  min-width: 0;
+  justify-content: flex-end;
+}
+.admin-payout-dispatch select {
+  flex: 1 1 8.5rem;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.86rem;
+}
+.admin-payout-send-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  white-space: nowrap;
+}
+.admin-payout-sent {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--under) 18%, var(--bg-primary));
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  font-weight: 600;
 }
