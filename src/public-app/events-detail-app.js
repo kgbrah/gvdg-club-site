@@ -23,6 +23,7 @@ import { EventCalendarButton, EventShareButton } from "./events-actions.js";
 import { countdownLabel, countdownParts, relativeEventWhen } from "../shared/events-display.js";
 import { SIGNUP_LINK } from "../shared/outside-link.js";
 import { DonateDollar } from "../shared/donate-prompt.js";
+import { formatEntryFeeLabel } from "../members-app/registration-utils.js";
 import { PdgaCredit, PdgaLink, pdgaEventHref } from "../shared/pdga-credit.js";
 import { PdgaLivePanel } from "./pdga-live-panel.js";
 import { buildEventJsonLd, serializeJsonLd, syncEventJsonLd } from "../shared/seo-jsonld.js";
@@ -132,7 +133,7 @@ function DetailFacts({ course, courseSummary, event }) {
       ? h(DetailFact, { key: "divisions", label: "Divisions", value: event.divisions.join(" · ") })
       : null,
     event.status === "scheduled" || event.status === "live"
-      ? h(DetailFact, { key: "fee", label: "Entry", value: [event.entry_fee_cents ? fee(event.entry_fee_cents) : "Free", event.ctp_fee_cents ? `CTP ${fee(event.ctp_fee_cents)}` : ""].filter(Boolean).join(" + ") })
+      ? h(DetailFact, { key: "fee", label: "Entry", value: [formatEntryFeeLabel(event), event.ctp_fee_cents ? `CTP ${fee(event.ctp_fee_cents)}` : ""].filter(Boolean).join(" + ") })
       : null,
     event.status === "scheduled" && Array.isArray(event.field) && event.field.length
       ? h(DetailFact, { key: "field", label: "Field", value: `${event.field.length} registered` })

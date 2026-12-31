@@ -1,8 +1,11 @@
 import React from "react";
 
 import { normalizeConfig } from "./scoring-model.js";
+import { DIVISION_GROUPS } from "../shared/pdga-divisions.js";
+import { parseDivisionEntryFees } from "../members-app/registration-utils.js";
 
 const h = React.createElement;
+const CUSTOM_DIVISION_VALUE = "__custom__";
 
 const EMPTY_STATE = {
   config: null,
@@ -112,11 +115,32 @@ function dollarsToCents(value) {
   return Number.isFinite(amount) ? Math.round(amount * 100) : null;
 }
 
+function divisionFeesFromConfig(raw) {
+  const parsed = parseDivisionEntryFees(raw);
+  const out = {};
+  for (const [division, cents] of Object.entries(parsed)) {
+    out[division] = dollarsFromCents(cents);
+  }
+  return out;
+}
+
+function divisionFeesPayload(divisions, feesMap) {
+  const out = {};
+  for (const division of divisions) {
+    const raw = feesMap && Object.prototype.hasOwnProperty.call(feesMap, division) ? feesMap[division] : "";
+    if (raw == null || String(raw).trim() === "") continue;
+    const cents = dollarsToCents(raw);
+    if (cents != null && cents >= 0) out[division] = cents;
+  }
+  return out;
+}
+
 function formFromConfig(config) {
   const cfg = objectOrEmpty(config);
   return {
     aceFee: dollarsFromCents(cfg.ace_fee_cents),
     ctpFee: dollarsFromCents(cfg.ctp_fee_cents),
+    divisionFees: divisionFeesFromConfig(cfg.division_entry_fees),
     divisions: configuredNames(cfg.divisions),
     entryFee: dollarsFromCents(cfg.entry_fee_cents),
     playFormat: normalizeText(cfg.play_format),
@@ -166,6 +190,103 @@ function EventSelector({ state }) {
     state.status === "loading" && !state.events.length ? h("p", { className: "al-note", key: "loading", role: "status" }, "Loading registration events…") : null,
     state.status === "error" ? h("p", { className: "al-note err", key: "error", role: "alert" }, "Unable to load registration events.") : null,
     state.notice ? h("p", { className: "al-note", key: "notice", role: "status" }, state.notice) : null,
+  ]);
+}
+
+function DivisionListEditor({ addId, disabled, divisionFees, defaultEntryFee, hint, label, names, onChange, onFeeChange }) {
+  const [selected, setSelected] = React.useState("");
+  const [customDraft, setCustomDraft] = React.useState("");
+  const existingKeys = new Set(names.map((item) => item.toLowerCase()));
+  const isCustom = selected === CUSTOM_DIVISION_VALUE;
+  const candidate = isCustom ? customDraft.trim() : selected.trim();
+
+  function add(event) {
+    event.preventDefault();
+    if (!candidate) return;
+    const next = addName(names, candidate);
+    if (next.length !== names.length) onChange(next);
+    if (isCustom) setCustomDraft("");
+    setSelected("");
+  }
+
+  return h("div", { className: "al-name-list", key: addId }, [
+    h("label", { className: "al-name-label", htmlFor: addId, key: "label" }, label),
+    hint ? h("span", { className: "al-note", key: "hint" }, hint) : null,
+    names.length ? h("div", { className: "al-name-chips", key: "chips" }, names.map((name) => h("button", {
+      "aria-label": `Remove ${name}`,
+      className: "al-name-chip",
+      disabled,
+      key: name,
+      onClick: () => onChange(names.filter((item) => item !== name)),
+      type: "button",
+    }, name))) : null,
+    h("div", { className: "al-row", key: "add" }, [
+      h("select", {
+        disabled,
+        id: addId,
+        key: "select",
+        onChange: (event) => setSelected(event.target.value),
+        value: selected,
+      }, [
+        h("option", { key: "empty", value: "" }, "Select a division…"),
+        ...DIVISION_GROUPS.map((group) => {
+          const available = group.options.filter(([code]) => !existingKeys.has(code.toLowerCase()));
+          if (!available.length) return null;
+          return h("optgroup", { key: group.label, label: group.label },
+            available.map(([code, text]) => h("option", { key: code, value: code }, text)));
+        }),
+        h("option", { key: "custom", value: CUSTOM_DIVISION_VALUE }, "Custom division…"),
+      ]),
+      h("button", {
+        className: "admin-btn secondary",
+        disabled: disabled || !candidate,
+        key: "submit-name",
+        onClick: add,
+        type: "button",
+      }, "Add"),
+    ]),
+    isCustom ? h("div", { className: "al-row", key: "custom-row" }, [
+      h("input", {
+        "aria-label": "Custom division name",
+        disabled,
+        id: `${addId}Custom`,
+        key: "custom-input",
+        maxLength: 40,
+        onChange: (event) => setCustomDraft(event.target.value),
+        onKeyDown: (event) => {
+          if (event.key !== "Enter") return;
+          event.preventDefault();
+          add(event);
+        },
+        placeholder: "Custom division name",
+        value: customDraft,
+      }),
+    ]) : null,
+    names.length ? h("div", { className: "admin-division-fees-wrap", key: "div-fees" }, [
+      h("span", { className: "al-name-label", key: "title" }, "Entry fee by division ($)"),
+      h("span", { className: "al-note", key: "fee-hint" }, defaultEntryFee
+        ? `Leave blank to use the $${defaultEntryFee} default entry fee.`
+        : "Leave blank to use the default entry fee (Free when blank)."),
+      h("div", { className: "admin-division-fees", key: "grid" }, names.map((name) => h("label", {
+        className: "admin-division-fee-row",
+        htmlFor: `rgDivFee-${name}`,
+        key: name,
+      }, [
+        h("span", { className: "admin-division-fee-name", key: "name" }, name),
+        h("input", {
+          "data-division-fee-input": name,
+          disabled,
+          id: `rgDivFee-${name}`,
+          key: "input",
+          min: "0",
+          onChange: (event) => onFeeChange(name, event.target.value),
+          placeholder: defaultEntryFee || "0",
+          step: "0.01",
+          type: "number",
+          value: divisionFees && Object.prototype.hasOwnProperty.call(divisionFees, name) ? divisionFees[name] : "",
+        }),
+      ]))),
+    ]) : null,
   ]);
 }
 
@@ -252,6 +373,7 @@ function SettingsForm({ state }) {
       body: {
         ace_fee_cents: dollarsToCents(form.aceFee),
         ctp_fee_cents: dollarsToCents(form.ctpFee),
+        division_entry_fees: divisionFeesPayload(form.divisions, form.divisionFees),
         divisions: form.divisions,
         teams: form.teams,
         entry_fee_cents: dollarsToCents(form.entryFee),
@@ -289,21 +411,23 @@ function SettingsForm({ state }) {
         " Registration open",
       ]),
       h("div", { className: "admin-registration-fees", key: "fees" }, [
-        h("label", { key: "entry" }, ["Entry fee ($)", h("input", { disabled, key: "input", id: "rgEntry", min: "0", onChange: (event) => setField("entryFee", event.target.value), size: 5, step: "0.01", type: "number", value: form.entryFee })]),
+        h("label", { key: "entry" }, ["Default entry fee ($)", h("input", { disabled, key: "input", id: "rgEntry", min: "0", onChange: (event) => setField("entryFee", event.target.value), size: 5, step: "0.01", type: "number", value: form.entryFee })]),
         h("label", { key: "ctp" }, ["CTP fee ($)", h("input", { disabled, key: "input", id: "rgCtp", min: "0", onChange: (event) => setField("ctpFee", event.target.value), size: 5, step: "0.01", type: "number", value: form.ctpFee })]),
         h("label", { key: "ace" }, ["Ace fee ($)", h("input", { disabled, key: "input", id: "rgAce", min: "0", onChange: (event) => setField("aceFee", event.target.value), size: 5, step: "0.01", type: "number", value: form.aceFee })]),
         h("label", { key: "format" }, "Play format", h("select", { disabled, id: "rgFormat", onChange: (event) => setField("playFormat", event.target.value), value: form.playFormat }, FORMATS.map(([value, label]) => h("option", { key: value || "empty", value }, label)))),
       ]),
       h("div", { key: "menus" }, [
-        h(NameListEditor, {
+        h(DivisionListEditor, {
           addId: "rgDivisions",
+          defaultEntryFee: form.entryFee,
           disabled,
-          hint: "Players and the roster pick from this menu.",
+          divisionFees: form.divisionFees,
+          hint: "Pick divisions from the menu. Players choose from the ones you add.",
           key: "divisions",
           label: "Divisions",
           names: form.divisions,
           onChange: (names) => setField("divisions", names),
-          placeholder: "Add a division",
+          onFeeChange: (division, value) => setField("divisionFees", { ...(form.divisionFees || {}), [division]: value }),
         }),
         form.playFormat === "teams" ? h(NameListEditor, {
           addId: "rgTeams",

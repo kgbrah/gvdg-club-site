@@ -19,6 +19,7 @@ import { listNearbyPdgaEvents, PDGA_EVENT_MILES } from "./pdga-events.js";
 import { PDGA_ATTRIBUTION } from "./pdga-api.js";
 import { handicapCutoffDate, handicapsFromRounds, type HandicapRound } from "./handicap.js";
 import { courseTrafficPayload } from "./course-traffic.js";
+import { parseDivisionEntryFees } from "./payments.js";
 
 const CATALOG_CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -349,6 +350,7 @@ export async function handleClubPublic(
     try { divisions = cfg?.divisions ? JSON.parse(String(cfg.divisions)) : []; } catch { divisions = []; }
     const settings = cfg ? {
       entry_fee_cents: cfg.entry_fee_cents ?? null,
+      division_entry_fees: parseDivisionEntryFees(cfg.division_entry_fees),
       ctp_fee_cents: cfg.ctp_fee_cents ?? null,
       divisions: Array.isArray(divisions) ? divisions : [],
       ...(cfg.play_format ? { play_format: cfg.play_format } : {}),

@@ -8,7 +8,7 @@ import { clearMemberSession, readMemberToken } from "../shared/member-session.js
 import { guestRegs, setGuestReg } from "./guest-registrations.js";
 import { PdgaCredit, PdgaLink, pdgaPlayerHref } from "../shared/pdga-credit.js";
 import { formatPdgaTier, isAmateurDivision } from "../shared/pdga-divisions.js";
-import { parseArray } from "../members-app/registration-utils.js";
+import { entryFeeForDivision, formatEntryFeeSummary, hasScaledEntryFees, parseArray } from "../members-app/registration-utils.js";
 import { SIGNUP_LINK } from "../shared/outside-link.js";
 import { KarmaChip } from "../shared/karma.js";
 
@@ -94,8 +94,16 @@ function useTournament(eventId) {
 function Rules({ tournament, config }) {
   const rules = tournament.rules || {};
   const limits = Object.entries(rules.divisionLimits || {});
+  const divisions = parseArray(config.divisions);
+  const scaled = hasScaledEntryFees(config);
+  const scaledBreakdown = scaled && divisions.length
+    ? divisions.map((div) => {
+      const divFee = entryFeeForDivision(config, div);
+      return `${div} ${divFee ? dollars(divFee) : "Free"}`;
+    }).join(", ")
+    : "";
   const items = [
-    config.entry_fee_cents ? `Entry ${dollars(config.entry_fee_cents)}` : null,
+    scaledBreakdown ? `Entry: ${scaledBreakdown}` : (config.entry_fee_cents ? formatEntryFeeSummary(config) : null),
     rules.nonMemberFeeCents ? `${dollars(rules.nonMemberFeeCents)} added for players who aren't current PDGA members` : null,
     rules.membersOnly ? "Current PDGA members only" : null,
     ...limits.map(([division, limit]) => `${division}: rated ${limit} or below`),
@@ -244,7 +252,12 @@ function SignUp({ event, config, tournament, token, onDone, onSessionExpired }) 
     ]),
     h(PlayerCheck, { player, token, key: "player" }),
     divisions.length ? h("label", { key: "division" }, ["Division", h("select", { key: "select", value: division, onChange: (e) => setDivision(e.target.value) },
-      divisions.map((div) => h("option", { key: div, value: div, disabled: overLimit(div) }, limits[div] != null ? `${div} (rated ${limits[div]} or below)` : div)))]) : null,
+      divisions.map((div) => {
+        const scaled = hasScaledEntryFees(config);
+        const divFee = scaled ? entryFeeForDivision(config, div) : 0;
+        const base = limits[div] != null ? `${div} (rated ${limits[div]} or below)` : div;
+        return h("option", { key: div, value: div, disabled: overLimit(div) }, scaled ? `${base} — ${divFee ? dollars(divFee) : "Free"}` : base);
+      }))]) : null,
     token ? null : h("label", { key: "name" }, ["Name", h("input", { key: "input", value: name, autoComplete: "name",
       onChange: (e) => { nameTypedRef.current = true; setName(e.target.value); } })]),
     token ? null : h("label", { key: "email" }, ["Email (for your confirmation)", h("input", { key: "input", type: "email", value: email, autoComplete: "email", onChange: (e) => setEmail(e.target.value) })]),

@@ -421,6 +421,25 @@ body.admin-page #adminPanel { padding: 0; border: 0; background: transparent; bo
 .admin-page .admin-registration-fees input,
 .admin-page .admin-registration-fees select { width: 100%; }
 .admin-page .al-name-list label { display: inline-flex; align-items: center; min-height: 1.85rem; }
+.admin-page .al-name-list select { width: 100%; min-width: 0; flex: 1 1 12rem; }
+.admin-page .admin-division-fees-wrap { display: grid; gap: .35rem; margin-top: .55rem; }
+.admin-page .admin-division-fees {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: .5rem;
+}
+.admin-page .admin-division-fee-row {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .35rem .55rem;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-primary);
+}
+.admin-page .admin-division-fee-name { font-size: .84rem; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.admin-page .admin-division-fee-row input { width: 5.5rem; flex: 0 0 auto; min-height: 36px; }
 
 .admin-page .admin-event-more { display: inline-grid; place-items: center; }
 .admin-page .admin-event-menu {

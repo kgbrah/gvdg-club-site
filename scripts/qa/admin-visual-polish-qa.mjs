@@ -688,12 +688,16 @@ async function verifyRoutes(variant) {
     await checkIn.getByText("Here", { exact: true }).waitFor();
 
     pane = await route(page, "registration");
-    const fees = pane.getByLabel("Entry fee ($)", { exact: true });
+    const fees = pane.getByLabel("Default entry fee ($)", { exact: true });
     await fees.fill("30");
+    await pane.getByLabel("Divisions", { exact: true }).selectOption("MPO");
+    await pane.getByRole("button", { name: "Add", exact: true }).click();
+    await pane.locator("[data-division-fee-input='MPO']").fill("45");
+    await fit(page, variant.name + " registration fees");
     const saved = page.waitForResponse((response) => response.url().endsWith("/config") && response.request().method() === "PUT");
     await pane.getByRole("button", { name: "Save settings" }).click();
     assert.equal((await saved).status(), 200);
-    assert.ok(requested.some((call) => call.path === "/admin/events/42/config" && call.body?.entry_fee_cents === 3000));
+    assert.ok(requested.some((call) => call.path === "/admin/events/42/config" && call.body?.entry_fee_cents === 3000 && call.body?.division_entry_fees?.MPO === 4500));
     await shot(page, "registration-fees-" + variant.name);
 
     pane = await route(page, "members");

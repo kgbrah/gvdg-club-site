@@ -196,16 +196,35 @@ export async function handleAdminEvents(
     const parseFee = (raw: unknown): number | null | "invalid" => {
       if (raw == null || raw === "") return null;
       const n = asInt(raw);
-      return n == null || n < 0 ? "invalid" : n;
+      return n == null || n < 0 || n > 10_000_000 ? "invalid" : n;
+    };
+    const parseDivisionFees = (raw: unknown): string | null | "invalid" => {
+      if (raw === undefined) return null;
+      if (raw == null || raw === "") return "{}";
+      if (typeof raw !== "object" || Array.isArray(raw)) return "invalid";
+      const out: Record<string, number> = {};
+      const blocked = new Set(["__proto__", "constructor", "prototype"]);
+      for (const [rawKey, rawVal] of Object.entries(raw as Record<string, unknown>)) {
+        const key = String(rawKey || "").trim().slice(0, 40);
+        if (!key || blocked.has(key.toLowerCase())) continue;
+        if (rawVal == null || rawVal === "") continue;
+        const cents = asInt(rawVal);
+        if (cents == null || cents < 0 || cents > 10_000_000) return "invalid";
+        out[key] = cents;
+      }
+      return JSON.stringify(out);
     };
     const entryFee = parseFee(b.entry_fee_cents);
     const ctpFee = parseFee(b.ctp_fee_cents);
     const aceFee = parseFee(b.ace_fee_cents);
-    if (entryFee === "invalid" || ctpFee === "invalid" || aceFee === "invalid") {
+    const divisionEntryFees = Object.prototype.hasOwnProperty.call(b, "division_entry_fees")
+      ? parseDivisionFees(b.division_entry_fees)
+      : null;
+    if (entryFee === "invalid" || ctpFee === "invalid" || aceFee === "invalid" || divisionEntryFees === "invalid") {
       return json({ error: "invalid_config" }, 400, origin);
     }
     const row = await db.upsertEventConfig(env.DB, id, {
-      registration_open: b.registration_open ? 1 : 0, entry_fee_cents: entryFee, ctp_fee_cents: ctpFee,
+      registration_open: b.registration_open ? 1 : 0, entry_fee_cents: entryFee, division_entry_fees: divisionEntryFees, ctp_fee_cents: ctpFee,
       ace_fee_cents: aceFee, divisions: divs, teams, play_format: fmt, live_scoring_config: liveScoringConfig, notes: asStr(b.notes, 2000),
     });
     return json({ config: row }, 200, origin);

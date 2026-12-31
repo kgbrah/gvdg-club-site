@@ -72,7 +72,7 @@ function rulesOf(cfg: TournamentConfig): TournamentRules {
 export function tournamentOwed(cfg: TournamentConfig, reg: Row): number {
   const standing = reg.pdga_number ? { status: (reg.pdga_status as string | null) ?? null, rating: (reg.pdga_rating as number | null) ?? null } : null;
   const division = (reg.division as string | null) ?? null;
-  return computeOwed(cfg as OwedConfig, parseAddons(reg.addons)) + (isTournament(cfg) ? nonMemberFeeFor(rulesOf(cfg), standing, division) : 0);
+  return computeOwed(cfg as OwedConfig, parseAddons(reg.addons), division) + (isTournament(cfg) ? nonMemberFeeFor(rulesOf(cfg), standing, division) : 0);
 }
 
 function quoteFor(env: Env, cfg: TournamentConfig, reg: Row, method: PaymentMethod, donate: boolean) {

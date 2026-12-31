@@ -45,9 +45,9 @@ async function payEventWithWallet(env: Env, origin: string | null, eventId: numb
   if (!member) return json({ error: "unauthorized" }, 401, origin);
   const cfg = (await db.getEventConfig(env.DB, eventId)) as TournamentConfig | null;
   if (isTournament(cfg)) return json({ error: "wallet_not_allowed_for_tournament" }, 409, origin);
-  const reg = (await db.getMyRegistration(env.DB, eventId, memberId)) as { id: number; addons?: string; paid_entry?: number; payment_ref?: string } | null;
+  const reg = (await db.getMyRegistration(env.DB, eventId, memberId)) as { id: number; division?: string | null; addons?: string; paid_entry?: number; payment_ref?: string } | null;
   if (!reg) return json({ error: "not_registered" }, 400, origin);
-  const owed = computeOwed((cfg ?? {}) as OwedConfig, parseAddons(reg.addons));
+  const owed = computeOwed((cfg ?? {}) as OwedConfig, parseAddons(reg.addons), reg.division ?? null);
   if (owed <= 0) return json({ error: "nothing_owed" }, 400, origin);
 
   const balanceFor = () => shopDb.walletBalance(env.DB, memberId);
@@ -136,12 +136,12 @@ export async function handleClubRegistration(
     if (!claims) return json({ error: "unauthorized" }, 401, origin);
     if (seg[3] === "wallet") return payEventWithWallet(env, origin, eid, claims.sub);
     if (!(env.PAYPAL_CLIENT_ID && env.PAYPAL_SECRET)) return json({ error: "payments_not_configured" }, 503, origin);
-    const reg = (await db.getMyRegistration(env.DB, eid, claims.sub)) as { id: number; addons?: string; paid_entry?: number; payment_ref?: string } | null;
+    const reg = (await db.getMyRegistration(env.DB, eid, claims.sub)) as { id: number; division?: string | null; addons?: string; paid_entry?: number; payment_ref?: string } | null;
     if (!reg) return json({ error: "not_registered" }, 400, origin);
-    const cfg = (await db.getEventConfig(env.DB, eid)) as { entry_fee_cents?: number; ctp_fee_cents?: number; ace_fee_cents?: number } | null;
+    const cfg = (await db.getEventConfig(env.DB, eid)) as OwedConfig | null;
     let addons: { ctp?: boolean; ace?: boolean } = {};
     try { addons = JSON.parse(reg.addons || "{}"); } catch { addons = {}; }
-    const owed = computeOwed(cfg ?? {}, addons);
+    const owed = computeOwed(cfg ?? {}, addons, reg.division ?? null);
     if (owed <= 0) return json({ error: "nothing_owed" }, 400, origin);
     const creds = { clientId: env.PAYPAL_CLIENT_ID, secret: env.PAYPAL_SECRET, base: paypalBase(env.PAYPAL_ENV, env.PAYPAL_API_BASE) };
     try {
@@ -253,7 +253,7 @@ export async function handleClubRegistration(
     // never charged — that would put the registrant into a real-cash pool for free. Block any change that
     // raises the amount owed above what was actually captured (removing add-ons / editing division is fine).
     if (existing?.paid_entry === 1) {
-      const owedNow = computeOwed(cfg as unknown as OwedConfig, addons ? (JSON.parse(addons) as { ctp?: boolean; ace?: boolean }) : {});
+      const owedNow = computeOwed(cfg as unknown as OwedConfig, addons ? (JSON.parse(addons) as { ctp?: boolean; ace?: boolean }) : {}, division);
       if (owedNow > (existing.amount_paid_cents ?? 0)) return json({ error: "paid_addons_locked" }, 409, origin);
     }
     if (!existing) {
@@ -267,7 +267,7 @@ export async function handleClubRegistration(
     // any device. Members manage via their account; this is a no-op unless RESEND_API_KEY is configured.
     if (guestToken && email) {
       const ev = (await db.getEvent(env.DB, eid)) as { name?: string; date?: string | null } | null;
-      const owedCents = computeOwed(cfg as unknown as OwedConfig, addons ? (JSON.parse(addons) as { ctp?: boolean; ace?: boolean }) : {});
+      const owedCents = computeOwed(cfg as unknown as OwedConfig, addons ? (JSON.parse(addons) as { ctp?: boolean; ace?: boolean }) : {}, division);
       const manageUrl = origin ? `${origin}/events.html#manage=${eid}-${guestToken}` : null;
       ctx?.waitUntil(notifyRegistration(env, { to: email, name, eventName: ev?.name ?? "your event", eventDate: ev?.date ?? null, manageUrl, owedCents }));
     }
