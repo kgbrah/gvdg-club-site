@@ -101,7 +101,9 @@ test('admin controller does not keep a legacy DOM element factory', () => {
     readFileSync('src/admin-app/club-content-controller.js', 'utf8'),
     readFileSync('src/admin-app/members-controller.js', 'utf8'),
     readFileSync('src/admin-app/registration-controller.js', 'utf8'),
+    readFileSync('src/admin-app/registration-controller-impl.js', 'utf8'),
     readFileSync('src/admin-app/scoring-controller.js', 'utf8'),
+    readFileSync('src/admin-app/scoring-controller-impl.js', 'utf8'),
     readFileSync('src/admin-app/shop-controller.js', 'utf8'),
   ].join('\n');
 
@@ -558,7 +560,7 @@ test('admin wallet recent list is fetched by React after admin auth and wallet t
 
 test('admin registration CTP, credit, and ace pot widgets are rendered by React from direct loader events', () => {
   const html = adminPageAndControllerSource();
-  const registrationController = readFileSync('src/admin-app/registration-controller.js', 'utf8');
+  const registrationController = readFileSync('src/admin-app/registration-controller-impl.js', 'utf8');
   const main = readFileSync('src/admin-app/main.js', 'utf8');
   const panel = readFileSync('src/admin-app/registration-panel.js', 'utf8');
   const widgets = readFileSync('src/admin-app/registration-widgets.js', 'utf8');

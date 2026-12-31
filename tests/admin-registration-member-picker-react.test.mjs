@@ -35,7 +35,7 @@ test('availableClubMembers hides a club member who already registered as a guest
 
 test('admin registration member picker adds club members as registrations from request events', () => {
   const html = `${readFileSync('admin.html', 'utf8')}\n${readFileSync('admin-page.css', 'utf8')}\n${readFileSync('src/admin-app/admin-controller.js', 'utf8')}`;
-  const registrationController = readFileSync('src/admin-app/registration-controller.js', 'utf8');
+  const registrationController = readFileSync('src/admin-app/registration-controller-impl.js', 'utf8');
   const panel = readFileSync('src/admin-app/registration-panel.js', 'utf8');
   const picker = readFileSync('src/admin-app/registration-member-picker.js', 'utf8');
   const rgSelectEvent = registrationController.match(/async function rgSelectEventFromReact\(detail\) \{[\s\S]*?\n  \}/)?.[0];

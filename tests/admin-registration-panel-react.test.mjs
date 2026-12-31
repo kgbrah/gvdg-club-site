@@ -4,7 +4,7 @@ import test from 'node:test';
 
 test('admin registration panel owns selector, settings, assignments, CTP add, and ace pot controls in React', () => {
   const html = `${readFileSync('admin.html', 'utf8')}\n${readFileSync('src/admin-app/admin-controller.js', 'utf8')}`;
-  const registrationController = readFileSync('src/admin-app/registration-controller.js', 'utf8');
+  const registrationController = readFileSync('src/admin-app/registration-controller-impl.js', 'utf8');
   const main = readFileSync('src/admin-app/main.js', 'utf8');
   const panel = readFileSync('src/admin-app/registration-panel.js', 'utf8');
   const controls = readFileSync('src/admin-app/registration-controls.js', 'utf8');

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 function adminPageAndControllerSource() {
-  return `${readFileSync('admin.html', 'utf8')}\n${readFileSync('admin-page.css', 'utf8')}\n${readFileSync('src/admin-app/admin-controller.js', 'utf8')}\n${readFileSync('src/admin-app/scoring-controller.js', 'utf8')}`;
+  return `${readFileSync('admin.html', 'utf8')}\n${readFileSync('admin-page.css', 'utf8')}\n${readFileSync('src/admin-app/admin-controller.js', 'utf8')}\n${readFileSync('src/admin-app/scoring-controller.js', 'utf8')}\n${readFileSync('src/admin-app/scoring-controller-impl.js', 'utf8')}`;
 }
 
 test('admin live start area sends normalized scoring config', () => {
