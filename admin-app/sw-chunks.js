@@ -43,7 +43,7 @@ self.GVDG_ADMIN_CHUNKS = [
   "admin-app/chunks/scoring-scorecard-D7E5FWM0-v2.js",
   "admin-app/chunks/scoring-td-controls-C4fgZedN-v2.js",
   "admin-app/chunks/scoring-tee-signs-Lg8TXu-U-v2.js",
-  "admin-app/chunks/sheet-import-panel-DdKVSJ63-v2.js",
+  "admin-app/chunks/sheet-import-panel-CBLLr404-v2.js",
   "admin-app/chunks/shop-controls-Dg7RWAZK-v2.js",
   "admin-app/chunks/tee-sign-review-CGxzqlbf-v2.js",
   "admin-app/chunks/tournament-panel-CGC5rH93-v2.js",

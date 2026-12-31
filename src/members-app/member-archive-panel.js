@@ -296,15 +296,18 @@ function OwnedArchive({ token }) {
     let saved = 0;
     let duplicates = 0;
     try {
-      for (const [index, entries] of backup.parts.entries()) {
-        if (stop.current || controller.signal.aborted) break;
-        setStatus("Restoring part " + (index + 1) + " of " + backup.parts.length + "…");
-        const result = await archiveRequest("/restore", { token, signal: controller.signal, method: "POST", body: {
-          schemaVersion: MEMBER_ARCHIVE_SCHEMA, memberId: backup.memberId, entries, mode: "restore",
-        } });
-        saved += result.saved;
-        duplicates += result.duplicates;
-      }
+      await backup.parts.reduce(
+        (chain, entries, index) => chain.then(async () => {
+          if (stop.current || controller.signal.aborted) return;
+          setStatus("Restoring part " + (index + 1) + " of " + backup.parts.length + "…");
+          const result = await archiveRequest("/restore", { token, signal: controller.signal, method: "POST", body: {
+            schemaVersion: MEMBER_ARCHIVE_SCHEMA, memberId: backup.memberId, entries, mode: "restore",
+          } });
+          saved += result.saved;
+          duplicates += result.duplicates;
+        }),
+        Promise.resolve(),
+      );
       if (!controller.signal.aborted) {
         const detail = saved + " restored · " + duplicates + " already saved.";
         setStatus(stop.current ? "Restore stopped. " + detail + " You can resume this file." : detail);

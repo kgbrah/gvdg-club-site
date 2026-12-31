@@ -146,10 +146,17 @@ export function AdminSheetImport() {
         if (applied && applied.batchId) setLastTagBatchId(String(applied.batchId));
       } else {
         setLastTagBatchId("");
+        const batches = [];
         for (let i = 0; i < payload.length; i += BATCH) {
-          setMessage(`Applying ${Math.min(i + BATCH, payload.length)} of ${payload.length}…`);
-          await adminJson("/admin/sheet-import/apply", { method: "POST", body: { kind, rows: payload.slice(i, i + BATCH), defaultTier } });
+          batches.push({ start: i, rows: payload.slice(i, i + BATCH) });
         }
+        await batches.reduce(
+          (chain, batch) => chain.then(async () => {
+            setMessage(`Applying ${Math.min(batch.start + BATCH, payload.length)} of ${payload.length}…`);
+            await adminJson("/admin/sheet-import/apply", { method: "POST", body: { kind, rows: batch.rows, defaultTier } });
+          }),
+          Promise.resolve(),
+        );
       }
       setDone(changes.length
         ? `Done: ${changes.length} ${changes.length === 1 ? "change" : "changes"} from the sheet applied.`
