@@ -1,11 +1,20 @@
 import React from "react";
-import { Calculator, Copy, Download } from "lucide-react";
+import { Calculator, Check, Copy, Download, Send } from "lucide-react";
 
+import { adminConfirm } from "./admin-dialogs.js";
 import { useAdminRegistrationControlsState } from "./registration-controls.js";
-import { computeDivisionPayout, formatPayoutText, payoutRowsToCsv } from "./payout-calculator.js";
+import {
+  computeDivisionPayout,
+  eligiblePayoutMembers,
+  formatPayoutText,
+  indexSentPayouts,
+  payoutPlaceIdempotencyKey,
+  payoutRowsToCsv,
+} from "./payout-calculator.js";
 import { entryFeeForDivision } from "../members-app/registration-utils.js";
 
 const h = React.createElement;
+let nextPayoutReqId = 1;
 
 function money(cents) {
   return `$${((Math.round(Number(cents) || 0)) / 100).toFixed(2)}`;
@@ -41,12 +50,17 @@ function safeDownloadCsv(filename, csv) {
 export function AdminPayoutCalculatorPanel() {
   const controls = useAdminRegistrationControlsState();
   const [roster, setRoster] = React.useState({ registrations: [], manualPlayers: [] });
+  const [credits, setCredits] = React.useState([]);
   const [paidOnly, setPaidOnly] = React.useState(true);
   const [deductionEach, setDeductionEach] = React.useState("0");
   const [addedCash, setAddedCash] = React.useState("0");
   const [payoutPercent, setPayoutPercent] = React.useState("40");
   const [roundWhole, setRoundWhole] = React.useState(true);
   const [copied, setCopied] = React.useState("");
+  const [selectedWinners, setSelectedWinners] = React.useState({});
+  const [localSent, setLocalSent] = React.useState({});
+  const [busyKey, setBusyKey] = React.useState("");
+  const pendingRef = React.useRef(new Map());
 
   React.useEffect(() => {
     function onRoster(event) {
@@ -56,15 +70,46 @@ export function AdminPayoutCalculatorPanel() {
         manualPlayers: Array.isArray(detail.manualPlayers) ? detail.manualPlayers : [],
       });
     }
+    function onCredits(event) {
+      const detail = event.detail && typeof event.detail === "object" ? event.detail : {};
+      setCredits(Array.isArray(detail.payouts) ? detail.payouts : []);
+    }
+    function onCreditResult(event) {
+      const detail = event.detail && typeof event.detail === "object" ? event.detail : {};
+      const pending = pendingRef.current.get(detail.requestId);
+      if (!pending) return;
+      pendingRef.current.delete(detail.requestId);
+      setBusyKey((curr) => (curr === pending.idemKey ? "" : curr));
+      if (detail.ok) {
+        setLocalSent((curr) => ({
+          ...curr,
+          [pending.idemKey]: { memberName: pending.memberName, amountCents: pending.amountCents },
+        }));
+      }
+    }
     window.addEventListener("gvdg:admin-registration-roster", onRoster);
-    return () => window.removeEventListener("gvdg:admin-registration-roster", onRoster);
+    window.addEventListener("gvdg:admin-registration-credits-list", onCredits);
+    window.addEventListener("gvdg:admin-registration-credit-result", onCreditResult);
+    return () => {
+      window.removeEventListener("gvdg:admin-registration-roster", onRoster);
+      window.removeEventListener("gvdg:admin-registration-credits-list", onCredits);
+      window.removeEventListener("gvdg:admin-registration-credit-result", onCreditResult);
+    };
   }, []);
+
+  React.useEffect(() => {
+    setSelectedWinners({});
+    setLocalSent({});
+    setBusyKey("");
+    pendingRef.current.clear();
+  }, [controls.selectedEventId]);
 
   if (!controls.selectedEventId) return null;
 
   const selectedEvent = controls.events.find((item) => item.id === controls.selectedEventId);
   const eventName = selectedEvent?.source?.name || selectedEvent?.label || "Event";
   const cfg = controls.config || {};
+  const sentMap = indexSentPayouts(credits, controls.selectedEventId);
 
   const counts = new Map();
   for (const reg of roster.registrations) {
@@ -120,6 +165,32 @@ export function AdminPayoutCalculatorPanel() {
     safeDownloadCsv(`${slug}-payouts.csv`, csv);
   }
 
+  async function sendPayoutCredit(division, place, cents, members) {
+    const idemKey = payoutPlaceIdempotencyKey(controls.selectedEventId, division, place);
+    const memberId = selectedWinners[idemKey] || "";
+    const member = members.find((item) => item.memberId === memberId);
+    if (!member || cents <= 0 || busyKey || sentMap.has(idemKey) || localSent[idemKey]) return;
+    const confirmed = await adminConfirm({
+      title: `Send ${money(cents)} store credit?`,
+      message: `Award ${money(cents)} to ${member.name} for ${division} ${ordinal(place)} place in ${eventName}. Each division place can only be paid once.`,
+      confirmText: `Send ${money(cents)}`,
+      cancelText: "Cancel",
+    });
+    if (!confirmed) return;
+    const requestId = `payout-credit-${nextPayoutReqId++}`;
+    pendingRef.current.set(requestId, { idemKey, memberName: member.name, amountCents: cents });
+    setBusyKey(idemKey);
+    window.dispatchEvent(new CustomEvent("gvdg:admin-registration-roster-credit-request", {
+      detail: {
+        memberId: member.memberId,
+        memberName: member.name,
+        amountValue: (cents / 100).toFixed(2),
+        idempotencyKey: idemKey,
+        requestId,
+      },
+    }));
+  }
+
   return h("details", { className: "al-section admin-payout-section", "data-admin-payout-calculator": "ready" }, [
     h("summary", { className: "al-h admin-payout-summary", key: "summary" }, [
       h(Calculator, { "aria-hidden": "true", key: "icon", size: 17 }),
@@ -127,7 +198,7 @@ export function AdminPayoutCalculatorPanel() {
       totalNet > 0 ? h("span", { className: "admin-payout-pill", key: "tot" }, `${money(totalNet)} net`) : null,
     ]),
     h("div", { className: "admin-payout-body", key: "body" }, [
-      h("p", { className: "al-note", key: "hint" }, "Uses each division's scaled entry fee and current roster counts to calculate gross pot, fee deductions, and payouts."),
+      h("p", { className: "al-note", key: "hint" }, "Uses each division's scaled entry fee and current roster counts to calculate gross pot, fee deductions, and one-tap store credit payouts."),
       h("div", { className: "admin-payout-controls", key: "controls" }, [
         h("label", { key: "ded" }, [
           "Deduction / player ($)",
@@ -179,17 +250,60 @@ export function AdminPayoutCalculatorPanel() {
       ]),
       rows.length ? h("div", { className: "admin-payout-list", key: "rows" }, [
         h("p", { className: "admin-payout-totals", key: "tot" }, `${totalPlayers} player${totalPlayers === 1 ? "" : "s"} · Gross ${money(totalGross)} · Net purse ${money(totalNet)}`),
-        ...rows.map((row) => h("div", { className: "admin-payout-card", "data-payout-division": row.division, key: row.division }, [
-          h("div", { className: "admin-payout-card-head", key: "head" }, [
-            h("strong", { key: "div" }, `${row.division} (${row.count} × ${money(row.entryFeeCents)})`),
-            h("span", { key: "net" }, `Pot ${money(row.netPotCents)}`),
-          ]),
-          row.places.length
-            ? h("div", { className: "admin-payout-places", key: "places" }, row.places.map((p) => (
-              h("span", { className: "admin-payout-place", key: p.place }, `${ordinal(p.place)}: ${money(p.cents)}`)
-            )))
-            : h("p", { className: "al-note", key: "zero" }, "No purse to pay out."),
-        ])),
+        ...rows.map((row) => {
+          const members = eligiblePayoutMembers(roster.registrations, row.division);
+          return h("div", { className: "admin-payout-card", "data-payout-division": row.division, key: row.division }, [
+            h("div", { className: "admin-payout-card-head", key: "head" }, [
+              h("strong", { key: "div" }, `${row.division} (${row.count} × ${money(row.entryFeeCents)})`),
+              h("span", { key: "net" }, `Pot ${money(row.netPotCents)}`),
+            ]),
+            row.places.length
+              ? h("div", { className: "admin-payout-place-list", key: "places" }, row.places.map((p) => {
+                const idemKey = payoutPlaceIdempotencyKey(controls.selectedEventId, row.division, p.place);
+                const sent = sentMap.get(idemKey) || localSent[idemKey] || null;
+                const winnerId = selectedWinners[idemKey] || "";
+                const isBusy = busyKey === idemKey;
+                return h("div", { className: "admin-payout-place-row", "data-payout-place": String(p.place), key: idemKey }, [
+                  h("span", { className: "admin-payout-place", key: "amt" }, `${ordinal(p.place)}: ${money(p.cents)}`),
+                  sent
+                    ? h("span", { className: "admin-payout-sent", "data-payout-sent": idemKey, key: "sent" }, [
+                      h(Check, { "aria-hidden": "true", key: "i", size: 14 }),
+                      ` Sent ${money(sent.amountCents)} to ${sent.memberName}`,
+                    ])
+                    : members.length
+                      ? h("div", { className: "admin-payout-dispatch", key: "dispatch" }, [
+                        h("select", {
+                          "aria-label": `${row.division} ${ordinal(p.place)} place winner`,
+                          "data-payout-winner": idemKey,
+                          disabled: isBusy,
+                          key: "sel",
+                          onChange: (event) => {
+                            const value = event.target.value;
+                            setSelectedWinners((curr) => ({ ...curr, [idemKey]: value }));
+                          },
+                          value: winnerId,
+                        }, [
+                          h("option", { key: "blank", value: "" }, "Select member…"),
+                          ...members.map((m) => h("option", { key: m.memberId, value: m.memberId }, m.name)),
+                        ]),
+                        h("button", {
+                          className: "admin-btn secondary admin-payout-send-btn",
+                          "data-payout-send": idemKey,
+                          disabled: !winnerId || Boolean(busyKey),
+                          key: "btn",
+                          onClick: () => { void sendPayoutCredit(row.division, p.place, p.cents, members); },
+                          type: "button",
+                        }, [
+                          h(Send, { "aria-hidden": "true", key: "i", size: 14 }),
+                          isBusy ? " Sending…" : " Send credit",
+                        ]),
+                      ])
+                      : h("span", { className: "al-note", key: "none" }, "No club members in division"),
+                ]);
+              }))
+              : h("p", { className: "al-note", key: "zero" }, "No purse to pay out."),
+          ]);
+        }),
       ]) : h("p", { className: "al-note", key: "empty" }, paidOnly
         ? "No paid registrations yet. Uncheck 'Paid entries only' to preview unpaid signups."
         : "No players on the roster yet."),
