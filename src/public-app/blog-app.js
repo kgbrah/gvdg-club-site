@@ -1,7 +1,16 @@
 import React from "react";
-import { ArrowLeft, ChevronRight, Disc3, MoveLeft, RefreshCw, Search, Trophy } from "lucide-react";
+import { ArrowLeft, ChevronRight, Copy, Disc3, Download, MoveLeft, RefreshCw, Search, Share2, Trophy, X } from "lucide-react";
 
 import { resolveApiBase } from "../shared/api-base.js";
+import { useAccessibleDialog } from "../shared/a11y.js";
+import {
+  BLOG_CATEGORY_LABELS as CATEGORY_LABELS,
+  blogShareUrl,
+  buildBlogShareText,
+  canvasToPngBlob,
+  renderBlogShareCanvas,
+  shareCardFilename,
+} from "../shared/blog-share-card.js";
 import { loadBlogPost, loadBlogPosts, loadBlogSpotlights, loadScoutingDirectory, loadScoutingReport } from "./blog-api.js";
 import { formatEventDate } from "../shared/events-model.js";
 import { readMemberToken } from "../shared/member-session.js";
@@ -18,14 +27,6 @@ const CATEGORY_TABS = [
   { key: "league_recap", label: "League Recaps" },
   { key: "scouting", label: "Player Scouting" },
 ];
-
-const CATEGORY_LABELS = {
-  tournament: "Tournament",
-  league_round: "Sunday Baggers",
-  ryder_cup: "Ryder Cup",
-  casual_round: "Casual Round",
-  league_recap: "League Recap",
-};
 
 function apiBase() {
   return resolveApiBase({ datasetKeys: ["apiBase", "authBase"] });
@@ -91,8 +92,118 @@ function StoryCard({ post, onOpen }) {
   ]);
 }
 
+function ShareCardDialog({ open, onClose, post }) {
+  const { dialogRef, titleId } = useAccessibleDialog({ open, onClose, label: "Share recap graphic" });
+  const [preview, setPreview] = React.useState({ url: "", blob: null, error: "" });
+  const [status, setStatus] = React.useState("");
+
+  React.useEffect(() => {
+    if (!open || !post) return undefined;
+    let active = true;
+    let objectUrl = "";
+    setStatus("");
+    try {
+      const siteLabel = typeof window !== "undefined" && window.location?.host ? window.location.host : "gvdgclub.com";
+      const canvas = renderBlogShareCanvas(post, { siteLabel });
+      canvasToPngBlob(canvas)
+        .then((blob) => {
+          if (!active) return;
+          objectUrl = URL.createObjectURL(blob);
+          setPreview({ url: objectUrl, blob, error: "" });
+        })
+        .catch(() => {
+          if (active) setPreview({ url: "", blob: null, error: "Could not render share graphic on this device." });
+        });
+    } catch {
+      setPreview({ url: "", blob: null, error: "Could not render share graphic on this device." });
+    }
+    return () => {
+      active = false;
+      if (objectUrl) {
+        try { URL.revokeObjectURL(objectUrl); } catch {}
+      }
+      setPreview({ url: "", blob: null, error: "" });
+    };
+  }, [open, post]);
+
+  const origin = typeof window !== "undefined" && window.location?.origin ? window.location.origin : "https://gvdgclub.com";
+  const shareText = buildBlogShareText(post, origin);
+  const shareUrl = blogShareUrl(post, origin);
+  const filename = shareCardFilename(post);
+
+  async function shareNative() {
+    if (typeof navigator === "undefined" || typeof navigator.share !== "function") return;
+    try {
+      const payload = { title: post.headline, text: shareText, url: shareUrl };
+      if (preview.blob && typeof File === "function") {
+        const file = new File([preview.blob], filename, { type: "image/png" });
+        if (typeof navigator.canShare !== "function" || navigator.canShare({ files: [file] })) {
+          await navigator.share({ title: post.headline, text: shareText, files: [file] });
+          setStatus("Shared recap graphic.");
+          return;
+        }
+      }
+      await navigator.share(payload);
+      setStatus("Shared recap link.");
+    } catch (error) {
+      if (error?.name !== "AbortError") setStatus("Share cancelled — try Download PNG or Copy caption.");
+    }
+  }
+
+  async function copyCaption() {
+    try {
+      await navigator.clipboard.writeText(shareText);
+      setStatus("Copied caption and link.");
+    } catch {
+      setStatus("Clipboard blocked — copy the link from your browser.");
+    }
+  }
+
+  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+  return h("dialog", {
+    "aria-labelledby": titleId,
+    className: "blog-share-dialog",
+    "data-a11y-lock-scroll": "true",
+    "data-blog-share-dialog": open ? "open" : "closed",
+    ref: dialogRef,
+  }, [
+    h("div", { className: "blog-share-head", key: "head" }, [
+      h("h3", { className: "blog-share-title", id: titleId, key: "t" }, "Share recap card"),
+      h("button", { "aria-label": "Close share dialog", className: "blog-share-close", key: "x", onClick: onClose, type: "button" },
+        h(X, { "aria-hidden": "true", size: 18 })),
+    ]),
+    preview.url
+      ? h("img", { alt: `Share card for ${post?.headline || "club recap"}`, className: "blog-share-preview", key: "img", src: preview.url })
+      : preview.error
+        ? h("p", { className: "blog-status err", key: "err", role: "alert" }, preview.error)
+        : h("p", { className: "blog-status", key: "wait", role: "status" }, "Rendering share graphic…"),
+    h("div", { className: "blog-share-actions", key: "actions" }, [
+      canShare ? h("button", { className: "blog-share-primary", key: "share", onClick: () => { void shareNative(); }, type: "button" }, [
+        h(Share2, { "aria-hidden": "true", key: "i", size: 16 }),
+        " Share",
+      ]) : null,
+      preview.url ? h("a", {
+        className: "blog-read-btn",
+        download: filename,
+        href: preview.url,
+        key: "dl",
+        onClick: () => setStatus("Downloaded PNG share card."),
+      }, [
+        h(Download, { "aria-hidden": "true", key: "i", size: 16 }),
+        " Download PNG",
+      ]) : null,
+      h("button", { className: "blog-read-btn", key: "copy", onClick: () => { void copyCaption(); }, type: "button" }, [
+        h(Copy, { "aria-hidden": "true", key: "i", size: 16 }),
+        " Copy caption & link",
+      ]),
+    ]),
+    status ? h("p", { className: "blog-status", key: "status", role: "status" }, status) : null,
+  ]);
+}
+
 function ArticleReader({ slug, onBack }) {
   const [state, setState] = React.useState({ status: "loading", post: null });
+  const [shareOpen, setShareOpen] = React.useState(false);
   React.useEffect(() => {
     let active = true;
     const base = apiBase();
@@ -145,7 +256,18 @@ function ArticleReader({ slug, onBack }) {
     ))),
     h("div", { className: "blog-reader-links", key: "links" }, [
       postArchiveLink(post, "back-btn", post.roundCode ? "View scorecard" : post.eventId != null ? "View official results" : "View league standings"),
+      post.visibility !== "card" ? h("button", {
+        className: "blog-read-btn",
+        "data-blog-share-open": "true",
+        key: "share",
+        onClick: () => setShareOpen(true),
+        type: "button",
+      }, [
+        h(Share2, { "aria-hidden": "true", key: "i", size: 16 }),
+        " Share card",
+      ]) : null,
     ]),
+    post.visibility !== "card" ? h(ShareCardDialog, { key: "share-dialog", onClose: () => setShareOpen(false), open: shareOpen, post }) : null,
   ]);
 }
 
