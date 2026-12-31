@@ -18,7 +18,8 @@ import {
 import { HoleMap } from "../shared/hole-map.js";
 import { safeExternalUrl } from "../shared/safe-url.js";
 import { resolveApiBase } from "../shared/api-base.js";
-import { fetchRecentCourseConditions, matchCourseCondition } from "../shared/course-conditions-model.js";
+import { CourseConditionAlert } from "../shared/course-condition-alert.js";
+import { isAlertCondition, matchCourseCondition, useRecentCourseConditions } from "../shared/course-conditions-model.js";
 import { courseTrafficMatch, trafficHoleLine, trafficSummary } from "../shared/course-traffic.js";
 import { COVERAGE_LABELS, courseCoverage, layoutQuality, mapCoordinates } from "../shared/course-quality.js";
 import { coursePackKey } from "../shared/course-packs.js";
@@ -329,31 +330,6 @@ function useCourseTraffic() {
   return React.useSyncExternalStore(subscribeCourseTraffic, () => trafficStore.courses, () => EMPTY_TRAFFIC);
 }
 
-function useCourseConditions(online) {
-  const [reports, setReports] = React.useState([]);
-  React.useEffect(() => {
-    if (!online) return undefined;
-    const base = resolveApiBase({ datasetKeys: ["apiBase"] });
-    let controller = null;
-    function load() {
-      controller?.abort();
-      controller = new AbortController();
-      fetchRecentCourseConditions(base, { signal: controller.signal })
-        .then((rows) => {
-          if (!controller.signal.aborted) setReports(rows);
-        })
-        .catch(() => {});
-    }
-    load();
-    window.addEventListener("gvdg:course-condition-reported", load);
-    return () => {
-      window.removeEventListener("gvdg:course-condition-reported", load);
-      controller?.abort();
-    };
-  }, [online]);
-  return reports;
-}
-
 function CoursePickView({ courses, initialOrigin, onOriginChange, onBack, onSelect }) {
   const [query, setQuery] = React.useState("");
   const [range, setRange] = React.useState(COURSE_RANGE_DEFAULT);
@@ -369,7 +345,7 @@ function CoursePickView({ courses, initialOrigin, onOriginChange, onBack, onSele
   const [showSaved, setShowSaved] = React.useState(false);
   const lastPlayed = React.useMemo(() => readLastCourse(), []);
   const traffic = useCourseTraffic();
-  const conditions = useCourseConditions(online);
+  const conditions = useRecentCourseConditions(resolveApiBase({ datasetKeys: ["apiBase"] }), { enabled: online });
   const savedIds = new Set(packs.map((pack) => String(pack.course.id)));
   const browsing = !query.trim();
   const sortOrigin = device.origin || CLUB_ORIGIN;
@@ -568,6 +544,9 @@ function LayoutPickView({ course, layouts, onBack, onSelect }) {
   const [status, setStatus] = React.useState("");
   const [query, setQuery] = React.useState("");
   const online = useOnlineStatus();
+  const conditions = useRecentCourseConditions(resolveApiBase({ datasetKeys: ["apiBase"] }), { enabled: online });
+  const rawCondition = course ? matchCourseCondition(course, conditions) : null;
+  const conditionAlert = rawCondition && isAlertCondition(rawCondition) ? rawCondition : null;
   const coursePacks = packs.filter((pack) => String(pack.course.id) === String(course.id));
   const visible = sorted.filter((layout) => String(layout.name || "").toLowerCase().includes(query.trim().toLowerCase()));
   const catalogIds = new Set(sorted.map((layout) => coursePackKey(course.id, layout.id)));
@@ -575,6 +554,7 @@ function LayoutPickView({ course, layouts, onBack, onSelect }) {
   return h("div", { className: "stack" }, [
     h(BackButton, { onBack, key: "back" }),
     h("h2", { className: "section", key: "title" }, course.name),
+    conditionAlert ? h(CourseConditionAlert, { condition: conditionAlert, key: "condition", showNote: true }) : null,
     h("label", { className: "lbl", key: "search" }, "Search layouts",
       h(AutocompleteInput, { className: "field", placeholder: "Layout name", type: "search", value: query,
         suggestions: sorted.map((layout) => String(layout.name || "")).filter(Boolean),
@@ -641,6 +621,9 @@ function SetupPickView({ course, layout, defaultConfig, notice, onBack, onCreate
   const [code, setCode] = React.useState("");
   const { packs, refresh } = useCoursePacks();
   const online = useOnlineStatus();
+  const conditions = useRecentCourseConditions(resolveApiBase({ datasetKeys: ["apiBase"] }), { enabled: online });
+  const rawCondition = course ? matchCourseCondition(course, conditions) : null;
+  const conditionAlert = rawCondition && isAlertCondition(rawCondition) ? rawCondition : null;
   const savedPack = course && layout
     ? packs.find((row) => row.key === coursePackKey(course.id, layout.id))
     : null;
@@ -656,6 +639,7 @@ function SetupPickView({ course, layout, defaultConfig, notice, onBack, onCreate
         "Choose how this casual card is scored. Defaults are ready for a standard singles stroke round.",
       ),
     ]),
+    conditionAlert ? h(CourseConditionAlert, { condition: conditionAlert, key: "condition", showNote: true }) : null,
     ...OPTION_GROUPS.map((group) =>
       h("div", { className: "card stack", key: group.key }, [
         h("label", { className: "lbl", key: "label" }, group.label),

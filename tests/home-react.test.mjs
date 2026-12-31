@@ -86,7 +86,8 @@ test('home React bundle owns the course carousel cards', () => {
   assert.match(courses, /MapPin/);
   assert.match(courses, /Disc3/);
   assert.match(courses, /course-conditions-model/);
-  assert.match(courses, /\/course-conditions/);
+  assert.match(courses, /useCourseConditionsState/);
+  assert.match(readFileSync('src/shared/course-conditions-model.js', 'utf8'), /\/course-conditions/);
   assert.match(courses, /matchCourseCondition/);
   assert.match(courses, /course-condition-badge/);
   assert.match(html, /\.course-condition-badge/);

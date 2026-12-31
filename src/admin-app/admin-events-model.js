@@ -12,10 +12,13 @@ export { displayEventTitle };
 export function normalizeAdminEvent(event) {
   const source = event && typeof event === "object" ? event : {};
   const status = typeof source.status === "string" && source.status ? source.status : "scheduled";
+  const rawCourseId = Number(source.course_id ?? source.courseId);
   return {
     source,
+    courseId: Number.isInteger(rawCourseId) && rawCourseId > 0 ? rawCourseId : null,
     courseName: typeof source.course_name === "string" ? source.course_name : "",
     date: typeof source.date === "string" ? source.date : "",
+    event_courses: Array.isArray(source.event_courses) ? source.event_courses : undefined,
     id: source.id == null ? "" : String(source.id),
     layoutName: typeof source.layout_name === "string" ? source.layout_name : "",
     name: typeof source.name === "string" && source.name ? source.name : "Untitled event",

@@ -113,6 +113,9 @@ export function CourseConditionsPanel() {
       const created = normalizeCondition(payload?.report);
       setNote("");
       setMessage({ text: "Report posted. Thanks.", tone: "success" });
+      window.dispatchEvent(new CustomEvent("gvdg:course-condition-reported", {
+        detail: { courseId: id, status, report: created || null },
+      }));
       if (created) {
         setReports((current) => latestConditionsByCourse([created, ...current]));
       } else {

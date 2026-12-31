@@ -5,7 +5,7 @@ import { resolveApiBase } from "../shared/api-base.js";
 import {
   isStaleCondition,
   matchCourseCondition,
-  normalizeCondition,
+  useCourseConditionsState,
 } from "../shared/course-conditions-model.js";
 import { safeExternalUrl } from "../shared/safe-url.js";
 import { clampedIndex, useSwipe } from "./interaction-hooks.js";
@@ -555,7 +555,7 @@ function CarouselNav({ current, onNext, onPrevious, onSelect }) {
 export function HomeCoursesApp() {
   const [current, setCurrent] = React.useState(0);
   const [height, setHeight] = React.useState("");
-  const [reports, setReports] = React.useState([]);
+  const { reports } = useCourseConditionsState(resolveApiBase(), { includeStale: true });
   const slideRefs = React.useRef([]);
   const swipeHandlers = useSwipe((step) => setCurrent((slide) => clampedIndex(slide + step, COURSE_SLIDES.length)));
 
@@ -563,25 +563,6 @@ export function HomeCoursesApp() {
     const active = slideRefs.current[current];
     if (active) setHeight(`${active.scrollHeight}px`);
   }, [current]);
-
-  React.useEffect(() => {
-    const ac = new AbortController();
-    fetch(`${resolveApiBase()}/course-conditions`, {
-      cache: "default",
-      headers: { Accept: "application/json" },
-      signal: ac.signal,
-    })
-      .then((response) => (response.ok ? response.json() : { reports: [] }))
-      .then((data) => {
-        const now = Date.now();
-        setReports((Array.isArray(data?.reports) ? data.reports : []).map((report) => normalizeCondition(report, now)).filter(Boolean));
-      })
-      .catch((error) => {
-        if (error?.name === "AbortError") return;
-        setReports([]);
-      });
-    return () => ac.abort();
-  }, []);
 
   React.useLayoutEffect(() => {
     measureHeight();

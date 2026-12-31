@@ -10,7 +10,8 @@ import {
   payEventWithWallet,
   walletPayErrorMessage,
 } from "./registration-payments.js";
-import { homeConditionRows } from "../shared/course-conditions-model.js";
+import { resolveApiBase } from "../shared/api-base.js";
+import { homeConditionRows, useCourseConditionsState } from "../shared/course-conditions-model.js";
 
 const h = React.createElement;
 
@@ -84,22 +85,13 @@ function HomePayJob({ events, registrations, token, onReload }) {
 }
 
 function HomeConditionsCard() {
-  const [state, setState] = React.useState({ status: "idle", reports: [] });
-
-  React.useEffect(() => {
-    const controller = new AbortController();
-    setState({ status: "loading", reports: [] });
-    requestJson("/course-conditions", { signal: controller.signal })
-      .then((payload) => setState({ status: "ready", reports: homeConditionRows(payload?.reports) }))
-      .catch((error) => {
-        if (error.name !== "AbortError") setState({ status: "ready", reports: [] });
-      });
-    return () => controller.abort();
-  }, []);
+  const conditionsState = useCourseConditionsState(resolveApiBase());
+  const reports = React.useMemo(() => homeConditionRows(conditionsState.reports), [conditionsState.reports]);
+  const status = conditionsState.status === "loading" ? "loading" : "ready";
 
   return h("section", {
     className: "player-card",
-    "data-react-home-conditions": state.status,
+    "data-react-home-conditions": status,
   }, [
     h("div", { className: "player-job-head", key: "head" }, [
       h("h3", { key: "title" }, "Course conditions"),
@@ -110,8 +102,8 @@ function HomeConditionsCard() {
         key: "report",
       }, "Report"),
     ]),
-    state.reports.length
-      ? h("div", { className: "player-conditions", key: "list" }, state.reports.map((report) => h("div", {
+    reports.length
+      ? h("div", { className: "player-conditions", key: "list" }, reports.map((report) => h("div", {
         className: "player-condition-row",
         key: report.id || report.courseName,
       }, [
@@ -125,7 +117,7 @@ function HomeConditionsCard() {
           key: "pill",
         }, report.label),
       ])))
-      : h("p", { className: "player-card-meta", key: "empty" }, state.status === "loading" ? "Checking courses…" : "No reports in the last 48 hours."),
+      : h("p", { className: "player-card-meta", key: "empty" }, status === "loading" ? "Checking courses…" : "No reports in the last 48 hours."),
   ]);
 }
 
