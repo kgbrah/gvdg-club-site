@@ -1369,6 +1369,44 @@ body.admin-page .gv-camera button:focus-visible { outline: 3px solid var(--accen
   text-align: left;
   white-space: nowrap;
 }
+.admin-results-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+.admin-results-head .al-h {
+  margin: 0;
+}
+.admin-recap-btn,
+.admin-audit-export-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.admin-recap-details {
+  margin: 0.45rem 0 0.65rem;
+}
+.admin-recap-details summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+.admin-recap-preview {
+  margin: 0.45rem 0 0;
+  padding: 0.65rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
 .admin-res-in {
   width: 4.5rem;
   padding: 0.3rem 0.45rem;
@@ -1388,6 +1426,9 @@ body.admin-page .gv-camera button:focus-visible { outline: 3px solid var(--accen
 .admin-audit-filters input {
   flex: 1 1 160px;
   min-width: 0;
+}
+.admin-audit-filters .admin-audit-date {
+  flex: 1 1 135px;
 }
 .admin-audit-list {
   list-style: none;
