@@ -20,6 +20,7 @@ import { dropLiveRound, noteLiveRound } from "./course-traffic.js";
 import { sanitizeProfilePhoto } from "./profile-photo.js";
 import { recordAdminAudit } from "./admin-audit.js";
 import { isTournament, type TournamentConfig } from "./tournament-routes.js";
+import { generateEventBlogPost } from "./blog-routes.js";
 
 type RosterPlayer = { memberId: string | null; name: string; division: string | null; startingHole: number | null; team: string | null };
 
@@ -179,6 +180,7 @@ export async function handleClubLive(
   origin: string | null,
   method: string,
   seg: string[],
+  ctx?: ExecutionContext,
 ): Promise<Response | null> {
   if (seg[0] !== "events" || seg[2] !== "live") return null;
   const eid = asInt(seg[1]);
@@ -411,7 +413,11 @@ export async function handleClubLive(
       const force = body.force === true || new URL(request.url).searchParams.get("force") === "1";
       const r = await stub.fetch("https://do/finalize", { method: "POST", headers: { "X-Auth-Admin": "true" }, body: JSON.stringify({ ...body, force }) });
       const data = await r.json().catch(() => ({}));
-      if (r.status === 200) await dropLiveRound(env, "event:" + eid);
+      if (r.status === 200) {
+        await dropLiveRound(env, "event:" + eid);
+        const blogJob = generateEventBlogPost(env, eid, { useAi: true }).catch(() => {});
+        if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(blogJob);
+      }
       return auditLive(json(data, r.status, origin), force ? { force: true } : undefined);
     }
     if (sub === "reopen") {

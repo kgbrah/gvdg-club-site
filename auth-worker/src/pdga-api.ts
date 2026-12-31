@@ -498,6 +498,11 @@ export async function purgePdgaCaches(env: { DB: D1Like }, now = Date.now()): Pr
   } catch (error) {
     if (!isMissingTable(error)) throw error;
   }
+  try {
+    await env.DB.prepare("DELETE FROM club_member_scouting_cache WHERE uses_pdga = 1 AND fetched_at < ?").bind(now - PDGA_PLAYER_CACHE_MAX_MS).run();
+  } catch (error) {
+    if (!isMissingTable(error)) throw error;
+  }
   await purgePdgaLiveCaches(env.DB, now);
   return { players: Number(players.meta?.changes) || 0, events: Number(events.meta?.changes) || 0, playerStats };
 }

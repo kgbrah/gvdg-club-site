@@ -70,6 +70,7 @@ import { handleBag } from "./bag-routes.js";
 import { handleMyDonations } from "./club-donations.js";
 import { handleMemberWorkdays } from "./club-workdays.js";
 import { handleMemberAnnouncements } from "./club-announcements.js";
+import { backfillMissingBlogPosts, handleBlogRoute } from "./blog-routes.js";
 import { runLostFoundTick } from "./lf-process.js";
 import { sendMembershipRenewalReminders } from "./membership-renewal.js";
 import { handlePdgaPlayerLookup } from "./tournament-routes.js";
@@ -223,6 +224,8 @@ export default {
       if (workdays) return workdays;
       const announcements = await handleMemberAnnouncements(request, env, origin, pathname, method);
       if (announcements) return announcements;
+      const blog = await handleBlogRoute(request, env, origin, pathname, method);
+      if (blog) return blog;
       const bag = await handleBag(request, env, origin, pathname, method);
       if (bag) return bag;
       const market = await handleMarket(request, env, origin, pathname, method, ctx);
@@ -338,6 +341,12 @@ export default {
             } catch (error) {
               leagueError = error;
               console.error(JSON.stringify({ message: "udisc_league_refresh_failed", cron: controller.cron, error: error instanceof Error ? error.stack : String(error) }));
+            }
+            try {
+              const blogFill = await backfillMissingBlogPosts(env, { batch: 2, useAi: true });
+              if (blogFill.generated) console.log(JSON.stringify({ message: "club_blog_backfill", ...blogFill }));
+            } catch (error) {
+              console.error(JSON.stringify({ message: "club_blog_backfill_failed", error: error instanceof Error ? error.message : String(error) }));
             }
             if (pdgaError || leagueError) throw pdgaError ?? leagueError;
             return;

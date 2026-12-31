@@ -22,6 +22,7 @@ import { handleAdminDonations } from "./club-donations.js";
 import { handleAdminWorkdays } from "./club-workdays.js";
 import { handleAdminAnnouncements } from "./club-announcements.js";
 import { handleAdminAudit, recordAdminAudit, summarizeAdminRoute } from "./admin-audit.js";
+import { handleAdminBlogRoute } from "./blog-routes.js";
 
 export async function handleClubAdmin(
   request: Request,
@@ -63,6 +64,7 @@ export async function handleClubAdmin(
   else if (sub === "donations") response = await handleAdminDonations(request, env, origin, method, seg, adminId, ctx);
   else if (sub === "workdays") response = await handleAdminWorkdays(request, env, origin, method, seg, adminId, ctx);
   else if (sub === "audit") response = await handleAdminAudit(request, env, origin, method, seg);
+  else if (sub === "blog") response = await handleAdminBlogRoute(request, env, origin, method, seg);
 
   if (response && response.status >= 200 && response.status < 300 && method !== "GET" && method !== "HEAD" && method !== "OPTIONS" && sub !== "audit") {
     const info = summarizeAdminRoute(method, seg);

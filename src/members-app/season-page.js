@@ -17,8 +17,10 @@ import { liveWatchHref } from "../shared/live-watch.js";
 import { relClass, roundRatingOf } from "./play-page-model.js";
 import { historyLocked, MembershipNeeded } from "./membership-needed.js";
 import { PdgaCredit } from "../shared/pdga-credit.js";
+import { lazyPanel } from "./lazy-panel.js";
 
 const h = React.createElement;
+const ScoutingReportCard = lazyPanel(() => import("./scouting-report-card.js"), "ScoutingReportCard");
 
 const JUMPS = [
   ["stats-tiles", "Overview"], ["stats-trend", "Trend"], ["stats-history", "History"], ["stats-scoring", "Scoring"],
@@ -246,6 +248,7 @@ function SeasonPageBody({ resultsOnly = false } = {}) {
       h(PdgaDashboard, { pdgaNo: context.pdgaNo, state: pdgaState, key: "pdga" }),
       h(ClubRatings, { token, key: "ratings" }),
     ]),
+    !resultsOnly ? h(React.Suspense, { fallback: null, key: "scouting" }, h(ScoutingReportCard, { token })) : null,
     // Official PDGA rating, PDGA Live round ratings, event history, and Live throw/putting stats are on this page.
     h(PdgaCredit, { key: "pdga-credit" }),
   ]);

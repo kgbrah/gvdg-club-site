@@ -423,7 +423,7 @@ test('Events registration is rendered by the public React bundle', () => {
   assert.doesNotMatch(app, /innerHTML|insertAdjacentHTML|replaceChildren|document\.createElement|querySelector|classList|textContent\s*=|☰|✕|🌙|☀️|📅|📍|✅/);
 });
 
-test('Blog body coming-soon page is rendered by the public React bundle', () => {
+test('Blog sports desk & scouting page is rendered by the public React bundle', () => {
   const html = readFileSync('gvdg-blog.html', 'utf8');
   const body = html.slice(html.indexOf('<body'));
   const main = readFileSync('src/public-app/main.js', 'utf8');
@@ -439,9 +439,9 @@ test('Blog body coming-soon page is rendered by the public React bundle', () => 
   assert.match(app, /export function BlogApp/);
   assert.match(app, /data-react-blog/);
   assert.match(app, /Club Blog/);
-  assert.match(app, /construction-heading/);
-  assert.match(app, /Coming Soon/);
-  assert.match(app, /Disc3, MoveLeft/);
+  assert.match(app, /Player Scouting/);
+  assert.match(app, /\/blog\/posts/);
+  assert.match(app, /\/blog\/scouting/);
   assert.doesNotMatch(app, /innerHTML|insertAdjacentHTML|replaceChildren|document\.createElement|querySelector|classList|textContent\s*=|dangerouslySetInnerHTML|☰|✕|🌙|☀️|🥏|📅|📍/);
 });
 

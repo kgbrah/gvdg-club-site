@@ -39,6 +39,8 @@ export function AdminAnnouncementsPanel() {
   const [deletingId, setDeletingId] = React.useState(null);
   const [notice, setNotice] = React.useState("");
   const [error, setError] = React.useState("");
+  const [backfillBusy, setBackfillBusy] = React.useState(false);
+  const [backfillNote, setBackfillNote] = React.useState("");
 
   const [adminReady, setAdminReady] = React.useState(() => currentAdminAuthGateState().status === "panel");
   const [activeTab, setActiveTab] = React.useState(() => currentAdminActiveTab());
@@ -129,6 +131,42 @@ export function AdminAnnouncementsPanel() {
     setAnnouncements((current) => current.filter((row) => row.id !== item.id));
   }
 
+  async function runBackfillBatch(totalGenerated, pass) {
+    const res = await apiJson("/admin/blog/backfill?batch=5", { method: "POST" });
+    if (!res.ok) {
+      setBackfillNote("Could not backfill blog recaps. Check admin session and try again.");
+      return;
+    }
+    const generated = Number(res.data?.generated) || 0;
+    const remaining = Number(res.data?.remaining) || 0;
+    const total = totalGenerated + generated;
+    if (remaining > 0 && generated > 0 && pass < 12) {
+      setBackfillNote(`Generated ${total} recaps so far (${remaining} remaining)…`);
+      await runBackfillBatch(total, pass + 1);
+      return;
+    }
+    if (total === 0 && remaining === 0) {
+      setBackfillNote("All finalized events and leagues already have blog recaps.");
+      return;
+    }
+    setBackfillNote(
+      remaining > 0
+        ? `Generated ${total} recaps (${remaining} remaining — click again to continue).`
+        : `Generated ${total} new recaps. All club events and leagues are up to date.`
+    );
+  }
+
+  async function backfillBlogRecaps() {
+    if (backfillBusy) return;
+    setBackfillBusy(true);
+    setBackfillNote("Generating missing sports-desk recaps…");
+    try {
+      await runBackfillBatch(0, 1);
+    } finally {
+      setBackfillBusy(false);
+    }
+  }
+
   return h("div", { className: "admin-announcements-panel", "data-admin-announcements": status }, [
     h("form", {
       className: "admin-surface admin-form admin-announcements-form",
@@ -209,6 +247,25 @@ export function AdminAnnouncementsPanel() {
           }, deletingId === item.id ? "Deleting…" : "Delete"),
         ]),
       ])),
+    ]),
+    h("section", { className: "admin-surface admin-form admin-blog-backfill", key: "blog-backfill", "aria-label": "Club Blog AI Recaps" }, [
+      h("h2", { className: "al-h", key: "heading" }, "Club Blog AI Recaps"),
+      h("p", { className: "al-note", key: "sub" }, "Generate backdated sports-desk recaps for finalized club events and leagues that do not have a blog story yet."),
+      backfillNote ? h("p", { className: "al-note", key: "status", role: "status" }, backfillNote) : null,
+      h("div", { className: "admin-announcement-actions", key: "actions" }, [
+        h("button", {
+          className: "admin-btn",
+          disabled: backfillBusy,
+          key: "run",
+          onClick: () => void backfillBlogRecaps(),
+          type: "button",
+        }, backfillBusy ? "Generating…" : "Backfill missing event recaps"),
+        h("a", {
+          className: "admin-btn secondary",
+          href: "gvdg-blog.html",
+          key: "open",
+        }, "Open Club Blog"),
+      ]),
     ]),
   ]);
 }
