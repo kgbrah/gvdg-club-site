@@ -36,7 +36,7 @@ test("shared a11y module provides announce and a native <dialog> hook without ra
 
 test("course, player, leaderboard, manage-player, confirm-scores, score-dialog, and admin dialogs use native <dialog> via the shared a11y hook", () => {
   const course = source("src/home-app/course-modal.js");
-  const crotts = source("src/shared/crotts-widget.js");
+  const crotts = source("src/shared/crotts-dialog.js");
   const doubles = source("src/members-app/doubles-league-panel.js");
   const leaderboard = source("src/score-app/leaderboard-sheet.js");
   const manage = source("src/score-app/manage-players-sheet.js");

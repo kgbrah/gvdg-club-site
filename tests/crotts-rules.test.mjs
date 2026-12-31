@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 test("Crotts can take a photo or video for a rules question", () => {
-  const widget = readFileSync("src/shared/crotts-widget.js", "utf8");
+  const widget = readFileSync("src/shared/crotts-dialog.js", "utf8");
   assert.match(widget, /accept: "image\/\*,video\/\*"/);
   assert.match(widget, /videoFrames/);
   assert.match(widget, /mediaKind/);

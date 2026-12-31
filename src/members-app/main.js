@@ -1,7 +1,6 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 
-import { MemberAuthGate } from "./auth-gate.js";
 import { MemberDashboardApp } from "./dashboard-app.js";
 import { installDashboardRouter } from "./dashboard-router.js";
 import { MemberDialogs } from "./member-dialogs.js";
@@ -26,7 +25,8 @@ if (import.meta.env.DEV && import.meta.env.VITE_DISABLE_REACT_DEVTOOLS !== "1") 
 if (fieldTestOn()) void startFieldTest("members");
 
 const h = React.createElement;
-// A shared public profile link is the only first view that needs the community screen.
+// A signed-out sign-in form and a shared public profile link only load when needed.
+const MemberAuthGate = lazyPanel(() => import("./auth-gate.js"), "MemberAuthGate");
 const PublicCommunityProfile = lazyPanel(() => import("./community-panel.js"), "PublicCommunityProfile");
 
 const dialogMount = document.getElementById("membersReactDialogsApp");
@@ -49,7 +49,8 @@ if (pageChromeMount) {
 
 const authMount = document.getElementById("membersReactAuthGate");
 if (authMount) {
-  createRoot(authMount).render(profileKey ? h(PublicCommunityProfile, { profileKey }) : h(MemberAuthGate));
+  createRoot(authMount).render(h(React.Suspense, { fallback: null },
+    profileKey ? h(PublicCommunityProfile, { profileKey }) : h(MemberAuthGate)));
 }
 
 const dashboardMount = document.getElementById("membersReactDashboardApp");

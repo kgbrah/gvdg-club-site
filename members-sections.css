@@ -1153,7 +1153,7 @@
                     border-radius: var(--member-radius);
                     background-color: var(--member-round-bg);
                     background-image: linear-gradient(90deg, var(--member-round-bg) 0%, var(--member-round-scrim) 48%, var(--member-round-edge) 100%), url("img/bg/forest-bg.png");
-                    background-image: linear-gradient(90deg, var(--member-round-bg) 0%, var(--member-round-scrim) 48%, var(--member-round-edge) 100%), image-set(url("img/bg/forest-bg.webp") type("image/webp"), url("img/bg/forest-bg.png") type("image/png"));
+                    background-image: linear-gradient(90deg, var(--member-round-bg) 0%, var(--member-round-scrim) 48%, var(--member-round-edge) 100%), image-set(url("img/bg/forest-bg.avif") type("image/avif"), url("img/bg/forest-bg.webp") type("image/webp"), url("img/bg/forest-bg.png") type("image/png"));
                     background-size: cover;
                     background-position: center, 60% 60%;
                     color: var(--member-round-title, white);

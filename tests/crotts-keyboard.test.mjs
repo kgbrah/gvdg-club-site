@@ -12,7 +12,7 @@ test("keyboard inset is the strip the on-screen keyboard covers", () => {
 });
 
 test("Crotts keeps its composer in the visual viewport on every surface", () => {
-  const source = readFileSync("src/shared/crotts-widget.js", "utf8");
+  const source = readFileSync("src/shared/crotts-dialog.js", "utf8");
   assert.match(source, /visualViewport/);
   assert.match(source, /--crotts-keyboard/);
   assert.match(source, /crotts-keyboard/);
@@ -25,7 +25,7 @@ test("Android overlay keyboards are measured through the VirtualKeyboard API", (
   assert.deepEqual(keyboardBox({ top: 20, bottom: 380 }, 0), { top: 20, bottom: 380 });
   assert.deepEqual(keyboardBox({ top: 0, bottom: 300 }, 336.6), { top: 0, bottom: 337 });
   assert.deepEqual(keyboardBox({ top: 0, bottom: 0 }, undefined), { top: 0, bottom: 0 });
-  const source = readFileSync("src/shared/crotts-widget.js", "utf8");
+  const source = readFileSync("src/shared/crotts-dialog.js", "utf8");
   assert.match(source, /navigator\.virtualKeyboard/);
   assert.match(source, /geometrychange/);
   assert.match(source, /overlaysContent = previousOverlay/);

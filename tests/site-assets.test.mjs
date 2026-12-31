@@ -14,11 +14,13 @@ test("every forest wallpaper declaration offers the WebP before the PNG", () => 
       if (match[0].includes("image-set(")) continue;
       declarations += 1;
       const next = source.slice(match.index + match[0].length, match.index + match[0].length + 400);
-      assert.match(next, /^\s*background-image:[^;]*image-set\(url\("img\/bg\/forest-bg\.webp"\) type\("image\/webp"\), url\("img\/bg\/forest-bg\.png"\) type\("image\/png"\)\)/,
-        `${file}: the PNG wallpaper must be followed by its WebP image-set`);
+      assert.match(next, /^\s*background-image:[^;]*image-set\(url\("img\/bg\/forest-bg\.avif"\) type\("image\/avif"\), url\("img\/bg\/forest-bg\.webp"\) type\("image\/webp"\), url\("img\/bg\/forest-bg\.png"\) type\("image\/png"\)\)/,
+        `${file}: the PNG wallpaper must be followed by its AVIF/WebP image-set`);
     }
   }
   assert.ok(declarations >= 15, "wallpaper declarations were found");
+  assert.ok(existsSync("img/bg/forest-bg.avif"));
+  assert.ok(statSync("img/bg/forest-bg.avif").size < 90_000, "img/bg/forest-bg.avif should stay under 90 KB");
   assert.ok(existsSync("img/bg/forest-bg.webp"));
 });
 
