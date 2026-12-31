@@ -104,33 +104,31 @@ function CourseSearch() {
     setNearby({ status: "loading", courses: [], miles: 0 });
     const here = loc.origin;
     const milesSteps = [25, 50, 100];
-    (async () => {
-      try {
-        let fetched = [];
-        let usedMiles = 25;
-        for (const radius of milesSteps) {
-          const data = await requestJson(
-            `/courses/nearby?lat=${encodeURIComponent(here.lat)}&lng=${encodeURIComponent(here.lng)}&miles=${radius}`,
-            { signal: controller.signal },
-          );
-          if (cancelled) return;
-          if (controller.signal.aborted) return;
-          fetched = Array.isArray(data?.courses) ? data.courses : [];
-          usedMiles = radius;
-          const catalogHits = (coursesRef.current || []).some((row) => distanceMeters(here, row) <= radius * 1609.344);
-          if (fetched.length > 0 || catalogHits) break;
+    async function loadNearbyAtStep(index) {
+      const radius = milesSteps[index];
+      const data = await requestJson(
+        `/courses/nearby?lat=${encodeURIComponent(here.lat)}&lng=${encodeURIComponent(here.lng)}&miles=${radius}`,
+        { signal: controller.signal },
+      );
+      if (cancelled || controller.signal.aborted) return null;
+      const fetched = Array.isArray(data?.courses) ? data.courses : [];
+      const catalogHits = (coursesRef.current || []).some((row) => distanceMeters(here, row) <= radius * 1609.344);
+      if (fetched.length > 0 || catalogHits || index >= milesSteps.length - 1) {
+        return { courses: fetched, miles: radius };
+      }
+      return loadNearbyAtStep(index + 1);
+    }
+    loadNearbyAtStep(0)
+      .then((found) => {
+        if (!cancelled && !controller.signal.aborted && found) {
+          setNearby({ status: "ready", courses: found.courses, miles: found.miles });
         }
-        if (cancelled) return;
-        if (!controller.signal.aborted) {
-          setNearby({ status: "ready", courses: fetched, miles: usedMiles });
-        }
-      } catch (error) {
-        if (cancelled) return;
-        if (!controller.signal.aborted && error?.name !== "AbortError") {
+      })
+      .catch((error) => {
+        if (!cancelled && !controller.signal.aborted && error?.name !== "AbortError") {
           setNearby({ status: "error", courses: [], miles: 0 });
         }
-      }
-    })();
+      });
     return () => {
       cancelled = true;
       controller.abort();

@@ -526,7 +526,7 @@ body.player-theme-glass {
   --glass-fill: color-mix(in srgb, var(--glass-tint) calc(100% - var(--glass-alpha, 0%)), transparent);
   --glass-fill-sheet: color-mix(in srgb, var(--glass-tint) calc(100% - min(var(--glass-alpha, 0%), 45%)), transparent);
   --glass-fill-safe: color-mix(in srgb, var(--glass-tint) calc(100% - min(var(--glass-alpha, 0%), 40%)), transparent);
-  --glass-fill-chrome: var(--glass-fill);
+  --glass-fill-chrome: color-mix(in srgb, var(--glass-tint) calc(100% - min(var(--glass-alpha, 0%), 18%)), transparent);
   --glass-chip: color-mix(in srgb, var(--glass-tint) calc(100% - min(var(--glass-alpha, 0%), 20%)), transparent);
   --glass-tone: brightness(1.05);
   --glass-filter: blur(var(--glass-blur, 0px)) saturate(110%) var(--glass-tone);
