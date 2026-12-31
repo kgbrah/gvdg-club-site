@@ -37,7 +37,7 @@ self.GVDG_MEMBER_CHUNKS = [
   "members-app/chunks/map-pin-xR91-uXU-v2.js",
   "members-app/chunks/marketplace-panel-DnJSpFeq-v2.js",
   "members-app/chunks/megaphone-B4F6-AGs-v2.js",
-  "members-app/chunks/messages-panel-eklUGqkZ-v2.js",
+  "members-app/chunks/messages-panel-DnB47TSZ-v2.js",
   "members-app/chunks/more-link-CKeElAJ3-v2.js",
   "members-app/chunks/more-page-DLFfsESL-v2.js",
   "members-app/chunks/package-search-CgA-RHL7-v2.js",
