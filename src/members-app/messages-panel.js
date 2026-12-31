@@ -425,13 +425,13 @@ export function MemberNoticesPanel({ token }) {
         onClick: () => openNotice(notice),
       }, [
         h("span", { className: "member-list-copy", key: "copy" }, [
-          h("span", { className: "member-notices-title-line", key: "title-line" }, [
-            h("span", { className: "member-list-name", key: "title" }, notice.title),
-            !notice.seen ? h("span", { className: "member-notices-unread-pill", key: "new" }, "New") : null,
-          ]),
+          h("span", { className: "member-list-name", key: "title" }, notice.title),
           h("small", { className: "member-list-meta", key: "body" }, notice.body),
         ]),
-        h("span", { className: "member-list-date", key: "when" }, messageWhen(notice.at)),
+        h("span", { className: "member-thread-side", key: "side" }, [
+          h("span", { className: "member-list-date", key: "when" }, messageWhen(notice.at)),
+          !notice.seen ? h("span", { className: "member-notices-unread-pill", key: "new" }, "New") : null,
+        ]),
       ]))) : null,
     ]),
   ]);

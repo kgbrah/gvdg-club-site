@@ -308,7 +308,14 @@ async function serveFixture(path, query, request, ref, reply) {
     claims: [{ id: 5, status: "returned", role: "owner", found: { id: 8, brand: "Discraft", plastic: "ESP", mold: "Buzzz" },
       finder: { key: "t_f", name: "Casey Guest-Longname", kind: "guest" }, owner: { key: "t_me", name: member.name, kind: "member" } }],
   });
-  else if (path === "/me/notices") reply({ notices: empty ? [] : [{ id: 101, kind: "announcement", title: "Winter league schedule posted", body: "Check upcoming Sunday rounds.", href: "/gvdg-members.html#events", at: now, seen: false }] });
+  else if (path === "/me/notices") reply({
+    notices: empty ? [] : [
+      { id: 101, kind: "event", title: "New event: 8th Annual Hangover Classic (CEP Charity - Rated)", body: "2027-01-01 · Greenville, NC · Registration opens soon for all divisions.", href: "/gvdg-members.html#events", at: now, seen: false },
+      { id: 102, kind: "event", title: "New event: QA Audit Temp my90bhzh", body: "2028-12-31 · Temporary QA verification event with a long description.", href: "/gvdg-members.html#events", at: now, seen: true },
+      { id: 103, kind: "workday", title: "Workday: Test Workday (sign up if you see this) at Ayden Park", body: "2026-12-05 · 9:00 AM at Ayden Park (+25 karma). Open to all members.", href: "/gvdg-members.html#club", at: now, seen: true },
+      { id: 104, kind: "announcement", title: "Winter league schedule posted", body: "Check upcoming Sunday rounds.", href: "/gvdg-members.html#events", at: now, seen: false },
+    ],
+  });
   else if (path === "/me/notices/seen" && request.method === "POST") reply({ ok: true, unread: 0, unseen: 0 });
   else if (path === "/me/messages") reply({ threads: [] });
   else if (path === "/assistant") { fixture.asks += 1; reply({ reply: "Check the club schedule for the next round." }); }
@@ -528,6 +535,30 @@ async function verifyDestinations(width, mode) {
       }
       if (item.key === "standings") {
         await view.page.getByText("No league standings right now.", { exact: false }).waitFor();
+      }
+      if (item.key === "notices") {
+        const overlap = await view.page.locator("[data-member-notices='ready'] .member-list-row").evaluateAll((rows) => rows.flatMap((row, idx) => {
+          const copy = row.querySelector(".member-list-copy");
+          const side = row.querySelector(".member-thread-side");
+          const title = row.querySelector(".member-list-name");
+          const meta = row.querySelector(".member-list-meta");
+          const pill = row.querySelector(".member-notices-unread-pill");
+          const list = row.closest(".member-list-rows");
+          const issues = [];
+          if (!copy || !side || !list) return issues;
+          const sideBox = side.getBoundingClientRect();
+          const rowBox = row.getBoundingClientRect();
+          const listBox = list.getBoundingClientRect();
+          if (rowBox.right > listBox.right + 1) issues.push(`row ${idx} exceeds list right edge`);
+          if (sideBox.right > rowBox.right + 1) issues.push(`row ${idx} side column exceeds row right edge`);
+          if (row.scrollWidth > row.clientWidth + 1) issues.push(`row ${idx} horizontal overflow (${row.scrollWidth}>${row.clientWidth})`);
+          if (copy.getBoundingClientRect().right > sideBox.left + 1) issues.push(`row ${idx} copy overlaps side column`);
+          if (title && title.getBoundingClientRect().right > sideBox.left + 1) issues.push(`row ${idx} title overlaps side column`);
+          if (meta && meta.getBoundingClientRect().right > sideBox.left + 1) issues.push(`row ${idx} meta overlaps side column`);
+          if (pill && pill.getBoundingClientRect().right > rowBox.right + 1) issues.push(`row ${idx} unread pill exceeds row`);
+          return issues;
+        }));
+        assert.deepEqual(overlap, [], `notices layout issues at ${width}/${mode}: ${overlap.join("; ")}`);
       }
       if (item.key === "leagues") {
         const schedule = view.page.locator("[data-react-league-schedule='ready']");
