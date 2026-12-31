@@ -8,6 +8,7 @@ import React from "react";
 import { Camera, ImagePlus, Plus, Search, ShieldCheck, Tag, Trash2 } from "lucide-react";
 
 import { authBase, request, requestJson } from "./api.js";
+import { useAuthBlobImage } from "../shared/auth-image-store.js";
 import { resizeImageFile } from "../shared/image-resize.js";
 import { openPhotoInput, useCameraCapture, useCameraMode } from "../public-app/photo-add.js";
 import { LF_BAG_HANDOFF_KEY } from "../public-app/lf-bag.js";
@@ -52,18 +53,8 @@ export function useBagExtras(token) {
 
 /** A private bag photo: fetched with the member's token, shown from a blob URL. */
 function BagPhoto({ id, token, alt }) {
-  const [src, setSrc] = React.useState("");
-  React.useEffect(() => {
-    let live = true;
-    let url = "";
-    // A plain fetch (not the shared GET cache): each photo is its own private image.
-    fetch(authBase() + "/me/bag/photos/" + id, { cache: "no-store", headers: { Authorization: "Bearer " + token } }).then(async (response) => {
-      if (!response.ok || !live) return;
-      url = URL.createObjectURL(await response.blob());
-      if (live) setSrc(url); else URL.revokeObjectURL(url);
-    }).catch(() => {});
-    return () => { live = false; if (url) URL.revokeObjectURL(url); };
-  }, [id, token]);
+  const url = id != null && token ? authBase() + "/me/bag/photos/" + id : "";
+  const src = useAuthBlobImage(url, token);
   return src ? h("img", { alt, className: "bag-photo-img", src }) : h("span", { "aria-label": alt, className: "bag-photo-img bag-photo-loading", role: "img" });
 }
 

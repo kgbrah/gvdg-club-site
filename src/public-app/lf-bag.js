@@ -4,6 +4,7 @@
 import React from "react";
 
 import { resolveApiBase } from "../shared/api-base.js";
+import { useAuthBlobImage } from "../shared/auth-image-store.js";
 import { memberTokenSubject, readMemberToken } from "../shared/member-session.js";
 
 const h = React.createElement;
@@ -38,20 +39,9 @@ export function clearBagHandoff() {
 
 /** One of the signed-in member's private bag photos, fetched with their sign-in (never a public link). */
 export function BagPhoto({ id, alt }) {
-  const [src, setSrc] = React.useState("");
-  React.useEffect(() => {
-    let live = true;
-    let url = "";
-    const token = readMemberToken();
-    if (!token) return undefined;
-    fetch(resolveApiBase({ datasetKeys: ["authBase"] }) + "/me/bag/photos/" + id, { cache: "no-store", headers: { Authorization: "Bearer " + token } })
-      .then(async (response) => {
-        if (!response.ok || !live) return;
-        url = URL.createObjectURL(await response.blob());
-        if (live) setSrc(url); else URL.revokeObjectURL(url);
-      }).catch(() => {});
-    return () => { live = false; if (url) URL.revokeObjectURL(url); };
-  }, [id]);
+  const token = readMemberToken();
+  const url = token && id != null ? resolveApiBase({ datasetKeys: ["authBase"] }) + "/me/bag/photos/" + id : "";
+  const src = useAuthBlobImage(url, token || "");
   return src ? h("img", { alt, className: "market-photo-thumb", src }) : h("span", { "aria-label": alt, className: "market-photo-thumb lf-bag-photo-loading", role: "img" });
 }
 
@@ -120,31 +110,53 @@ async function memberGet(path, token, signal) {
   return response.json();
 }
 
+const BAG_CHOICES_NONE = { status: "none", discs: [] };
+const BAG_CHOICES_LOADING = { status: "loading", discs: [] };
+const bagChoicesStore = new Map();
+
+function bagChoicesEntry(token) {
+  let entry = bagChoicesStore.get(token);
+  if (!entry) {
+    entry = { snapshot: BAG_CHOICES_LOADING, started: false, listeners: new Set() };
+    bagChoicesStore.set(token, entry);
+  }
+  return entry;
+}
+
+function loadBagChoicesEntry(token, entry) {
+  if (entry.started) return;
+  entry.started = true;
+  Promise.all([memberGet("/me/practice", token), memberGet("/me/bag", token).catch(() => null)])
+    .then(([practice, bag]) => {
+      const discs = bagPickChoices(practice, bag);
+      entry.snapshot = { status: discs.length ? "ready" : "none", discs };
+    })
+    .catch(() => {
+      entry.snapshot = BAG_CHOICES_NONE;
+    })
+    .finally(() => {
+      entry.listeners.forEach((listener) => listener());
+    });
+}
+
 /** Load the bag choices for the signed-in member (nothing for anyone else, or when offline). */
 export function useBagChoices(enabled) {
-  const [state, setState] = React.useState({ status: enabled ? "loading" : "none", discs: [] });
-  React.useEffect(() => {
-    const token = readMemberToken();
-    if (!enabled || !token) { setState({ status: "none", discs: [] }); return undefined; }
-    let cancelled = false;
-    const controller = new AbortController();
-    Promise.all([memberGet("/me/practice", token, controller.signal), memberGet("/me/bag", token, controller.signal).catch(() => null)])
-      .then(([practice, bag]) => {
-        if (cancelled) return;
-        if (controller.signal.aborted) return;
-        const discs = bagPickChoices(practice, bag);
-        setState({ status: discs.length ? "ready" : "none", discs });
-      })
-      .catch((error) => {
-        if (cancelled) return;
-        if (error?.name !== "AbortError") setState({ status: "none", discs: [] });
-      });
+  const token = enabled ? readMemberToken() : "";
+  const subscribe = React.useCallback((listener) => {
+    if (!token) return () => {};
+    const entry = bagChoicesEntry(token);
+    entry.listeners.add(listener);
+    loadBagChoicesEntry(token, entry);
     return () => {
-      cancelled = true;
-      controller.abort();
+      entry.listeners.delete(listener);
+      if (!entry.listeners.size) bagChoicesStore.delete(token);
     };
-  }, [enabled]);
-  return state;
+  }, [token]);
+  const getSnapshot = React.useCallback(
+    () => (token ? bagChoicesEntry(token).snapshot : BAG_CHOICES_NONE),
+    [token],
+  );
+  return React.useSyncExternalStore(subscribe, getSnapshot, () => BAG_CHOICES_NONE);
 }
 
 /** "Which disc did you lose?": one tap fills the post from the bag (with its photos to tick), or enter it yourself. */

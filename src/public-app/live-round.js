@@ -62,28 +62,43 @@ export async function findLiveRound(signal) {
   return "";
 }
 
+const liveRoundStore = {
+  href: "",
+  started: false,
+  listeners: new Set(),
+};
+
+function startLiveRoundLookup() {
+  if (liveRoundStore.started) return;
+  liveRoundStore.started = true;
+  findLiveRound().then((href) => {
+    const safe = safeRoundReturn(href);
+    if (!safe) return;
+    liveRoundStore.href = safe;
+    sessionSet(safe);
+    liveRoundStore.listeners.forEach((listener) => listener());
+  });
+}
+
+function subscribeLiveRound(listener) {
+  liveRoundStore.listeners.add(listener);
+  startLiveRoundLookup();
+  return () => {
+    liveRoundStore.listeners.delete(listener);
+  };
+}
+
 /** [href, clear]: the link from the scoring app (kept for this visit), else a live card found for you. */
 export function useRoundReturn(route) {
   const fromScore = route.query.get("from") === "score" ? safeRoundReturn(route.query.get("return")) : "";
-  const [found, setFound] = React.useState(() => fromScore || sessionGet());
+  const [stored] = React.useState(() => fromScore || sessionGet());
   React.useEffect(() => {
-    if (fromScore) {
-      setFound(fromScore);
-      sessionSet(fromScore);
-    }
+    if (fromScore) sessionSet(fromScore);
   }, [fromScore]);
-  const known = Boolean(found);
-  React.useEffect(() => {
-    if (known) return undefined;
-    const controller = new AbortController();
-    findLiveRound(controller.signal).then((href) => {
-      const safe = safeRoundReturn(href);
-      if (!controller.signal.aborted && safe) {
-        setFound(safe);
-        sessionSet(safe);
-      }
-    });
-    return () => controller.abort();
-  }, [known]);
-  return [found, () => sessionSet("")];
+  const lookedUp = React.useSyncExternalStore(
+    fromScore || stored ? () => () => {} : subscribeLiveRound,
+    () => (fromScore || stored ? "" : liveRoundStore.href),
+    () => "",
+  );
+  return [fromScore || stored || lookedUp, () => { liveRoundStore.href = ""; sessionSet(""); }];
 }

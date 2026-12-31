@@ -197,43 +197,72 @@ function useThrowFilmSheetState(props) {
   return { playerKey, setPlayerKey, player, moment, highlight, setHighlight, phase, setPhase, error, setError, seconds, setSeconds };
 }
 
-function ThrowFilmSheet(props) {
-  const rows = props.rows;
-  const landscape = usePhoneLandscape();
-  const state = useThrowFilmSheetState(props);
-  const { player, moment, highlight, setHighlight, phase, setPhase, error, setError, seconds, setSeconds, setPlayerKey } = state;
-  const playerEditedRef = React.useRef(false);
-  const closingRef = React.useRef(false);
-  const playRef = React.useRef(null);
-  const metadata = clipMetadata(player, props.hole, props.putting, props.par, highlight);
-  const metadataRef = React.useRef(metadata);
-  React.useLayoutEffect(() => { metadataRef.current = metadata; }, [metadata]);
-  const { clipUrl, draft, setDraft, stored, setStored, onRecorded } = useThrowFilmDraftState(props, metadataRef, closingRef, setPhase, setError);
-  const camera = useThrowCamera({ putting: props.putting, onClose: props.onClose, setPhase, setError, setSeconds, onRecorded });
-  const { discard, review, retake, save } = useThrowFilmControls({
-    props, rows, camera, phase, draft, stored, highlight, metadataRef, playerEditedRef,
-    setDraft, setStored, setPlayerKey, setHighlight, setError, setPhase,
-  });
-
-  function requestClose() {
-    if (phase === "persisting" || phase === "saving") return;
-    if (phase === "recording") { closingRef.current = true; camera.stop(); return; }
-    if (draft && !stored) { setError("Download a copy or discard this recording before closing."); return; }
-    props.onClose();
-  }
-  const dialog = useAccessibleDialog({
-    open: true, onClose: requestClose, labelledBy: "throw-film-title", label: props.putting ? "Film a putt" : "Film a throw",
-  });
-
+function deriveThrowFilmView(props, state, draft) {
   const draftOnPhone = props.recovery.drafts.find((row) => row.id === draft?.id);
+  const { phase } = state;
   const reviewing = phase === "review" || phase === "saving" || phase === "persisting";
   const canEdit = !draft || (draft.state === "draft" && draft.hole === props.hole);
   const activeDraft = draftOnPhone || draft;
   const hint = reviewing && activeDraft
     ? ((props.putting ? "Station " : "Hole ") + activeDraft.hole + " · " + (activeDraft.playerName || "Card player"))
-    : filmPromptTitle(props.putting, moment);
+    : filmPromptTitle(props.putting, state.moment);
   const locked = phase === "recording" || phase === "persisting" || phase === "saving";
   const showDiscard = phase === "recording" || (phase === "review" && activeDraft?.state !== "pending");
+  return { draftOnPhone, reviewing, canEdit, activeDraft, hint, locked, showDiscard };
+}
+
+function ThrowFilmDialogContent({ props, state, draft, stored, clipUrl, camera, playRef, playerEditedRef, requestClose, controls }) {
+  const view = deriveThrowFilmView(props, state, draft);
+  return [
+    h("div", { className: "grab", key: "grab" }),
+    h(ThrowFilmHeader, { hole: props.hole, key: "head", onClose: requestClose, placeLabel: props.placeLabel }),
+    h("p", { className: "muted", key: "hint" }, view.hint),
+    props.recovery.storageError ? h("p", { className: "throw-film-error", key: "storage", role: "alert" }, "This phone’s clip storage is unavailable.") : null,
+    !view.reviewing && state.phase !== "recording" ? h(ThrowFilmDraftsList, { drafts: props.recovery.drafts, key: "drafts", onReview: controls.review, putting: props.putting }) : null,
+    view.canEdit ? h(ThrowFilmPlayerSelect, {
+      key: "who", locked: view.locked, player: state.player, rows: props.rows,
+      onChange: (event) => { state.setPlayerKey(event.target.value); playerEditedRef.current = Boolean(draft); },
+    }) : null,
+    h(ThrowFilmMedia, { clipUrl, key: "media", liveRef: camera.liveRef, playRef, reviewing: view.reviewing }),
+    h(ThrowFilmSheetStatus, { activeDraft: view.activeDraft, draft, draftOnPhone: view.draftOnPhone, error: state.error, key: "status", phase: state.phase, seconds: state.seconds, stored }),
+    view.canEdit ? h(ThrowFilmHighlightToggle, {
+      disabled: state.phase === "persisting" || state.phase === "saving", highlight: state.highlight, key: "star",
+      onChange: (event) => state.setHighlight(event.target.checked),
+    }) : null,
+    h(ThrowFilmActions, {
+      activeDraft: view.activeDraft, clipUrl, draft, key: "actions", lightReady: camera.lightReady, offline: props.offline,
+      onRetake: controls.retake, onSave: controls.save, onStart: camera.start, onStop: camera.stop, onToggleLight: camera.toggleLight,
+      phase: state.phase, reviewing: view.reviewing, stored, torchOn: camera.torchOn,
+    }),
+    view.showDiscard ? h("button", { className: "btn danger", key: "discard", onClick: controls.discard, type: "button" }, "Discard") : null,
+  ];
+}
+
+function ThrowFilmSheet(props) {
+  const landscape = usePhoneLandscape();
+  const state = useThrowFilmSheetState(props);
+  const playerEditedRef = React.useRef(false);
+  const closingRef = React.useRef(false);
+  const playRef = React.useRef(null);
+  const metadata = clipMetadata(state.player, props.hole, props.putting, props.par, state.highlight);
+  const metadataRef = React.useRef(metadata);
+  React.useLayoutEffect(() => { metadataRef.current = metadata; }, [metadata]);
+  const { clipUrl, draft, setDraft, stored, setStored, onRecorded } = useThrowFilmDraftState(props, metadataRef, closingRef, state.setPhase, state.setError);
+  const camera = useThrowCamera({ putting: props.putting, onClose: props.onClose, setPhase: state.setPhase, setError: state.setError, setSeconds: state.setSeconds, onRecorded });
+  const controls = useThrowFilmControls({
+    props, rows: props.rows, camera, phase: state.phase, draft, stored, highlight: state.highlight, metadataRef, playerEditedRef,
+    setDraft, setStored, setPlayerKey: state.setPlayerKey, setHighlight: state.setHighlight, setError: state.setError, setPhase: state.setPhase,
+  });
+
+  function requestClose() {
+    if (state.phase === "persisting" || state.phase === "saving") return;
+    if (state.phase === "recording") { closingRef.current = true; camera.stop(); return; }
+    if (draft && !stored) { state.setError("Download a copy or discard this recording before closing."); return; }
+    props.onClose();
+  }
+  const dialog = useAccessibleDialog({
+    open: true, onClose: requestClose, labelledBy: "throw-film-title", label: props.putting ? "Film a putt" : "Film a throw",
+  });
 
   return createPortal(h("dialog", {
     "aria-label": props.putting ? "Film a putt" : "Film a throw",
@@ -243,27 +272,5 @@ function ThrowFilmSheet(props) {
     "data-a11y-dialog": "true",
     ref: dialog.panelRef,
     tabIndex: -1,
-  }, [
-    h("div", { className: "grab", key: "grab" }),
-    h(ThrowFilmHeader, { hole: props.hole, key: "head", onClose: requestClose, placeLabel: props.placeLabel }),
-    h("p", { className: "muted", key: "hint" }, hint),
-    props.recovery.storageError ? h("p", { className: "throw-film-error", key: "storage", role: "alert" }, "This phone’s clip storage is unavailable.") : null,
-    !reviewing && phase !== "recording" ? h(ThrowFilmDraftsList, { drafts: props.recovery.drafts, key: "drafts", onReview: review, putting: props.putting }) : null,
-    canEdit ? h(ThrowFilmPlayerSelect, {
-      key: "who", locked, player, rows,
-      onChange: (event) => { setPlayerKey(event.target.value); playerEditedRef.current = Boolean(draft); },
-    }) : null,
-    h(ThrowFilmMedia, { clipUrl, key: "media", liveRef: camera.liveRef, playRef, reviewing }),
-    h(ThrowFilmSheetStatus, { activeDraft, draft, draftOnPhone, error, key: "status", phase, seconds, stored }),
-    canEdit ? h(ThrowFilmHighlightToggle, {
-      disabled: phase === "persisting" || phase === "saving", highlight, key: "star",
-      onChange: (event) => setHighlight(event.target.checked),
-    }) : null,
-    h(ThrowFilmActions, {
-      activeDraft, clipUrl, draft, key: "actions", lightReady: camera.lightReady, offline: props.offline,
-      onRetake: retake, onSave: save, onStart: camera.start, onStop: camera.stop, onToggleLight: camera.toggleLight,
-      phase, reviewing, stored, torchOn: camera.torchOn,
-    }),
-    showDiscard ? h("button", { className: "btn danger", key: "discard", onClick: discard, type: "button" }, "Discard") : null,
-  ]), document.body);
+  }, h(ThrowFilmDialogContent, { props, state, draft, stored, clipUrl, camera, playRef, playerEditedRef, requestClose, controls })), document.body);
 }

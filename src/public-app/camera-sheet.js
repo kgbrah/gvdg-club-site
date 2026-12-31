@@ -88,30 +88,35 @@ function plural(count, one, many) {
  * `onDone(files)` gets the shots in order. `onNativeCamera` (phones only) hands off to the phone's camera app when the
  * in-app camera can't start; `onChooseFiles` opens the regular photo picker.
  */
-export function CameraSheet({ max, hint, onDone, onClose, onNativeCamera, onChooseFiles }) {
-  const videoRef = React.useRef(null);
-  const streamRef = React.useRef(null);
-  const sheetRef = React.useRef(null);
-  const shutterRef = React.useRef(null);
-  const shotsRef = React.useRef([]);
-  const [facing, setFacing] = React.useState("environment");
-  const [attempt, setAttempt] = React.useState(0);
-  const [hidden, setHidden] = React.useState(() => document.visibilityState === "hidden");
-  const [status, setStatus] = React.useState("starting");
-  const [errorKind, setErrorKind] = React.useState("");
-  const [canFlip, setCanFlip] = React.useState(false);
-  const [shots, setShots] = React.useState([]);
-  const [snapping, setSnapping] = React.useState(false);
-  const [confirmDiscard, setConfirmDiscard] = React.useState(false);
-  const [announcement, setAnnouncement] = React.useState("");
-  const full = shots.length >= max;
-  React.useEffect(() => {
-    shotsRef.current = shots;
-  }, [shots]);
+function CameraStage({ videoRef, facing, count, status, errorKind, retry, onNativeCamera, onChooseFiles, confirmDiscard, keepShooting, onClose }) {
+  return h("div", { className: "gv-camera-stage", key: "stage" }, [
+    h("video", {
+      "aria-hidden": true, autoPlay: true, className: "gv-camera-video", "data-facing": facing, disablePictureInPicture: true, key: "video",
+      muted: true, playsInline: true, ref: videoRef, "webkit-playsinline": "true",
+    }),
+    count ? h("div", { "aria-hidden": true, className: "gv-camera-flash", key: "flash-" + count }) : null,
+    status === "starting" ? h("p", { className: "gv-camera-status", key: "starting" }, "Starting the camera…") : null,
+    status === "error" ? h("div", { className: "gv-camera-message", "data-gv-camera-error": errorKind, key: "error", role: "alert" }, [
+      h("p", { key: "text" }, CAMERA_ERRORS[errorKind] || CAMERA_ERRORS.failed),
+      h("div", { className: "gv-camera-message-actions", key: "actions" }, [
+        errorKind === "busy" || errorKind === "failed" ? h("button", { className: "gv-camera-pill", key: "retry", onClick: retry, type: "button" }, "Try again") : null,
+        onNativeCamera && errorKind !== "missing" ? h("button", { className: "gv-camera-pill", key: "native", onClick: onNativeCamera, type: "button" }, "Use the camera app") : null,
+        onChooseFiles ? h("button", { className: "gv-camera-pill", key: "choose", onClick: onChooseFiles, type: "button" }, "Choose photos instead") : null,
+      ]),
+    ]) : null,
+    confirmDiscard ? h("div", { className: "gv-camera-message", key: "discard", role: "alertdialog", "aria-label": "Discard photos" }, [
+      h("p", { key: "text" }, `Discard ${count === 1 ? "this photo" : `these ${count} photos`}?`),
+      h("div", { className: "gv-camera-message-actions", key: "actions" }, [
+        h("button", { autoFocus: true, className: "gv-camera-pill", key: "keep", onClick: keepShooting, type: "button" }, "Keep shooting"),
+        h("button", { className: "gv-camera-pill danger", key: "discard", onClick: onClose, type: "button" }, "Discard"),
+      ]),
+    ]) : null,
+  ]);
+}
 
+function useCameraSheetLifecycle({ streamRef, shotsRef, sheetRef, shutterRef, videoRef, facing, attempt, hidden, status, setStatus, setErrorKind, setCanFlip, setHidden, confirmDiscard, requestClose, keepShooting, onClose }) {
   const onCloseRef = React.useRef(onClose);
   React.useLayoutEffect(() => { onCloseRef.current = onClose; }, [onClose]);
-  // Lock the page behind the sheet, and give focus back to whatever opened it.
   React.useEffect(() => {
     const opener = document.activeElement;
     const mountedHref = window.location.href;
@@ -133,7 +138,7 @@ export function CameraSheet({ max, hint, onDone, onClose, onNativeCamera, onChoo
       shotsRef.current.forEach((shot) => URL.revokeObjectURL(shot.url));
       if (opener && typeof opener.focus === "function" && document.contains(opener)) opener.focus();
     };
-  }, []);
+  }, [streamRef, shotsRef]);
 
   React.useEffect(() => {
     const onVisibility = () => {
@@ -143,7 +148,7 @@ export function CameraSheet({ max, hint, onDone, onClose, onNativeCamera, onChoo
     };
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, []);
+  }, [setStatus, setHidden]);
 
   React.useEffect(() => {
     if (hidden) return undefined;
@@ -158,20 +163,14 @@ export function CameraSheet({ max, hint, onDone, onClose, onNativeCamera, onChoo
       if (video) {
         video.muted = true;
         video.srcObject = stream;
-        try {
-          await video.play();
-        } catch {
-          /* autoplay of a muted inline video is allowed; a rare refusal still shows the first frame */
-        }
+        try { await video.play(); } catch { /* autoplay of a muted inline video is allowed */ }
       }
       if (!live) return;
       setStatus("ready");
       try {
         const devices = await navigator.mediaDevices.enumerateDevices();
         if (live) setCanFlip(devices.filter((device) => device.kind === "videoinput").length > 1);
-      } catch {
-        /* no switch button */
-      }
+      } catch { /* no switch button */ }
     }).catch((error) => {
       if (!live) return;
       setErrorKind(cameraErrorKind(error));
@@ -183,27 +182,13 @@ export function CameraSheet({ max, hint, onDone, onClose, onNativeCamera, onChoo
       streamRef.current = null;
       if (videoRef.current) videoRef.current.srcObject = null;
     };
-  }, [facing, attempt, hidden]);
+  }, [facing, attempt, hidden, streamRef, videoRef, setStatus, setCanFlip, setErrorKind]);
 
   React.useEffect(() => {
     if (status === "ready") shutterRef.current?.focus();
     else if (status === "error") sheetRef.current?.querySelector(".gv-camera-message button")?.focus();
-  }, [status]);
+  }, [status, shutterRef, sheetRef]);
 
-  function requestClose() {
-    if (shots.length && !confirmDiscard) {
-      setConfirmDiscard(true);
-      return;
-    }
-    onClose();
-  }
-
-  function keepShooting() {
-    setConfirmDiscard(false);
-    shutterRef.current?.focus();
-  }
-
-  // On the document, not the sheet: Escape and Tab still work when focus has fallen to the page (a removed button).
   const onKeyDown = React.useEffectEvent((event) => {
     if (event.key === "Escape") {
       event.preventDefault();
@@ -231,12 +216,10 @@ export function CameraSheet({ max, hint, onDone, onClose, onNativeCamera, onChoo
     return () => document.removeEventListener("keydown", listener);
   }, []);
 
-  // A phone's Back button closes the camera rather than leaving the form (and what's typed in it) behind it. The
-  // camera adds one history entry at the same address; Back with shots taken asks first, and a second Back discards.
   const onBack = React.useEffectEvent((entry) => {
     if (shotsRef.current.length && !confirmDiscard) {
       history.pushState({ gvCamera: entry }, "");
-      setConfirmDiscard(true);
+      requestClose();
       return;
     }
     onClose();
@@ -253,6 +236,42 @@ export function CameraSheet({ max, hint, onDone, onClose, onNativeCamera, onChoo
       if (history.state?.gvCamera === entry) history.back();
     };
   }, []);
+}
+
+export function CameraSheet({ max, hint, onDone, onClose, onNativeCamera, onChooseFiles }) {
+  const videoRef = React.useRef(null);
+  const streamRef = React.useRef(null);
+  const sheetRef = React.useRef(null);
+  const shutterRef = React.useRef(null);
+  const shotsRef = React.useRef([]);
+  const [facing, setFacing] = React.useState("environment");
+  const [attempt, setAttempt] = React.useState(0);
+  const [hidden, setHidden] = React.useState(() => document.visibilityState === "hidden");
+  const [status, setStatus] = React.useState("starting");
+  const [errorKind, setErrorKind] = React.useState("");
+  const [canFlip, setCanFlip] = React.useState(false);
+  const [shots, setShots] = React.useState([]);
+  const [snapping, setSnapping] = React.useState(false);
+  const [confirmDiscard, setConfirmDiscard] = React.useState(false);
+  const [announcement, setAnnouncement] = React.useState("");
+  const full = shots.length >= max;
+  React.useEffect(() => { shotsRef.current = shots; }, [shots]);
+
+  function requestClose() {
+    if (shotsRef.current.length && !confirmDiscard) {
+      setConfirmDiscard(true);
+      return;
+    }
+    onClose();
+  }
+  function keepShooting() {
+    setConfirmDiscard(false);
+    shutterRef.current?.focus();
+  }
+  useCameraSheetLifecycle({
+    streamRef, shotsRef, sheetRef, shutterRef, videoRef, facing, attempt, hidden, status,
+    setStatus, setErrorKind, setCanFlip, setHidden, confirmDiscard, requestClose, keepShooting, onClose,
+  });
 
   async function snap() {
     if (full || status !== "ready" || snapping) return;
@@ -260,58 +279,27 @@ export function CameraSheet({ max, hint, onDone, onClose, onNativeCamera, onChoo
     const file = await frameToFile(videoRef.current);
     setSnapping(false);
     if (!file) return;
-    try {
-      navigator.vibrate?.(12);
-    } catch {
-      /* no buzz */
-    }
+    try { navigator.vibrate?.(12); } catch { /* no buzz */ }
     const shot = { file, key: "shot-" + file.lastModified + "-" + Math.random().toString(36).slice(2, 6), url: URL.createObjectURL(file) };
     const count = shots.length + 1;
     setShots((current) => current.concat(shot));
     setAnnouncement(count >= max ? `Photo ${count} taken. That's the most for this post.` : `Photo ${count} taken.`);
   }
-
   function removeShot(shot, index) {
     URL.revokeObjectURL(shot.url);
     setShots((current) => current.filter((item) => item.key !== shot.key));
     setAnnouncement(`Photo ${index + 1} removed.`);
     shutterRef.current?.focus();
   }
-
   function flip() {
     setStatus("starting");
     setFacing((current) => (current === "user" ? "environment" : "user"));
   }
-
   function retry() {
     setStatus("starting");
     setAttempt((current) => current + 1);
   }
-
   const count = shots.length;
-  const stage = [
-    h("video", {
-      "aria-hidden": true, autoPlay: true, className: "gv-camera-video", "data-facing": facing, disablePictureInPicture: true, key: "video",
-      muted: true, playsInline: true, ref: videoRef, "webkit-playsinline": "true",
-    }),
-    count ? h("div", { "aria-hidden": true, className: "gv-camera-flash", key: "flash-" + count }) : null,
-    status === "starting" ? h("p", { className: "gv-camera-status", key: "starting" }, "Starting the camera…") : null,
-    status === "error" ? h("div", { className: "gv-camera-message", "data-gv-camera-error": errorKind, key: "error", role: "alert" }, [
-      h("p", { key: "text" }, CAMERA_ERRORS[errorKind] || CAMERA_ERRORS.failed),
-      h("div", { className: "gv-camera-message-actions", key: "actions" }, [
-        errorKind === "busy" || errorKind === "failed" ? h("button", { className: "gv-camera-pill", key: "retry", onClick: retry, type: "button" }, "Try again") : null,
-        onNativeCamera && errorKind !== "missing" ? h("button", { className: "gv-camera-pill", key: "native", onClick: onNativeCamera, type: "button" }, "Use the camera app") : null,
-        onChooseFiles ? h("button", { className: "gv-camera-pill", key: "choose", onClick: onChooseFiles, type: "button" }, "Choose photos instead") : null,
-      ]),
-    ]) : null,
-    confirmDiscard ? h("div", { className: "gv-camera-message", key: "discard", role: "alertdialog", "aria-label": "Discard photos" }, [
-      h("p", { key: "text" }, `Discard ${count === 1 ? "this photo" : `these ${count} photos`}?`),
-      h("div", { className: "gv-camera-message-actions", key: "actions" }, [
-        h("button", { autoFocus: true, className: "gv-camera-pill", key: "keep", onClick: keepShooting, type: "button" }, "Keep shooting"),
-        h("button", { className: "gv-camera-pill danger", key: "discard", onClick: onClose, type: "button" }, "Discard"),
-      ]),
-    ]) : null,
-  ];
 
   return createPortal(h("div", {
     "aria-label": "Camera", "aria-modal": "true", className: "gv-camera", "data-gv-camera": status, ref: sheetRef, role: "dialog",
@@ -324,7 +312,7 @@ export function CameraSheet({ max, hint, onDone, onClose, onNativeCamera, onChoo
           h(SwitchCamera, { "aria-hidden": true, size: 24 }))
         : h("span", { "aria-hidden": true, className: "gv-camera-icon-space", key: "flip" }),
     ]),
-    h("div", { className: "gv-camera-stage", key: "stage" }, stage),
+    h(CameraStage, { videoRef, facing, count, status, errorKind, retry, onNativeCamera, onChooseFiles, confirmDiscard, keepShooting, onClose, key: "stage" }),
     count ? h("ul", { "aria-label": "Photos taken", className: "gv-camera-strip", key: "strip" }, shots.map((shot, index) => h("li", { className: "gv-camera-shot", key: shot.key }, [
       h("img", { alt: `Photo ${index + 1}`, key: "img", src: shot.url }),
       h("button", { "aria-label": `Remove photo ${index + 1}`, className: "gv-camera-remove", key: "remove", onClick: () => removeShot(shot, index), type: "button" }, h(X, { "aria-hidden": true, size: 16 })),

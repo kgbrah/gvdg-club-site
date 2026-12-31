@@ -40,19 +40,23 @@ function ActivitySettings({ api, roundKey, showArchive }) {
     let current = true;
     setLoading(true);
     setLoadError("");
-    async function read() {
-      try {
-        const [devicePage, trackPage] = await Promise.all([
-          api("/activity/pairings", { guest: false }),
-          showArchive ? api("/activity/tracks", { guest: false }) : null,
-        ]);
-        if (!current) return;
-        if (devicePage.ok) setDevices(devicePage.data.devices || []);
-        else { setDevices([]); setLoadError(failure(devicePage)); }
-        if (trackPage?.ok) { setTracks(trackPage.data.tracks || []); setBefore(trackPage.data.before); }
-        else if (trackPage) { setTracks([]); setBefore(null); setLoadError(failure(trackPage)); }
-      } catch { if (current) { setDevices([]); setTracks([]); setBefore(null); setLoadError(failure()); } }
-      finally { if (current) setLoading(false); }
+    function read() {
+      const devicesReq = api("/activity/pairings", { guest: false });
+      const tracksReq = showArchive ? api("/activity/tracks", { guest: false }) : Promise.resolve(null);
+      return Promise.all([devicesReq, tracksReq])
+        .then(([devicePage, trackPage]) => {
+          if (!current) return;
+          if (devicePage.ok) setDevices(devicePage.data.devices || []);
+          else { setDevices([]); setLoadError(failure(devicePage)); }
+          if (trackPage?.ok) { setTracks(trackPage.data.tracks || []); setBefore(trackPage.data.before); }
+          else if (trackPage) { setTracks([]); setBefore(null); setLoadError(failure(trackPage)); }
+        })
+        .catch(() => {
+          if (current) { setDevices([]); setTracks([]); setBefore(null); setLoadError(failure()); }
+        })
+        .finally(() => {
+          if (current) setLoading(false);
+        });
     }
     void read();
     return () => { current = false; };

@@ -627,17 +627,22 @@ export function HoleMap(props) {
     if (!arc) return;
     setFlight({ ...arc, hideN: to.n, id: "lie-" + to.n + "-" + marks.length });
   }, [throwCount, lastThrowKey, holeKey, throws, map, teePt, setFlight]);
+  const scoreFlightContextRef = React.useRef({ map, teePt, basketPt, throws, setFlight });
+  React.useLayoutEffect(() => {
+    scoreFlightContextRef.current = { map, teePt, basketPt, throws, setFlight };
+  });
   React.useEffect(() => {
     const token = Number(props.scoreFlight) || 0;
     if (token === scoreFlightRef.current) return;
     scoreFlightRef.current = token;
-    if (!token || prefersReducedMotion() || !map || !teePt || !basketPt) return;
-    const last = throws.length
-      ? projectMapPoint(map, throws[throws.length - 1].lat, throws[throws.length - 1].lng)
+    const ctx = scoreFlightContextRef.current;
+    if (!token || prefersReducedMotion() || !ctx.map || !ctx.teePt || !ctx.basketPt) return;
+    const last = ctx.throws.length
+      ? projectMapPoint(ctx.map, ctx.throws[ctx.throws.length - 1].lat, ctx.throws[ctx.throws.length - 1].lng)
       : null;
-    const arc = flightArc(last || teePt, basketPt, "putt");
+    const arc = flightArc(last || ctx.teePt, ctx.basketPt, "putt");
     if (!arc) return;
-    setFlight({ ...arc, id: "putt-" + token });
+    ctx.setFlight({ ...arc, id: "putt-" + token });
   }, [props.scoreFlight]);
   if (!map) return null;
   const udiscHref = compact ? "" : udiscDeepLink(props.udiscCourseId);

@@ -386,13 +386,16 @@ function PayPalButtons({ config, createOrder, onApprove, onLoadError, onCancel, 
   const onCancelRef = useLatest(onCancel);
   const onErrorRef = useLatest(onError);
   const onLoadErrorRef = useLatest(onLoadError);
-  const hostKey = `${config?.clientId || "paypal-disabled"}:${signature || "empty-cart"}`;
+  const configRef = useLatest(config);
+  const configClientId = config?.clientId;
+  const configEnabled = config?.enabled;
+  const hostKey = `${configClientId || "paypal-disabled"}:${signature || "empty-cart"}`;
 
   React.useEffect(() => {
     const host = hostRef.current;
-    if (!host || !config?.enabled) return undefined;
+    if (!host || !configEnabled) return undefined;
     let active = true;
-    loadPayPalSdk(config).then((ready) => {
+    loadPayPalSdk(configRef.current).then((ready) => {
       if (!active) return;
       if (!ready || !window.paypal) {
         onLoadErrorRef.current();
@@ -408,7 +411,7 @@ function PayPalButtons({ config, createOrder, onApprove, onLoadError, onCancel, 
     return () => {
       active = false;
     };
-  }, [config?.clientId, config?.enabled, hostKey]);
+  }, [configClientId, configEnabled, configRef, hostKey]);
 
   return h("div", { className: "paypal-wrap", style: { display: "block" } },
     h("div", { "data-paypal-button-host": "true", key: hostKey, ref: hostRef }));

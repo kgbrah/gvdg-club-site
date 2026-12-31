@@ -142,6 +142,7 @@ function RestoredLibrary({ token, revision }) {
   const [cursor, setCursor] = React.useState(null);
   const [status, setStatus] = React.useState("");
   const loadRef = React.useRef(null);
+  const loadedRevisionRef = React.useRef(revision);
   React.useEffect(() => () => loadRef.current?.abort(), []);
   const load = React.useCallback(async (after = null) => {
     if (after && loadRef.current) return;
@@ -163,7 +164,9 @@ function RestoredLibrary({ token, revision }) {
   }, [token]);
 
   React.useEffect(() => {
-    if (open) void load();
+    if (revision === loadedRevisionRef.current || !open) return;
+    loadedRevisionRef.current = revision;
+    void load();
   }, [load, open, revision]);
 
   async function remove(id) {
@@ -174,7 +177,14 @@ function RestoredLibrary({ token, revision }) {
     } catch { setStatus("Couldn’t remove this copy. Try again."); }
   }
 
-  return h("details", { className: "personal-archive-library", onToggle: (event) => setOpen(event.currentTarget.open) },
+  return h("details", {
+    className: "personal-archive-library",
+    onToggle: (event) => {
+      const nextOpen = event.currentTarget.open;
+      setOpen(nextOpen);
+      if (nextOpen) void load();
+    },
+  },
     h("summary", null, "Restored copies"),
     !open ? null : h(React.Fragment, null,
       status ? h("p", { role: "status", className: "player-card-meta" }, status) : null,

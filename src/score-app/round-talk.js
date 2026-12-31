@@ -234,11 +234,7 @@ function RoundTalkButton({ inline, open, unread, onToggle }) {
   ]);
 }
 
-export function RoundTalk({ inline, live, players, viewer, viewerName, karmaKeys = null }) {
-  const path = React.useMemo(() => messagePathFromLocation(window.location), []);
-  const key = viewer === "watch" ? watchKeyFromLocation(window.location) : null;
-  const api = React.useMemo(() => resolveApiBase({ datasetKeys: ["apiBase"] }), []);
-  const [open, setOpen] = React.useState(false);
+function useRoundTalkMessages({ path, live, key, api, open, viewer, viewerName }) {
   const [chatOpen, setChatOpen] = React.useState(false);
   const [messages, setMessages] = React.useState([]);
   const [draft, setDraft] = React.useState("");
@@ -248,11 +244,9 @@ export function RoundTalk({ inline, live, players, viewer, viewerName, karmaKeys
   const [busy, setBusy] = React.useState(false);
   const [note, setNote] = React.useState("");
   const [seen, setSeen] = React.useState(() => readStoredId(seenKey(path)));
-  const listRef = React.useRef(null);
   const notifiedRef = React.useRef(null);
   const seenRef = React.useRef(seen);
   const latestUnseenRef = React.useRef(null);
-  const names = [...new Set((Array.isArray(players) ? players : []).map((player) => String(player || "").trim()).filter(Boolean))];
   const unseen = unseenRoundMessages(messages, seen, viewer);
   const latestUnseen = unseen.length ? unseen[unseen.length - 1] : null;
   const latestUnseenId = latestUnseen ? messageSortId(latestUnseen) : 0;
@@ -291,26 +285,6 @@ export function RoundTalk({ inline, live, players, viewer, viewerName, karmaKeys
 
   useRoundTalkPolling({ path, live, reload });
 
-  React.useEffect(() => {
-    if (!open) return;
-    if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
-    markSeen(messages);
-  }, [open, messages, markSeen]);
-
-  const lift = Boolean(inline && (open || toast));
-  const aboveDock = useAboveDock(lift);
-  const dialogA11y = useAccessibleDialog({
-    open: Boolean(path && live && open),
-    onClose: () => setOpen(false),
-    label: "Card chat",
-    isolate: false,
-    lockScroll: false,
-  });
-
-  if (!path || !live) return null;
-  const unread = open ? 0 : unseen.length;
-  const showName = viewer !== "card" && !viewerName;
-
   async function send(event) {
     event.preventDefault();
     const text = draft.trim();
@@ -341,17 +315,56 @@ export function RoundTalk({ inline, live, players, viewer, viewerName, karmaKeys
     }
   }
 
-  const sheetStyle = inline ? { bottom: aboveDock } : undefined;
-  const toastNode = toast && !open ? h(RoundTalkToast, { inline, key: "toast", onOpen: () => setOpen(true), sheetStyle, toast }) : null;
-  const panelNode = open ? h(RoundTalkPanel, {
-    busy, chatOpen, dialogA11y, draft, isWatchLocked: Boolean(key), karmaKeys, key: "panel", listRef, messages, name, names, note,
-    send, setDraft, setName, setToName, sheetStyle, showName, toName, viewer,
-  }) : null;
+  return {
+    chatOpen, messages, draft, setDraft, name, setName, toName, setToName,
+    busy, note, unseen, toast, markSeen, send,
+  };
+}
 
+function RoundTalkView({ inline, open, setOpen, keyLocked, karmaKeys, listRef, chat, names, sheetStyle, showName, viewer }) {
+  const unread = open ? 0 : chat.unseen.length;
+  const dialogA11y = useAccessibleDialog({
+    open,
+    onClose: () => setOpen(false),
+    label: "Card chat",
+    isolate: false,
+    lockScroll: false,
+  });
+  const toastNode = chat.toast && !open ? h(RoundTalkToast, { inline, key: "toast", onOpen: () => setOpen(true), sheetStyle, toast: chat.toast }) : null;
+  const panelNode = open ? h(RoundTalkPanel, {
+    busy: chat.busy, chatOpen: chat.chatOpen, dialogA11y, draft: chat.draft, isWatchLocked: keyLocked, karmaKeys, key: "panel", listRef,
+    messages: chat.messages, name: chat.name, names, note: chat.note, send: chat.send, setDraft: chat.setDraft, setName: chat.setName,
+    setToName: chat.setToName, sheetStyle, showName, toName: chat.toName, viewer,
+  }) : null;
   return h("section", { className: "round-talk" + (open ? " open" : "") + (inline ? " is-inline" : ""), "data-react-round-talk": open ? "open" : "closed" }, [
     inline ? null : toastNode,
     h(RoundTalkButton, { inline, key: "toggle", onToggle: () => setOpen((current) => !current), open, unread }),
     inline ? null : panelNode,
     inline && typeof document !== "undefined" ? createPortal(h(React.Fragment, { key: "sheet" }, [toastNode, panelNode]), document.body) : null,
   ]);
+}
+
+export function RoundTalk({ inline, live, players, viewer, viewerName, karmaKeys = null }) {
+  const path = React.useMemo(() => messagePathFromLocation(window.location), []);
+  const key = viewer === "watch" ? watchKeyFromLocation(window.location) : null;
+  const api = React.useMemo(() => resolveApiBase({ datasetKeys: ["apiBase"] }), []);
+  const [open, setOpen] = React.useState(false);
+  const listRef = React.useRef(null);
+  const names = [...new Set((Array.isArray(players) ? players : []).map((player) => String(player || "").trim()).filter(Boolean))];
+  const chat = useRoundTalkMessages({ path, live, key, api, open, viewer, viewerName });
+
+  React.useEffect(() => {
+    if (!open) return;
+    if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
+    chat.markSeen(chat.messages);
+  }, [open, chat]);
+
+  const aboveDock = useAboveDock(Boolean(inline && (open || chat.toast)));
+  if (!path || !live) return null;
+  return h(RoundTalkView, {
+    inline, open, setOpen, keyLocked: Boolean(key), karmaKeys, listRef, chat, names,
+    sheetStyle: inline ? { bottom: aboveDock } : undefined,
+    showName: viewer !== "card" && !viewerName,
+    viewer,
+  });
 }

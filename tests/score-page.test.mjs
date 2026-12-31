@@ -816,7 +816,7 @@ test('scorecard view is React-owned without legacy hole DOM construction', () =>
   assert.match(scorecard, /h\(LiveMixBar, \{ key: "bar", rows: view\.mix \}\)/);
   assert.match(scorecard, /"aria-haspopup": "dialog"/);
   assert.match(scorecard, /"Round details"/);
-  assert.match(scorecard, /panel === "details" \? h\("div", \{ className: "round-details" \}/);
+  assert.match(scorecard, /panel === "details"[\s\S]*h\("div", \{ className: "round-details" \}/);
   assert.doesNotMatch(scorecard, /if \(!props\.solo\) return null/);
   assert.match(scorecard, /export function SoloScorecardPreview/);
   assert.match(main, /SoloScorecardPreview/);
