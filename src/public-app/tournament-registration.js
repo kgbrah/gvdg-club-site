@@ -8,7 +8,7 @@ import { clearMemberSession, readMemberToken } from "../shared/member-session.js
 import { guestRegs, setGuestReg } from "./guest-registrations.js";
 import { PdgaCredit, PdgaLink, pdgaPlayerHref } from "../shared/pdga-credit.js";
 import { formatPdgaTier, isAmateurDivision } from "../shared/pdga-divisions.js";
-import { entryFeeForDivision, formatEntryFeeSummary, hasScaledEntryFees, parseArray } from "../members-app/registration-utils.js";
+import { entryFeeForDivision, hasScaledEntryFees, parseArray } from "../members-app/registration-utils.js";
 import { SIGNUP_LINK } from "../shared/outside-link.js";
 import { KarmaChip } from "../shared/karma.js";
 
@@ -103,7 +103,7 @@ function Rules({ tournament, config }) {
     }).join(", ")
     : "";
   const items = [
-    scaledBreakdown ? `Entry: ${scaledBreakdown}` : (config.entry_fee_cents ? formatEntryFeeSummary(config) : null),
+    scaledBreakdown ? `Entry: ${scaledBreakdown}` : (config.entry_fee_cents ? `Entry ${dollars(config.entry_fee_cents)}` : null),
     rules.nonMemberFeeCents ? `${dollars(rules.nonMemberFeeCents)} added for players who aren't current PDGA members` : null,
     rules.membersOnly ? "Current PDGA members only" : null,
     ...limits.map(([division, limit]) => `${division}: rated ${limit} or below`),
