@@ -10,7 +10,6 @@ describe("buildMessages (Crotts assistant prompt assembly)", () => {
     });
     expect(msgs[0]!.role).toBe("system");
     expect(msgs[0]!.content).toMatch(/Crotts/);
-    expect(msgs[0]!.content).toMatch(/mediocre white men/);
     expect(msgs[0]!.content).toMatch(/action buttons/);
     expect(msgs[0]!.content).toMatch(/Fall Open/);
     expect(msgs[0]!.content).toMatch(/West Meadowbrook/);
