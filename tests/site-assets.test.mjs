@@ -53,3 +53,18 @@ test("sized Crotts avatar assets exist and stay under 15 KB", () => {
     assert.ok(statSync(file).size < 15 * 1024, `${file} should be < 15 KB`);
   }
 });
+
+test("scoring-app.html theme gallery serves AVIF and WebP variants via <picture> and fonts use 30d immutable cache", () => {
+  const html = readFileSync("scoring-app.html", "utf8");
+  for (const name of ["home-wallpaper", "home-colors", "home-glass"]) {
+    const jpgSize = statSync(`img/app-themes/${name}.jpg`).size;
+    for (const ext of ["avif", "webp"]) {
+      const file = `img/app-themes/${name}.${ext}`;
+      assert.ok(existsSync(file), file);
+      assert.ok(statSync(file).size < jpgSize, `${file} should be smaller than .jpg`);
+      assert.match(html, new RegExp(`srcset="img/app-themes/${name}\\.${ext}"`));
+    }
+  }
+  const headers = readFileSync("_headers", "utf8");
+  assert.match(headers, /^\/img\/fonts\/\*\s*\n\s*! Cache-Control\s*\n\s*Cache-Control:\s*public,\s*max-age=2592000,\s*immutable/m);
+});

@@ -335,9 +335,11 @@ test('public Events event detail fetches in React', () => {
   assert.match(app, /const canScore = Boolean\(data.memberToken/);
   assert.match(app, /function FinalResults/);
   assert.match(app, /function EventExtras/);
+  const teeSignsGrid = readFileSync('src/public-app/events-tee-signs-grid.js', 'utf8');
   assert.match(app, /function TeeSigns/);
-  assert.match(app, /import \{ HoleMap \} from "\.\.\/shared\/hole-map\.js"/);
-  assert.match(app, /h\(HoleMap, \{ compact: true, hole, key: "map", layoutId: layout && \(layout.id \|\| layout.layout_id\) \}\)/);
+  assert.match(app, /React\.lazy\(\(\) => import\("\.\/events-tee-signs-grid\.js"\)/);
+  assert.match(teeSignsGrid, /import \{ HoleMap \} from "\.\.\/shared\/hole-map\.js"/);
+  assert.match(teeSignsGrid, /h\(HoleMap, \{ compact: true, hole, key: "map", layoutId: layout && \(layout.id \|\| layout.layout_id\) \}\)/);
   assert.match(source, /\.hole-map-satellite/);
   assert.match(source, /\.hole-map-heat \{/);
   assert.match(source, /\.player-rating/);
@@ -346,7 +348,7 @@ test('public Events event detail fetches in React', () => {
   assert.match(app, /WeatherStrip/);
   assert.match(app, /import \{ UDiscExportDetails, udiscDeepLink \} from "\.\.\/shared\/udisc-export\.js"/);
   assert.doesNotMatch(app, /function UDiscExportCard|function udiscDeepLink|function scorecardRows/);
-  assert.match(app, /import \{ TeeSignSvg \} from "\.\.\/shared\/tee-sign-svg\.js"/);
+  assert.match(teeSignsGrid, /import \{ TeeSignSvg \} from "\.\.\/shared\/tee-sign-svg\.js"/);
   assert.match(sharedSvg, /from "\.\/tee-sign-model\.js"/);
   assert.match(sharedSvg, /teeSignModel/);
   assert.doesNotMatch(app, /teeSignNode|DOMParser|replaceChildren|appendChild|dangerouslySetInnerHTML/);

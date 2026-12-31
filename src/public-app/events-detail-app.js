@@ -10,12 +10,9 @@ import {
   typeLabel,
   displayEventTitle,
 } from "../shared/events-model.js";
-import { WeatherStrip } from "../score-app/weather-strip.js";
-import { HoleMap } from "../shared/hole-map.js";
 import { liveWatchHref } from "../shared/live-watch.js";
 import { unawardedLiveCtps } from "../shared/live-pots-model.js";
 import { displayMatchStatus } from "../shared/match-status.js";
-import { TeeSignSvg } from "../shared/tee-sign-svg.js";
 import { UDiscExportDetails, udiscDeepLink } from "../shared/udisc-export.js";
 import { useEventsEventDetail } from "./events-detail-data.js";
 import { EventRegistrationPanel } from "./events-registration-app.js";
@@ -34,6 +31,8 @@ import { matchEventCourseCondition, useRecentCourseConditions } from "../shared/
 import { publicApiBase } from "./public-api.js";
 
 const h = React.createElement;
+const WeatherStrip = React.lazy(() => import("../score-app/weather-strip.js").then((m) => ({ default: m.WeatherStrip })));
+const TeeSignGroup = React.lazy(() => import("./events-tee-signs-grid.js").then((m) => ({ default: m.TeeSignGroup })));
 
 function cleanClassName(value) {
   return String(value || "").replace(/[^a-z0-9_-]/gi, "");
@@ -195,7 +194,7 @@ function LivePanel({ data }) {
         : null,
     ]),
     snapshot && snapshot.weather
-      ? h("div", { className: "live-weather", key: "weather" }, h(WeatherStrip, { title: "Round weather", weather: snapshot.weather }))
+      ? h("div", { className: "live-weather", key: "weather" }, h(React.Suspense, { fallback: null }, h(WeatherStrip, { title: "Round weather", weather: snapshot.weather })))
       : null,
     liveCtps.length
       ? h("ul", { className: "extras-list", key: "live-ctps" }, liveCtps.map((ctp) => {
@@ -332,48 +331,6 @@ function EventExtras({ extras }) {
   return blocks.length ? h(React.Fragment, null, blocks) : null;
 }
 
-function safeWinnerClass(value) {
-  const key = String(value || "").toLowerCase();
-  return key === "red" || key === "blue" || key === "tie" ? key : "";
-}
-
-function TeeSignGroup({ holes, layout, courseName, apiBase, first }) {
-  const title = holes.length === 1 ? "Hole " + holes[0].hole :
-    "Holes " + holes[0].hole + "–" + holes.at(-1).hole;
-  const [toggled, setToggled] = React.useState(null);
-  const expanded = toggled ?? Boolean(first);
-  return h("details", { className: "event-tee-sign-group", open: expanded, onToggle: (event) => setToggled(event.currentTarget.open) }, [
-    h("summary", { key: "heading" }, title),
-    expanded ? h("div", { className: "tee-signs-grid", key: "grid" }, holes.map((hole) => {
-      const winner = safeWinnerClass(hole.winner);
-      const className = `ts-hole-card${winner ? ` winner-${winner}` : ""}`;
-      const bits = [];
-      if (hole.par != null) bits.push(`Par ${hole.par}`);
-      if (hole.distance_ft != null) bits.push(`${hole.distance_ft} ft`);
-      return h("div", { className, key: String(hole.hole) }, [
-        h(HoleMap, { compact: true, hole, key: "map", layoutId: layout && (layout.id || layout.layout_id) }),
-        hole.signId != null
-          ? h("img", {
-            alt: `Tee sign, hole ${hole.hole}`,
-            className: "ts-hole-photo", key: "photo", loading: "lazy",
-            src: `${apiBase}/tee-signs/${encodeURIComponent(hole.signId)}/image`,
-          })
-          : h("div", { className: "ts-hole-svg", key: "svg" }, h(TeeSignSvg, {
-            courseName, hole: hole.hole,
-            layouts: [{
-              color: hole.color || hole.tee?.color || null, distance_ft: hole.distance_ft ?? null,
-              label: layout?.name || "Layout", par: hole.par ?? null,
-            }],
-          })),
-        h("div", { className: "ts-hole-meta", key: "meta" }, [
-          h("span", { className: "ts-hole-num", key: "hole" }, `Hole ${hole.hole}`),
-          bits.length ? ` · ${bits.join(" · ")}` : "",
-        ]),
-      ]);
-    })) : null,
-  ]);
-}
-
 function TeeSigns({ apiBase, teeSigns }) {
   const [expanded, setExpanded] = React.useState(false);
   const holes = teeSigns && Array.isArray(teeSigns.holes) ? teeSigns.holes : [];
@@ -390,9 +347,12 @@ function TeeSigns({ apiBase, teeSigns }) {
       h("span", { key: "title" }, "Tee signs and hole maps"),
       h("small", { key: "count" }, [layout?.name, holes.length + (holes.length === 1 ? " hole" : " holes")].filter(Boolean).join(" · ")),
     ]),
-    expanded ? groups.map((group, index) => h(TeeSignGroup, {
-      apiBase, courseName, layout, holes: group, first: index === 0, key: group[0].hole,
-    })) : null,
+    expanded
+      ? h(React.Suspense, { fallback: h("p", { className: "detail-notes", role: "status" }, "Loading hole maps…"), key: "groups" },
+        groups.map((group, index) => h(TeeSignGroup, {
+          apiBase, courseName, layout, holes: group, first: index === 0, key: group[0].hole,
+        })))
+      : null,
   ]);
 }
 
