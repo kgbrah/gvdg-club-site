@@ -3,7 +3,7 @@
 // a PDGA number checked by PDGA, and payment by PayPal or Zelle with an optional gift to the club instead of Disc Golf
 // Scene's fee. Player, event and course data from PDGA carry PDGA's credit and link to pdga.com.
 import React from "react";
-import { invalidatePublicApiCache, publicApiBase } from "./public-api.js";
+import { callTournamentApi as api, loadPaymentQuote, loadPaymentsConfig, loadPdgaMembershipPromo, loadTournamentRegistration } from "./tournament-api.js";
 import { clearMemberSession, readMemberToken } from "../shared/member-session.js";
 import { guestRegs, setGuestReg } from "./guest-registrations.js";
 import { PdgaCredit, PdgaLink, pdgaPlayerHref } from "../shared/pdga-credit.js";
@@ -31,27 +31,6 @@ function loadPaypalSdk(clientId) {
     document.head.appendChild(script);
   });
   return paypalSdk;
-}
-
-async function api(path, { method = "GET", body, token } = {}) {
-  const headers = { Accept: "application/json" };
-  if (body) headers["Content-Type"] = "application/json";
-  if (token) headers.Authorization = "Bearer " + token;
-  try {
-    const response = await fetch(publicApiBase() + path, { method, headers, cache: "no-store", body: body ? JSON.stringify(body) : undefined });
-    if (!response.ok) {
-      const errData = await response.json().catch(() => ({}));
-      return { ok: false, status: response.status, data: errData };
-    }
-    const data = await response.json().catch(() => ({}));
-    if (method !== "GET") {
-      invalidatePublicApiCache("/events");
-      invalidatePublicApiCache("/registration/open");
-    }
-    return { ok: true, status: response.status, data };
-  } catch {
-    return { ok: false, status: 0, data: { error: "network" } };
-  }
 }
 
 const ERRORS = {
@@ -98,15 +77,13 @@ function useTournament(eventId) {
       setToken(activeToken);
     }
     const activeGuest = activeToken ? null : guestRegs()[eventId] || null;
-    const query = activeGuest && activeGuest.guestToken ? `?gt=${encodeURIComponent(activeGuest.guestToken)}` : "";
-    let result = await api(`/events/${encodeURIComponent(eventId)}/registration${query}`, { token: activeToken });
+    let result = await loadTournamentRegistration(eventId, { token: activeToken, guestToken: activeGuest?.guestToken });
     if (activeToken && (result.status === 401 || result.data?.error === "session_expired")) {
       clearMemberSession();
       tokenRef.current = null;
       setToken(null);
       const guestFallback = guestRegs()[eventId] || null;
-      const fallbackQuery = guestFallback && guestFallback.guestToken ? `?gt=${encodeURIComponent(guestFallback.guestToken)}` : "";
-      result = await api(`/events/${encodeURIComponent(eventId)}/registration${fallbackQuery}`);
+      result = await loadTournamentRegistration(eventId, { guestToken: guestFallback?.guestToken });
     }
     setState(result.ok ? (result.data.tournament ? { status: "ready", data: result.data } : { status: "none", data: null }) : { status: "error", data: null });
   }, [eventId]);
@@ -148,7 +125,7 @@ function RenewHint({ token }) {
   React.useEffect(() => {
     if (!token) return undefined;
     let live = true;
-    api("/pdga/membership", { token }).then((result) => { if (live && result.ok) setPromo(result.data.promo || null); });
+    loadPdgaMembershipPromo(token).then((result) => { if (live && result.ok) setPromo(result.data.promo || null); });
     return () => { live = false; };
   }, [token]);
   return h("p", { className: "tournament-renew", "data-pdga-renew": "" }, [
@@ -315,7 +292,7 @@ function Payment({ event, tournament, registration, token, guest, onDone, onPaym
 
   React.useEffect(() => {
     let live = true;
-    api(`${base}/quote?method=${method}&donate=${donate ? 1 : 0}${gt}`, { token }).then((result) => { if (live && result.ok) setQuote(result.data.quote); });
+    loadPaymentQuote(base, { method, donate, guestQuery: gt, token }).then((result) => { if (live && result.ok) setQuote(result.data.quote); });
     return () => { live = false; };
   }, [base, gt, token, method, donate]);
 
@@ -324,7 +301,7 @@ function Payment({ event, tournament, registration, token, guest, onDone, onPaym
     let live = true;
     const host = paypalHost.current;
     host.replaceChildren();
-    api("/payments/config").then(async (config) => {
+    loadPaymentsConfig().then(async (config) => {
       if (!live || !config.data.enabled) { if (live) setError("Online payment isn't available right now."); return; }
       await loadPaypalSdk(config.data.clientId);
       if (!live || !window.paypal) return;

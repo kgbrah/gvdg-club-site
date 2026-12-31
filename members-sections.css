@@ -1591,3 +1591,10 @@
 .scouting-rec p{color:var(--text-secondary);font-size:.86rem;line-height:1.45;margin-top:.15rem;}
 .scouting-rec-metric{color:var(--primary);font-size:.78rem;font-weight:700;}
 .scouting-blog-link{justify-self:start;margin-top:.25rem;}
+.course-records-card{display:grid;gap:.65rem;}
+.course-records-head{display:flex;align-items:baseline;justify-content:space-between;gap:.5rem;}
+.course-records-count{font-size:.78rem;font-weight:700;color:var(--text-secondary);}
+.course-records-list{display:grid;gap:.35rem;}
+.course-records-row{display:flex;align-items:center;justify-content:space-between;gap:.75rem;}
+.course-records-score{font-size:.96rem;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.course-records-toggle{justify-self:start;}

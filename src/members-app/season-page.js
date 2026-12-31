@@ -5,6 +5,7 @@ import { applyOfficialRyderTally } from "../public-app/ryder-board-merge.js";
 import { RYDER_CUP_LEAGUE_ID, fetchMergedRyderData } from "../shared/ryder-cup-data.js";
 import { ActiveStandingsPanel } from "./active-standings-panel.js";
 import { ClubRatings } from "./club-ratings.js";
+import { CoursePersonalBestsCard } from "./course-records.js";
 import { MoreLink } from "./more-link.js";
 import { selectDashboardTab } from "./dashboard-shell.js";
 import { formatEventDay, formatToPar } from "./format.js";
@@ -24,7 +25,7 @@ const ScoutingReportCard = lazyPanel(() => import("./scouting-report-card.js"), 
 
 const JUMPS = [
   ["stats-tiles", "Overview"], ["stats-trend", "Trend"], ["stats-history", "History"], ["stats-scoring", "Scoring"],
-  ["stats-leagues", "Leagues"], ["stats-results", "Results"], ["stats-ratings", "Ratings"],
+  ["stats-courses", "Courses"], ["stats-leagues", "Leagues"], ["stats-results", "Results"], ["stats-ratings", "Ratings"],
 ];
 
 function emptyPayload() {
@@ -148,20 +149,26 @@ function SeasonPageBody({ resultsOnly = false } = {}) {
   const context = useMemberContext();
   const token = storageGet(TOKEN_KEY);
   const pdgaState = usePdgaStats(resultsOnly ? null : context.pdgaNo);
-  const [state, setState] = React.useState({ status: token ? "loading" : "idle", page: null, ratings: null });
+  const [state, setState] = React.useState({ status: token ? "loading" : "idle", page: null, ratings: null, allResults: [], allCasual: [] });
 
   React.useEffect(() => {
     if (!token) {
-      setState({ status: "idle", page: null });
+      setState({ status: "idle", page: null, ratings: null, allResults: [], allCasual: [] });
       return undefined;
     }
     const controller = new AbortController();
-    setState({ status: "loading", page: null, ratings: null });
+    setState({ status: "loading", page: null, ratings: null, allResults: [], allCasual: [] });
     let core = null;
     let ryder;
     const show = () => {
       if (!core || controller.signal.aborted) return;
-      setState({ status: "ready", ratings: core.ratings, page: buildSeasonPage({ ...withRyder(core, ryder), memberName: context.name }) });
+      setState({
+        status: "ready",
+        ratings: core.ratings,
+        allResults: core.results,
+        allCasual: core.casual,
+        page: buildSeasonPage({ ...withRyder(core, ryder), memberName: context.name }),
+      });
     };
     if (resultsOnly) {
       ryder = null;
@@ -181,6 +188,9 @@ function SeasonPageBody({ resultsOnly = false } = {}) {
         if (error.name !== "AbortError") {
           setState({
             status: "error",
+            ratings: null,
+            allResults: [],
+            allCasual: [],
             page: buildSeasonPage({ ...emptyPayload(), memberName: context.name }),
           });
         }
@@ -222,6 +232,7 @@ function SeasonPageBody({ resultsOnly = false } = {}) {
     ]) : null,
     h(RatingTrend, { ratings: state.ratings, status: state.status, pdgaStats: pdgaState.stats, key: "trend" }),
     h(PlayStatsPanel, { key: "play-stats", pdgaStats: pdgaState.stats, onPdgaReload: pdgaState.reload }),
+    h(CoursePersonalBestsCard, { results: state.allResults, casual: state.allCasual, key: "course-records" }),
     h("div", { className: "stats-leagues", id: "stats-leagues", key: "leagues" }, [
       h(ActiveStandingsPanel, { key: "active-standings" }),
       page?.standings.length

@@ -428,6 +428,7 @@ test('Blog sports desk & scouting page is rendered by the public React bundle', 
   const body = html.slice(html.indexOf('<body'));
   const main = readFileSync('src/public-app/main.js', 'utf8');
   const app = readFileSync('src/public-app/blog-app.js', 'utf8');
+  const api = readFileSync('src/public-app/blog-api.js', 'utf8');
 
   assert.match(html, /id="blogReactApp"/);
   assert.match(html, /<body[^>]*data-page="gvdg-blog"/);
@@ -440,8 +441,8 @@ test('Blog sports desk & scouting page is rendered by the public React bundle', 
   assert.match(app, /data-react-blog/);
   assert.match(app, /Club Blog/);
   assert.match(app, /Player Scouting/);
-  assert.match(app, /\/blog\/posts/);
-  assert.match(app, /\/blog\/scouting/);
+  assert.match(api, /\/blog\/posts/);
+  assert.match(api, /\/blog\/scouting/);
   assert.doesNotMatch(app, /innerHTML|insertAdjacentHTML|replaceChildren|document\.createElement|querySelector|classList|textContent\s*=|dangerouslySetInnerHTML|☰|✕|🌙|☀️|🥏|📅|📍/);
 });
 
@@ -494,6 +495,7 @@ test('Pro Shop body storefront is rendered by the public React bundle', () => {
   assert.match(app, /window\.paypal\.Buttons/);
   assert.match(app, /document\.createElement\("script"\)/);
   assert.match(app, /data-paypal-button-host/);
-  assert.match(app, /useLatest/);
+  assert.match(app, /createOrderRef\.current = createOrder/);
+  assert.match(app, /useLayoutEffect/);
   assert.doesNotMatch(app, /replaceChildren|innerHTML|insertAdjacentHTML|querySelector|classList|textContent\s*=|☰|✕|🌙|☀️|📦/);
 });

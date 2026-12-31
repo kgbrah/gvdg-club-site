@@ -7,14 +7,6 @@ import { memberAlert, memberConfirm } from "./member-dialogs.js";
 const h = React.createElement;
 let paypalSdkPromise = null;
 
-function useLatest(value) {
-  const ref = React.useRef(value);
-  React.useEffect(() => {
-    ref.current = value;
-  }, [value]);
-  return ref;
-}
-
 export function loadPaypalSdk(config) {
   if (window.paypal) return Promise.resolve();
   if (paypalSdkPromise) return paypalSdkPromise;
@@ -131,14 +123,17 @@ export function WalletPayButton({ eventId, eventName, owed, token, onReload }) {
 
 export function PayPalButtons({ eventId, token, paymentsConfig, onReload }) {
   const hostRef = React.useRef(null);
-  const eventIdRef = useLatest(eventId);
-  const onReloadRef = useLatest(onReload);
-  const tokenRef = useLatest(token);
+  const eventIdRef = React.useRef(eventId);
+  const onReloadRef = React.useRef(onReload);
+  const tokenRef = React.useRef(token);
   const [fallback, setFallback] = React.useState("");
   const hostKey = `${paymentsConfig?.clientId || "paypal-disabled"}:${eventId || "event"}`;
 
   const paymentsConfigRef = React.useRef(paymentsConfig);
   React.useLayoutEffect(() => {
+    eventIdRef.current = eventId;
+    onReloadRef.current = onReload;
+    tokenRef.current = token;
     paymentsConfigRef.current = paymentsConfig;
   });
   const paypalClientId = paymentsConfig?.clientId;

@@ -2,6 +2,7 @@ import React from "react";
 import { ArrowLeft, ChevronRight, Disc3, MoveLeft, RefreshCw, Search, Trophy } from "lucide-react";
 
 import { resolveApiBase } from "../shared/api-base.js";
+import { loadBlogPost, loadBlogPosts, loadBlogSpotlights, loadScoutingDirectory, loadScoutingReport } from "./blog-api.js";
 import { formatEventDate } from "../shared/events-model.js";
 import { readMemberToken } from "../shared/member-session.js";
 import { PdgaCredit, PdgaLink, pdgaPlayerHref } from "../shared/pdga-credit.js";
@@ -88,9 +89,8 @@ function ArticleReader({ slug, onBack }) {
       return undefined;
     }
     setState({ status: "loading", post: null });
-    fetch(`${base}/blog/posts/${encodeURIComponent(slug)}`)
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("not_found"))))
-      .then((data) => { if (active) setState({ status: "ready", post: data?.post || null }); })
+    loadBlogPost(base, slug)
+      .then((post) => { if (active) setState({ status: "ready", post }); })
       .catch(() => { if (active) setState({ status: "error", post: null }); });
     return () => { active = false; };
   }, [slug]);
@@ -195,11 +195,8 @@ function PlayerScoutingTab({ search }) {
     if (!token || !base) return;
     if (force) setRefreshing(true);
     else setMine((s) => ({ ...s, status: "loading", error: "" }));
-    fetch(`${base}/blog/scouting/me${force ? "?refresh=1" : ""}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(res.status === 429 ? "Rate limit reached — try again later." : "Could not load your scouting report."))))
-      .then((data) => setMine({ status: "ready", report: data?.report || null, error: "" }))
+    loadScoutingReport(base, token, "me", { force })
+      .then((report) => setMine({ status: "ready", report, error: "" }))
       .catch((err) => setMine((s) => ({ status: "error", report: s.report, error: err.message || "Could not load your scouting report." })))
       .finally(() => setRefreshing(false));
   }, [token]);
@@ -210,14 +207,12 @@ function PlayerScoutingTab({ search }) {
     if (token) {
       loadMine(false);
       setDirectory({ status: "loading", members: [] });
-      fetch(`${base}/blog/scouting`, { headers: { Authorization: `Bearer ${token}` } })
-        .then((res) => (res.ok ? res.json() : { members: [] }))
-        .then((data) => setDirectory({ status: "ready", members: Array.isArray(data?.members) ? data.members : [] }))
+      loadScoutingDirectory(base, token)
+        .then((members) => setDirectory({ status: "ready", members }))
         .catch(() => setDirectory({ status: "error", members: [] }));
     } else {
-      fetch(`${base}/blog/spotlights`)
-        .then((res) => (res.ok ? res.json() : { spotlights: [] }))
-        .then((data) => setSpotlights(Array.isArray(data?.spotlights) ? data.spotlights : []))
+      loadBlogSpotlights(base)
+        .then((items) => setSpotlights(items))
         .catch(() => setSpotlights([]));
     }
   }, [loadMine, token]);
@@ -226,11 +221,8 @@ function PlayerScoutingTab({ search }) {
     const base = apiBase();
     if (!token || !base) return;
     setSelected({ status: "loading", report: null });
-    fetch(`${base}/blog/scouting/${encodeURIComponent(memberId)}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("failed"))))
-      .then((data) => setSelected({ status: "ready", report: data?.report || null }))
+    loadScoutingReport(base, token, memberId)
+      .then((report) => setSelected({ status: "ready", report }))
       .catch(() => setSelected({ status: "error", report: null }));
   }
 
@@ -329,19 +321,10 @@ export function BlogApp() {
       setFeed({ status: "ready", posts: [], counts: {} });
       return undefined;
     }
-    const qs = new URLSearchParams({ limit: "60" });
-    if (category !== "all") qs.set("category", category);
-    if (search.trim()) qs.set("q", search.trim());
     setFeed((s) => ({ ...s, status: "loading" }));
-    fetch(`${base}/blog/posts?${qs.toString()}`)
-      .then((res) => (res.ok ? res.json() : { posts: [], counts: {} }))
+    loadBlogPosts(base, { category, query: search, limit: 60 })
       .then((data) => {
-        if (!active) return;
-        setFeed({
-          status: "ready",
-          posts: Array.isArray(data?.posts) ? data.posts : [],
-          counts: data?.counts && typeof data.counts === "object" ? data.counts : {},
-        });
+        if (active) setFeed({ status: "ready", posts: data.posts, counts: data.counts });
       })
       .catch(() => {
         if (active) setFeed({ status: "ready", posts: [], counts: {} });
