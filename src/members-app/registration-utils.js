@@ -97,6 +97,53 @@ export function entryFeeForDivision(event, division) {
   return defaultFee;
 }
 
+export function parseDivisionCaps(raw) {
+  let obj = raw;
+  if (typeof raw === "string") {
+    if (!raw.trim()) return {};
+    try { obj = JSON.parse(raw); } catch { return {}; }
+  }
+  if (!obj || typeof obj !== "object" || Array.isArray(obj)) return {};
+  const out = {};
+  for (const [rawKey, rawValue] of Object.entries(obj)) {
+    const key = String(rawKey || "").trim().slice(0, 40);
+    if (!key || BLOCKED_FEE_KEYS.has(key.toLowerCase())) continue;
+    const cap = typeof rawValue === "number" ? rawValue : typeof rawValue === "string" && rawValue.trim() !== "" ? Number(rawValue) : NaN;
+    if (Number.isInteger(cap) && cap >= 1 && cap <= 500) out[key] = cap;
+  }
+  return out;
+}
+
+export function capForDivision(event, division) {
+  const name = String(division || "").trim();
+  if (!name || !event) return null;
+  const caps = parseDivisionCaps(event.division_caps);
+  if (Object.prototype.hasOwnProperty.call(caps, name)) return caps[name];
+  const lower = name.toLowerCase();
+  for (const [key, cap] of Object.entries(caps)) {
+    if (key.toLowerCase() === lower) return cap;
+  }
+  return null;
+}
+
+export function divisionSpotsLeft(event, division) {
+  const cap = capForDivision(event, division);
+  if (cap == null) return null;
+  const name = String(division || "").trim().toLowerCase();
+  const counts = event?.divisionCounts || event?.division_counts;
+  let used = 0;
+  if (counts && typeof counts === "object" && !Array.isArray(counts)) {
+    for (const [key, val] of Object.entries(counts)) {
+      if (String(key || "").trim().toLowerCase() === name) used += Math.max(0, Number(val) || 0);
+    }
+  } else if (Array.isArray(event?.field)) {
+    for (const player of event.field) {
+      if (String(player?.division || "").trim().toLowerCase() === name) used += 1;
+    }
+  }
+  return Math.max(0, cap - used);
+}
+
 export function hasScaledEntryFees(event) {
   const divisions = parseArray(event?.divisions);
   const fees = parseDivisionEntryFees(event?.division_entry_fees);

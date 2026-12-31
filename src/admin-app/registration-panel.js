@@ -7,6 +7,7 @@ import {
   AdminRegistrationMemberOptions,
 } from "./registration-actions.js";
 import { AdminRegistrationControls, useAdminRegistrationControlsState } from "./registration-controls.js";
+import { AdminPayoutCalculatorPanel } from "./payout-calculator-panel.js";
 import { AdminRegistrationMemberPicker } from "./registration-member-picker.js";
 import { AdminRegistrationManualPlayerForm } from "./registration-manual-player-form.js";
 import { AdminRegistrationRoster } from "./registration-roster.js";
@@ -19,6 +20,7 @@ function RegistrationBody({ eventId, eventStatus }) {
   return h("div", { "data-react-admin-registration-panel": "ready", style: { marginTop: "1rem" } }, [
     h(AdminTournamentPanel, { eventId, key: "tournament-" + eventId }),
     h(AdminRegistrationRoster, { key: "roster" }),
+    h(AdminPayoutCalculatorPanel, { key: "payouts-" + eventId }),
     h(AdminRegistrationMemberPicker, { eventStatus, key: "picker-" + eventId }),
     h(AdminRegistrationAssignControls, { key: "assign" }),
     h(AdminRegistrationManualPlayerForm, { key: "manual" }),

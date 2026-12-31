@@ -5,7 +5,7 @@
 import type { Env } from "./env.js";
 import * as db from "./db.js";
 import * as tdb from "./db-tournament.js";
-import { computeOwed, paypalBase, createOrder as ppCreateOrder, captureOrder as ppCaptureOrder, isCaptureSettled, type OwedConfig } from "./payments.js";
+import { capForDivision, computeOwed, parseDivisionCaps, paypalBase, createOrder as ppCreateOrder, captureOrder as ppCaptureOrder, isCaptureSettled, type OwedConfig } from "./payments.js";
 import { clientIp, json, readJson } from "./http.js";
 import { asInt, asStr } from "./input.js";
 import { kvRateLimited } from "./kv-rate-limit.js";
@@ -26,6 +26,7 @@ const GUEST_REGISTER_IP_LIMIT = 15;
 
 export type TournamentConfig = Row & {
   pdga_event_id?: number | null; pdga_event?: string | null; pdga_rules?: string | null; player_cap?: number | null;
+  division_caps?: string | Record<string, number> | null;
   paypal_fee_passthrough?: number | null; zelle_to?: string | null; zelle_name?: string | null; td_email?: string | null;
   registration_open?: number | null; divisions?: string | null; teams?: string | null; play_format?: string | null;
 };
@@ -87,10 +88,19 @@ export async function tournamentView(env: Env, eventId: number, cfg: TournamentC
   const pdgaEvent = freshPdgaEventCopy(cfg.pdga_event) as Row | null;
   const field = await tdb.publicField(env.DB, eventId, new Date(), registrationId);
   const rules = rulesOf(cfg);
+  const divisionCaps = parseDivisionCaps(cfg.division_caps);
+  const divisionSpotsLeft: Record<string, number> = {};
+  for (const [div, divCap] of Object.entries(divisionCaps)) {
+    const usedInDiv = Object.entries(field.divisionCounts)
+      .filter(([k]) => k.toLowerCase() === div.toLowerCase())
+      .reduce((sum, [, n]) => sum + n, 0);
+    divisionSpotsLeft[div] = Math.max(0, divCap - usedInDiv);
+  }
   return {
     pdgaEventId: Number(cfg.pdga_event_id), pdgaEventUrl: pdgaEventUrl(Number(cfg.pdga_event_id)),
     pdgaEvent: pdgaEvent ? { name: pdgaEvent.name ?? null, tier: pdgaEvent.tier ?? null, startDate: pdgaEvent.startDate ?? null, endDate: pdgaEvent.endDate ?? null } : null,
     rules, cap: cfg.player_cap ?? null, spotsLeft: cfg.player_cap == null ? null : Math.max(0, Number(cfg.player_cap) - field.used),
+    divisionCaps, divisionCounts: field.divisionCounts, divisionSpotsLeft,
     field: field.paid, waitlist: field.waitlist, myWaitlistPosition: field.position,
     offerExpired: reg ? tdb.offerExpired(reg) : false,
     payments: {
@@ -181,7 +191,7 @@ export async function registerForTournament(
   const row = await tdb.registerTournamentPlayer(env.DB, {
     event_id: eventId, member_id: memberId, name, division, team: asStr(body.team, 40), addons, email,
     pdga_number: pdgaNumber, pdga_status: standing?.status ?? null, pdga_rating: standing?.rating ?? null,
-  }, cfg.player_cap ?? null);
+  }, cfg.player_cap ?? null, new Date(), capForDivision(cfg, division));
   const view = { registration: row, ...(player ? { player: playerView(player), attribution: PDGA_ATTRIBUTION } : {}) };
   return json(guest && !claims ? { ...view, guestToken: guest.token } : view, 201, origin);
 }
@@ -228,8 +238,9 @@ export async function handleTournamentPay(request: Request, env: Env, origin: st
   }
   if (Number(reg.waitlisted) === 1 && action !== "capture") return json({ error: "waitlisted" }, 409, origin);
 
+  const regDivisionCap = { division: (reg.division as string | null) ?? null, cap: capForDivision(cfg, (reg.division as string | null) ?? null) };
   if (action === "zelle" && seg[4] === "sent") {
-    if (isTournament(cfg) && !(await tdb.claimSpot(env.DB, reg.id, eventId, cfg.player_cap ?? null))) {
+    if (isTournament(cfg) && !(await tdb.claimSpot(env.DB, reg.id, eventId, cfg.player_cap ?? null, new Date(), regDivisionCap))) {
       await tdb.moveToWaitlist(env.DB, reg.id);
       return json({ error: "field_full" }, 409, origin);
     }
@@ -242,7 +253,7 @@ export async function handleTournamentPay(request: Request, env: Env, origin: st
   }
   if (action === "zelle") {
     if (!cfg.zelle_to) return json({ error: "zelle_not_offered" }, 409, origin);
-    if (isTournament(cfg) && !(await tdb.claimSpot(env.DB, reg.id, eventId, cfg.player_cap ?? null))) {
+    if (isTournament(cfg) && !(await tdb.claimSpot(env.DB, reg.id, eventId, cfg.player_cap ?? null, new Date(), regDivisionCap))) {
       await tdb.moveToWaitlist(env.DB, reg.id);
       return json({ error: "field_full" }, 409, origin);
     }
@@ -260,7 +271,7 @@ export async function handleTournamentPay(request: Request, env: Env, origin: st
       const currentReg = await refreshLapsedStanding(env, cfg, reg, "lapsed");
       const quote = quoteFor(env, cfg, currentReg, "paypal", donate);
       if (quote.totalCents <= 0) return json({ error: "nothing_owed" }, 400, origin);
-      if (isTournament(cfg) && !(await tdb.spotOpen(env.DB, currentReg.id, eventId, cfg.player_cap ?? null))) {
+      if (isTournament(cfg) && !(await tdb.spotOpen(env.DB, currentReg.id, eventId, cfg.player_cap ?? null, new Date(), regDivisionCap))) {
         await tdb.moveToWaitlist(env.DB, currentReg.id);
         return json({ error: "field_full" }, 409, origin);
       }
@@ -280,7 +291,7 @@ export async function handleTournamentPay(request: Request, env: Env, origin: st
       const storedTotal = typeof reg.quoted_total_cents === "number" && reg.quoted_total_cents > 0 ? reg.quoted_total_cents : null;
       const expected = storedOrderId === orderId && storedTotal != null ? storedTotal : quote.totalCents;
       // Hold the spot before charging (two players can't both buy the last one), then the order id (no double charge).
-      if (isTournament(cfg) && !(await tdb.claimSpot(env.DB, reg.id, eventId, cfg.player_cap ?? null))) {
+      if (isTournament(cfg) && !(await tdb.claimSpot(env.DB, reg.id, eventId, cfg.player_cap ?? null, new Date(), regDivisionCap))) {
         await tdb.moveToWaitlist(env.DB, reg.id);
         return json({ error: "field_full" }, 409, origin);
       }
@@ -439,7 +450,7 @@ export async function handleTournamentAdmin(request: Request, env: Env, origin: 
     if (!reg || Number(reg.event_id) !== eventId) return json({ error: "not_found" }, 404, origin);
     const cfg = ((await db.getEventConfig(env.DB, eventId)) ?? {}) as TournamentConfig;
     if (seg[5] === "offer") {
-      const res = await tdb.offerSpot(env.DB, eventId, registrationId, cfg.player_cap ?? null);
+      const res = await tdb.offerSpot(env.DB, eventId, registrationId, cfg.player_cap ?? null, new Date(), parseDivisionCaps(cfg.division_caps));
       return res.ok ? json({ registration: res.registration }, 200, origin) : json({ error: res.error }, 409, origin);
     }
     if (seg[5] === "zelle-received") {
@@ -451,7 +462,8 @@ export async function handleTournamentAdmin(request: Request, env: Env, origin: 
       const body = (await readJson(request)) ?? {};
       const received = asStr(body.receivedAt, 40);
       const paidAt = received && !Number.isNaN(Date.parse(received)) ? new Date(received).toISOString() : new Date().toISOString();
-      if (isTournament(cfg) && !(await tdb.spotOpen(env.DB, registrationId, eventId, cfg.player_cap ?? null))) {
+      const divCapCheck = { division: (reg.division as string | null) ?? null, cap: capForDivision(cfg, (reg.division as string | null) ?? null) };
+      if (isTournament(cfg) && !(await tdb.spotOpen(env.DB, registrationId, eventId, cfg.player_cap ?? null, new Date(), divCapCheck))) {
         return json({ error: "field_full" }, 409, origin);
       }
       const amount = tournamentOwed(cfg, reg) + Number(reg.donation_cents ?? 0);
@@ -459,7 +471,7 @@ export async function handleTournamentAdmin(request: Request, env: Env, origin: 
         env.DB,
         registrationId,
         { ref: "zelle:" + (reg.zelle_code ?? registrationId), amountCents: amount, paidAt, method: "zelle" },
-        isTournament(cfg) ? { eventId, cap: cfg.player_cap ?? null } : undefined,
+        isTournament(cfg) ? { eventId, cap: cfg.player_cap ?? null, divisionCap: divCapCheck } : undefined,
       );
       if (!row) {
         const latest = (await db.getRegistration(env.DB, registrationId)) as Reg | null;

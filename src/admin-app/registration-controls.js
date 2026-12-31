@@ -2,7 +2,7 @@ import React from "react";
 
 import { normalizeConfig } from "./scoring-model.js";
 import { DIVISION_GROUPS } from "../shared/pdga-divisions.js";
-import { parseDivisionEntryFees } from "../members-app/registration-utils.js";
+import { parseDivisionCaps, parseDivisionEntryFees } from "../members-app/registration-utils.js";
 
 const h = React.createElement;
 const CUSTOM_DIVISION_VALUE = "__custom__";
@@ -135,11 +135,32 @@ function divisionFeesPayload(divisions, feesMap) {
   return out;
 }
 
+function divisionCapsFromConfig(raw) {
+  const parsed = parseDivisionCaps(raw);
+  const out = {};
+  for (const [division, cap] of Object.entries(parsed)) {
+    out[division] = String(cap);
+  }
+  return out;
+}
+
+function divisionCapsPayload(divisions, capsMap) {
+  const out = {};
+  for (const division of divisions) {
+    const raw = capsMap && Object.prototype.hasOwnProperty.call(capsMap, division) ? capsMap[division] : "";
+    if (raw == null || String(raw).trim() === "") continue;
+    const cap = Number.parseInt(String(raw), 10);
+    if (Number.isInteger(cap) && cap >= 1 && cap <= 500) out[division] = cap;
+  }
+  return out;
+}
+
 function formFromConfig(config) {
   const cfg = objectOrEmpty(config);
   return {
     aceFee: dollarsFromCents(cfg.ace_fee_cents),
     ctpFee: dollarsFromCents(cfg.ctp_fee_cents),
+    divisionCaps: divisionCapsFromConfig(cfg.division_caps),
     divisionFees: divisionFeesFromConfig(cfg.division_entry_fees),
     divisions: configuredNames(cfg.divisions),
     entryFee: dollarsFromCents(cfg.entry_fee_cents),
@@ -193,7 +214,7 @@ function EventSelector({ state }) {
   ]);
 }
 
-function DivisionListEditor({ addId, disabled, divisionFees, defaultEntryFee, hint, label, names, onChange, onFeeChange }) {
+function DivisionListEditor({ addId, disabled, divisionCaps, divisionFees, defaultEntryFee, hint, label, names, onCapChange, onChange, onFeeChange }) {
   const [selected, setSelected] = React.useState("");
   const [customDraft, setCustomDraft] = React.useState("");
   const existingKeys = new Set(names.map((item) => item.toLowerCase()));
@@ -265,26 +286,42 @@ function DivisionListEditor({ addId, disabled, divisionFees, defaultEntryFee, hi
     names.length ? h("div", { className: "admin-division-fees-wrap", key: "div-fees" }, [
       h("span", { className: "al-name-label", key: "title" }, "Entry fee by division ($)"),
       h("span", { className: "al-note", key: "fee-hint" }, defaultEntryFee
-        ? `Leave blank to use the $${defaultEntryFee} default entry fee.`
-        : "Leave blank to use the default entry fee (Free when blank)."),
-      h("div", { className: "admin-division-fees", key: "grid" }, names.map((name) => h("label", {
+        ? `Leave fee blank for the $${defaultEntryFee} default. Leave cap blank for no division limit.`
+        : "Leave fee blank for the default (Free when blank). Leave cap blank for no division limit."),
+      h("div", { className: "admin-division-fees", key: "grid" }, names.map((name) => h("div", {
         className: "admin-division-fee-row",
-        htmlFor: `rgDivFee-${name}`,
         key: name,
       }, [
         h("span", { className: "admin-division-fee-name", key: "name" }, name),
-        h("input", {
-          "data-division-fee-input": name,
-          disabled,
-          id: `rgDivFee-${name}`,
-          key: "input",
-          min: "0",
-          onChange: (event) => onFeeChange(name, event.target.value),
-          placeholder: defaultEntryFee || "0",
-          step: "0.01",
-          type: "number",
-          value: divisionFees && Object.prototype.hasOwnProperty.call(divisionFees, name) ? divisionFees[name] : "",
-        }),
+        h("div", { className: "admin-division-fee-inputs", key: "inputs" }, [
+          h("input", {
+            "aria-label": `${name} entry fee ($)`,
+            "data-division-fee-input": name,
+            disabled,
+            id: `rgDivFee-${name}`,
+            key: "fee",
+            min: "0",
+            onChange: (event) => onFeeChange(name, event.target.value),
+            placeholder: defaultEntryFee || "0",
+            step: "0.01",
+            type: "number",
+            value: divisionFees && Object.prototype.hasOwnProperty.call(divisionFees, name) ? divisionFees[name] : "",
+          }),
+          h("input", {
+            "aria-label": `${name} player cap`,
+            "data-division-cap-input": name,
+            disabled,
+            id: `rgDivCap-${name}`,
+            key: "cap",
+            max: "500",
+            min: "1",
+            onChange: (event) => onCapChange(name, event.target.value),
+            placeholder: "Cap",
+            step: "1",
+            type: "number",
+            value: divisionCaps && Object.prototype.hasOwnProperty.call(divisionCaps, name) ? divisionCaps[name] : "",
+          }),
+        ]),
       ]))),
     ]) : null,
   ]);
@@ -373,6 +410,7 @@ function SettingsForm({ state }) {
       body: {
         ace_fee_cents: dollarsToCents(form.aceFee),
         ctp_fee_cents: dollarsToCents(form.ctpFee),
+        division_caps: divisionCapsPayload(form.divisions, form.divisionCaps),
         division_entry_fees: divisionFeesPayload(form.divisions, form.divisionFees),
         divisions: form.divisions,
         teams: form.teams,
@@ -421,11 +459,13 @@ function SettingsForm({ state }) {
           addId: "rgDivisions",
           defaultEntryFee: form.entryFee,
           disabled,
+          divisionCaps: form.divisionCaps,
           divisionFees: form.divisionFees,
           hint: "Pick divisions from the menu. Players choose from the ones you add.",
           key: "divisions",
           label: "Divisions",
           names: form.divisions,
+          onCapChange: (division, value) => setField("divisionCaps", { ...(form.divisionCaps || {}), [division]: value }),
           onChange: (names) => setField("divisions", names),
           onFeeChange: (division, value) => setField("divisionFees", { ...(form.divisionFees || {}), [division]: value }),
         }),

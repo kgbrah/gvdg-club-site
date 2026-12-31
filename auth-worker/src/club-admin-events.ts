@@ -214,17 +214,36 @@ export async function handleAdminEvents(
       }
       return JSON.stringify(out);
     };
+    const parseDivisionCapsInput = (raw: unknown): string | null | "invalid" => {
+      if (raw === undefined) return null;
+      if (raw == null || raw === "") return "{}";
+      if (typeof raw !== "object" || Array.isArray(raw)) return "invalid";
+      const out: Record<string, number> = {};
+      const blocked = new Set(["__proto__", "constructor", "prototype"]);
+      for (const [rawKey, rawVal] of Object.entries(raw as Record<string, unknown>)) {
+        const key = String(rawKey || "").trim().slice(0, 40);
+        if (!key || blocked.has(key.toLowerCase())) continue;
+        if (rawVal == null || rawVal === "") continue;
+        const cap = asInt(rawVal);
+        if (cap == null || cap < 1 || cap > 500) return "invalid";
+        out[key] = cap;
+      }
+      return JSON.stringify(out);
+    };
     const entryFee = parseFee(b.entry_fee_cents);
     const ctpFee = parseFee(b.ctp_fee_cents);
     const aceFee = parseFee(b.ace_fee_cents);
     const divisionEntryFees = Object.prototype.hasOwnProperty.call(b, "division_entry_fees")
       ? parseDivisionFees(b.division_entry_fees)
       : null;
-    if (entryFee === "invalid" || ctpFee === "invalid" || aceFee === "invalid" || divisionEntryFees === "invalid") {
+    const divisionCaps = Object.prototype.hasOwnProperty.call(b, "division_caps")
+      ? parseDivisionCapsInput(b.division_caps)
+      : null;
+    if (entryFee === "invalid" || ctpFee === "invalid" || aceFee === "invalid" || divisionEntryFees === "invalid" || divisionCaps === "invalid") {
       return json({ error: "invalid_config" }, 400, origin);
     }
     const row = await db.upsertEventConfig(env.DB, id, {
-      registration_open: b.registration_open ? 1 : 0, entry_fee_cents: entryFee, division_entry_fees: divisionEntryFees, ctp_fee_cents: ctpFee,
+      registration_open: b.registration_open ? 1 : 0, entry_fee_cents: entryFee, division_entry_fees: divisionEntryFees, division_caps: divisionCaps, ctp_fee_cents: ctpFee,
       ace_fee_cents: aceFee, divisions: divs, teams, play_format: fmt, live_scoring_config: liveScoringConfig, notes: asStr(b.notes, 2000),
     });
     return json({ config: row }, 200, origin);
