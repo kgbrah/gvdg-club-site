@@ -5,7 +5,7 @@ import { humanDate } from "../shared/events-display.js";
 import { displayEventTitle, formatLabel, isPastClubCalendarEvent, normalizeEvent } from "../shared/events-model.js";
 import { EventScheduleFacts } from "../shared/event-schedule.js";
 import { EventFieldRoster } from "../shared/event-field-roster.js";
-import { clientOwed, entryFeeForDivision, formatEntryFeeSummary, hasScaledEntryFees, isDoublesRegistration, isTeamRegistration, parseArray, parseObject } from "../members-app/registration-utils.js";
+import { clientOwed, divisionSpotsLeft, entryFeeForDivision, formatEntryFeeSummary, hasScaledEntryFees, isDoublesRegistration, isTeamRegistration, parseArray, parseObject } from "../members-app/registration-utils.js";
 import { fetchPublicJson, invalidatePublicApiCache, publicApiBase } from "./public-api.js";
 import { clearMemberSession, readMemberToken } from "../shared/member-session.js";
 import { guestRegs, setGuestReg } from "./guest-registrations.js";
@@ -267,7 +267,10 @@ function RegisterForm({ api, event, onRefresh, onSessionExpired, token }) {
     }, divisions.map((item) => {
       const scaled = hasScaledEntryFees(event);
       const divFee = scaled ? entryFeeForDivision(event, item) : 0;
-      return h("option", { key: item, value: item }, scaled ? `${item} — ${divFee ? dollars(divFee) : "Free"}` : item);
+      const left = divisionSpotsLeft(event, item);
+      const feePart = scaled ? ` — ${divFee ? dollars(divFee) : "Free"}` : "";
+      const capPart = left === null ? "" : left === 0 ? " (Full)" : ` (${left} left)`;
+      return h("option", { disabled: left === 0, key: item, value: item }, `${item}${feePart}${capPart}`);
     })) : null,
     teamEvent && teams.length ? h("select", {
       "aria-label": "Team",

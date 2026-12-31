@@ -12,7 +12,7 @@ import { selectDashboardTab } from "./dashboard-router.js";
 import { dollars, formatEventDay } from "./format.js";
 import { memberAlert, memberConfirm } from "./member-dialogs.js";
 import { PayPalButtons, WalletPayButton } from "./registration-payments.js";
-import { clientOwed, entryFeeForDivision, eventFromRegistration, eventMeta, formatEntryFeeSummary, hasScaledEntryFees, isDoublesRegistration, isTeamRegistration, parseArray, parseObject, sortRegistrations } from "./registration-utils.js";
+import { clientOwed, divisionSpotsLeft, entryFeeForDivision, eventFromRegistration, eventMeta, formatEntryFeeSummary, hasScaledEntryFees, isDoublesRegistration, isTeamRegistration, parseArray, parseObject, sortRegistrations } from "./registration-utils.js";
 import { AutocompleteInput, useMemberNameSuggestions } from "../shared/autocomplete.js";
 import { EventPreRoundPack } from "./event-pre-round-pack.js";
 import { CourseConditionAlert } from "../shared/course-condition-alert.js";
@@ -151,7 +151,9 @@ function OpenEventForm({ event, token, onReload }) {
             ? "Please pick a team."
             : payload.error === "invalid_division"
               ? "Please pick a division."
-              : payload.error === "membership_lapsed"
+              : payload.error === "division_full"
+                ? `${payload.division || "That division"} is full${payload.cap ? ` (${payload.cap} max)` : ""}. Pick another division.`
+                : payload.error === "membership_lapsed"
                 ? "Your membership lapsed on January 1. Ask a club admin to renew it before you register."
                 : "Registration could not be completed.",
           title: "Registration failed",
@@ -176,8 +178,10 @@ function OpenEventForm({ event, token, onReload }) {
       key: "division",
     }, divisions.map((name) => {
       const divFee = scaled ? entryFeeForDivision(event, name) : 0;
-      const label = scaled ? `${name} — ${divFee ? dollars(divFee) : "Free"}` : name;
-      return h("option", { value: name, key: name }, label);
+      const left = divisionSpotsLeft(event, name);
+      const feePart = scaled ? ` — ${divFee ? dollars(divFee) : "Free"}` : "";
+      const capPart = left === null ? "" : left === 0 ? " (Full)" : ` (${left} left)`;
+      return h("option", { disabled: left === 0, value: name, key: name }, `${name}${feePart}${capPart}`);
     })) : null,
     teamEvent && teams.length ? h("select", {
       "aria-label": "Team",

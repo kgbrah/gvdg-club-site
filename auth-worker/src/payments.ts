@@ -7,6 +7,7 @@
 export interface OwedConfig {
   entry_fee_cents?: number | null;
   division_entry_fees?: string | Record<string, number> | null;
+  division_caps?: string | Record<string, number> | null;
   ctp_fee_cents?: number | null;
   ace_fee_cents?: number | null;
 }
@@ -45,6 +46,37 @@ export function entryFeeForDivision(cfg: OwedConfig, division?: string | null): 
     if (key.toLowerCase() === lower) return cents;
   }
   return defaultFee;
+}
+
+/** Parse a JSON string or object map of division -> positive integer player cap (1..500). */
+export function parseDivisionCaps(raw: unknown): Record<string, number> {
+  let obj: unknown = raw;
+  if (typeof raw === "string") {
+    if (!raw.trim()) return {};
+    try { obj = JSON.parse(raw); } catch { return {}; }
+  }
+  if (!obj || typeof obj !== "object" || Array.isArray(obj)) return {};
+  const out: Record<string, number> = {};
+  for (const [rawKey, rawValue] of Object.entries(obj as Record<string, unknown>)) {
+    const key = String(rawKey || "").trim().slice(0, 40);
+    if (!key || BLOCKED_FEE_KEYS.has(key.toLowerCase())) continue;
+    const cap = typeof rawValue === "number" ? rawValue : typeof rawValue === "string" && rawValue.trim() !== "" ? Number(rawValue) : NaN;
+    if (Number.isInteger(cap) && cap >= 1 && cap <= 500) out[key] = cap;
+  }
+  return out;
+}
+
+/** Resolve the per-division player cap (exact or case-insensitive match), or null if uncapped. */
+export function capForDivision(cfg: { division_caps?: string | Record<string, number> | null } | null | undefined, division?: string | null): number | null {
+  const name = String(division || "").trim();
+  if (!name || !cfg) return null;
+  const caps = parseDivisionCaps(cfg.division_caps);
+  if (Object.prototype.hasOwnProperty.call(caps, name)) return caps[name]!;
+  const lower = name.toLowerCase();
+  for (const [key, cap] of Object.entries(caps)) {
+    if (key.toLowerCase() === lower) return cap;
+  }
+  return null;
 }
 
 /** Total a member owes for a registration, in cents: division entry fee (or default) + each opted-in add-on. */

@@ -47,6 +47,7 @@ const ERRORS = {
   invalid_pdga_number: () => "Enter your PDGA number (digits only).",
   name_required: () => "Enter your name.",
   division_required: () => "Choose a division.",
+  division_full: (data) => `${data.division || "That division"} is full${data.cap ? ` (${data.cap} max)` : ""}. Choose another division.`,
   registration_closed: () => "Registration is closed.",
   field_full: () => "The field filled before your payment went through, so you weren't charged. You're on the waitlist.",
   waitlisted: () => "You're on the waitlist. If a spot opens, the TD will offer it to you here.",
@@ -108,6 +109,14 @@ function Rules({ tournament, config }) {
     rules.membersOnly ? "Current PDGA members only" : null,
     ...limits.map(([division, limit]) => `${division}: rated ${limit} or below`),
     tournament.cap ? `Field capped at ${tournament.cap} players${tournament.spotsLeft != null ? ` (${tournament.spotsLeft} left)` : ""}; then a waitlist` : null,
+    tournament.divisionCaps && Object.keys(tournament.divisionCaps).length
+      ? `Division caps: ${Object.entries(tournament.divisionCaps).map(([div, divCap]) => {
+        const left = tournament.divisionSpotsLeft && Object.prototype.hasOwnProperty.call(tournament.divisionSpotsLeft, div)
+          ? tournament.divisionSpotsLeft[div]
+          : null;
+        return `${div} ${divCap}${left != null ? ` (${left} left)` : ""}`;
+      }).join(", ")}`
+      : null,
     "You're entered when your entry fee is received; the field fills in that order",
   ].filter(Boolean);
   return h("ul", { className: "tournament-rules" }, items.map((text) => h("li", { key: text }, text)));
@@ -256,7 +265,11 @@ function SignUp({ event, config, tournament, token, onDone, onSessionExpired }) 
         const scaled = hasScaledEntryFees(config);
         const divFee = scaled ? entryFeeForDivision(config, div) : 0;
         const base = limits[div] != null ? `${div} (rated ${limits[div]} or below)` : div;
-        return h("option", { key: div, value: div, disabled: overLimit(div) }, scaled ? `${base} — ${divFee ? dollars(divFee) : "Free"}` : base);
+        const left = tournament.divisionSpotsLeft && Object.prototype.hasOwnProperty.call(tournament.divisionSpotsLeft, div)
+          ? tournament.divisionSpotsLeft[div]
+          : null;
+        const capPart = left === null ? "" : left === 0 ? " (waitlist)" : ` (${left} left)`;
+        return h("option", { key: div, value: div, disabled: overLimit(div) }, `${scaled ? `${base} — ${divFee ? dollars(divFee) : "Free"}` : base}${capPart}`);
       }))]) : null,
     token ? null : h("label", { key: "name" }, ["Name", h("input", { key: "input", value: name, autoComplete: "name",
       onChange: (e) => { nameTypedRef.current = true; setName(e.target.value); } })]),

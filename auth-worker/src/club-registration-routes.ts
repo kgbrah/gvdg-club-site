@@ -3,7 +3,7 @@ import * as db from "./db.js";
 import { requireAuth } from "./authz.js";
 import { getMember } from "./roster.js";
 import { registrationBlocked } from "./membership-year.js";
-import { computeOwed, paypalBase, createOrder as ppCreateOrder, captureOrder as ppCaptureOrder, isCaptureSettled, type CaptureResult, type OwedConfig } from "./payments.js";
+import { capForDivision, computeOwed, paypalBase, createOrder as ppCreateOrder, captureOrder as ppCaptureOrder, isCaptureSettled, type CaptureResult, type OwedConfig } from "./payments.js";
 import { clientIp, json, readJson } from "./http.js";
 import { kvRateLimited } from "./kv-rate-limit.js";
 import { notifyRegistration } from "./register-notify.js";
@@ -245,7 +245,16 @@ export async function handleClubRegistration(
       memberId = "g_" + guestToken;
     }
 
-    const existing = (await db.getMyRegistration(env.DB, eid, memberId)) as { addons?: string | null; paid_entry?: number; amount_paid_cents?: number } | null;
+    const existing = (await db.getMyRegistration(env.DB, eid, memberId)) as { division?: string | null; addons?: string | null; paid_entry?: number; amount_paid_cents?: number } | null;
+    const divCap = division ? capForDivision(cfg as unknown as OwedConfig, division) : null;
+    if (divCap != null && division) {
+      const countRow = await env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM registrations WHERE event_id = ? AND LOWER(COALESCE(division, '')) = LOWER(?) AND member_id != ?",
+      ).bind(eid, division, memberId).first<{ n?: number }>();
+      if (Number(countRow?.n ?? 0) >= divCap) {
+        return json({ error: "division_full", division, cap: divCap }, 409, origin);
+      }
+    }
     const addons = b.addons && typeof b.addons === "object"
       ? JSON.stringify({ ctp: !!(b.addons as Record<string, unknown>).ctp, ace: !!(b.addons as Record<string, unknown>).ace })
       : b.addons === undefined && existing ? (existing.addons ?? null) : null;
