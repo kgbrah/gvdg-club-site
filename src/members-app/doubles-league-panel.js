@@ -2,7 +2,6 @@ import React from "react";
 import { createPortal } from "react-dom";
 import { Trophy, X } from "lucide-react";
 
-import { DOUBLES_LEAGUE_DATA } from "./doubles-league-data.js";
 import { useAccessibleDialog } from "../shared/a11y.js";
 import { clusterPlayerNames, preferredPlayerName } from "../shared/player-identity.js";
 import { AutocompleteInput } from "../shared/autocomplete.js";
@@ -393,7 +392,8 @@ function PlayerModal({ player, seasonOrder, onClose }) {
   ]), document.body);
 }
 
-// The records are build-time data, so the name merge (an all-pairs comparison) runs once, not on every render.
+// The records live in a separate lazy chunk (~85 KB) so UI changes never bust
+// the historical records cache and the Club tab renders without blocking on it.
 let mergedLeaderboard = null;
 
 function allTimeLeaderboard(players) {
@@ -401,14 +401,65 @@ function allTimeLeaderboard(players) {
   return mergedLeaderboard.rows;
 }
 
+const DOUBLES_DATA_LOADING = { status: "loading", data: null };
+const doublesDataStore = {
+  state: DOUBLES_DATA_LOADING,
+  inflight: null,
+  listeners: new Set(),
+};
+
+function loadDoublesLeagueData() {
+  if (doublesDataStore.state.data || doublesDataStore.inflight) return;
+  doublesDataStore.inflight = import("./doubles-league-data.js")
+    .then((mod) => {
+      doublesDataStore.state = { status: "ready", data: mod.DOUBLES_LEAGUE_DATA || { champions: [], leaderboard: [], seasonOrder: [] } };
+    })
+    .catch(() => {
+      doublesDataStore.state = { status: "error", data: null };
+    })
+    .finally(() => {
+      doublesDataStore.inflight = null;
+      doublesDataStore.listeners.forEach((listener) => listener());
+    });
+}
+
+function subscribeDoublesData(listener) {
+  doublesDataStore.listeners.add(listener);
+  loadDoublesLeagueData();
+  return () => {
+    doublesDataStore.listeners.delete(listener);
+  };
+}
+
+function useDoublesLeagueData() {
+  return React.useSyncExternalStore(
+    subscribeDoublesData,
+    () => doublesDataStore.state,
+    () => DOUBLES_DATA_LOADING,
+  );
+}
+
 export function DoublesLeaguePanel() {
-  const data = DOUBLES_LEAGUE_DATA;
-  const leaderboard = allTimeLeaderboard(data.leaderboard);
-  const seasonOrder = data.seasonOrder || [];
+  const loaded = useDoublesLeagueData();
+  const data = loaded.data;
+  const leaderboard = data ? allTimeLeaderboard(data.leaderboard) : [];
+  const seasonOrder = data?.seasonOrder || [];
   const [activeTab, setActiveTab] = React.useState("champions");
   const [selectedPlayerName, setSelectedPlayerName] = React.useState("");
   const selectedPlayer = leaderboard.find((player) => player.n === selectedPlayerName) || null;
-  const stats = statsFor({ ...data, leaderboard });
+  const stats = data ? statsFor({ ...data, leaderboard }) : null;
+
+  if (!data) {
+    return h("section", {
+      className: "doubles-league-container react-doubles-league",
+      "data-react-doubles-league": loaded.status,
+      "aria-labelledby": "reactDoublesLeagueTitle",
+    }, [
+      h("h3", { className: "doubles-league-title", id: "reactDoublesLeagueTitle", key: "title" }, "Doubles League Records"),
+      h("p", { className: "dash-note", key: "status", role: "status" },
+        loaded.status === "error" ? "Couldn't load doubles league records." : "Loading doubles league records…"),
+    ]);
+  }
 
   return h("section", {
     className: "doubles-league-container react-doubles-league",

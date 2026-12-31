@@ -6,9 +6,11 @@ self.GVDG_PUBLIC_CHUNKS = [
   "public-app/chunks/check-DZk9kqMM-v2.js",
   "public-app/chunks/createLucideIcon-UADtUQes-v2.js",
   "public-app/chunks/disc-3-BA_hjgiH-v2.js",
-  "public-app/chunks/events-detail-app-CjJ3j4gU-v2.js",
-  "public-app/chunks/events-league-detail-app-DQgLFEiB-v2.js",
-  "public-app/chunks/events-page-entry-DgFXAnkO-v2.js",
+  "public-app/chunks/events-detail-app-2PXKb9HA-v2.js",
+  "public-app/chunks/events-league-detail-app-DvBPVmB0-v2.js",
+  "public-app/chunks/events-model-PzDA0Dgv-v2.js",
+  "public-app/chunks/events-page-entry-DCwQo1dx-v2.js",
+  "public-app/chunks/events-tee-signs-grid-DRB6fr0V-v2.js",
   "public-app/chunks/lf-app-xcKJ-E2X-v2.js",
   "public-app/chunks/lf-bag-0cD8d2A7-v2.js",
   "public-app/chunks/map-pin-DamYq_3Y-v2.js",
@@ -19,5 +21,6 @@ self.GVDG_PUBLIC_CHUNKS = [
   "public-app/chunks/ryder-cup-app-2VDsuX1g-v2.js",
   "public-app/chunks/ryder-cup-data-D6Bug8Dx-v2.js",
   "public-app/chunks/safe-url-CTzzRb1y-v2.js",
-  "public-app/chunks/tournament-registration-mYkboNfj-v2.js"
+  "public-app/chunks/tournament-registration-VnuHj0bM-v2.js",
+  "public-app/chunks/weather-strip-2HnuSuyD-v2.js"
 ];

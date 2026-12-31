@@ -59,10 +59,21 @@ test("chunked apps emit sw-chunks.js referencing -v2.js hashed chunks", () => {
   }
 });
 
-test("events-page-entry lazy chunk stays under 130 KiB", () => {
-  const chunksDir = join("public-app", "chunks");
-  const entryChunk = readdirSync(chunksDir).find((name) => /^events-page-entry-.*-v2\.js$/.test(name));
+test("events-page-entry, events-detail-app, and doubles-league-panel chunks stay within budget", () => {
+  const publicChunks = join("public-app", "chunks");
+  const entryChunk = readdirSync(publicChunks).find((name) => /^events-page-entry-.*-v2\.js$/.test(name));
   assert.ok(entryChunk, "expected built events-page-entry chunk in public-app/chunks");
-  const size = statSync(join(chunksDir, entryChunk)).size;
-  assert.ok(size < 130 * 1024, `${entryChunk} is ${(size / 1024).toFixed(2)} KiB (limit 130 KiB)`);
+  const entrySize = statSync(join(publicChunks, entryChunk)).size;
+  assert.ok(entrySize < 130 * 1024, `${entryChunk} is ${(entrySize / 1024).toFixed(2)} KiB (limit 130 KiB)`);
+
+  const detailChunk = readdirSync(publicChunks).find((name) => /^events-detail-app-.*-v2\.js$/.test(name));
+  assert.ok(detailChunk, "expected built events-detail-app chunk in public-app/chunks");
+  const detailSize = statSync(join(publicChunks, detailChunk)).size;
+  assert.ok(detailSize < 65 * 1024, `${detailChunk} is ${(detailSize / 1024).toFixed(2)} KiB (limit 65 KiB)`);
+
+  const memberChunks = join("members-app", "chunks");
+  const doublesChunk = readdirSync(memberChunks).find((name) => /^doubles-league-panel-.*-v2\.js$/.test(name));
+  assert.ok(doublesChunk, "expected built doubles-league-panel chunk in members-app/chunks");
+  const doublesSize = statSync(join(memberChunks, doublesChunk)).size;
+  assert.ok(doublesSize < 25 * 1024, `${doublesChunk} is ${(doublesSize / 1024).toFixed(2)} KiB (limit 25 KiB)`);
 });
