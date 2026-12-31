@@ -29,7 +29,7 @@ export async function clubApi(request: Request, env: Env, origin: string | null,
   const publicRoute = await handleClubPublic(request, env, origin, pathname, method, seg, ctx);
   if (publicRoute) return publicRoute;
 
-  const liveRoute = await handleClubLive(request, env, origin, method, seg);
+  const liveRoute = await handleClubLive(request, env, origin, method, seg, ctx);
   if (liveRoute) return liveRoute;
 
   const casualRequestsRoute = await handleCasualRoundRequests(request, env, origin, method, seg);

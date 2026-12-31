@@ -63,6 +63,9 @@ const fixtures = new Map([
   ["/shop/wallet", { balance_cents: 2600, orders: [] }],
   ["/payments/config", { enabled: false }],
   ["/karma", { players: { "9f54821bf08584f9": 40 }, traders: {} }],
+  ["/blog/posts", { posts: [{ id: 1, slug: "event-2", kind: "event", category: "tournament", eventId: 2, leagueId: null, publishedAt: "2026-07-11", headline: "Poland Tops Pitt County Fall Open", dek: "Blake Poland carded a crisp under-par win at West Meadowbrook Park.", dateline: "GREENVILLE, NC", excerpt: "Blake Poland paced the field.", highlights: [{ label: "Winner", value: "Blake Poland" }] }], counts: { all: 1, tournament: 1 } }],
+  ["/blog/posts/event-2", { post: { id: 1, slug: "event-2", kind: "event", category: "tournament", eventId: 2, publishedAt: "2026-07-11", headline: "Poland Tops Pitt County Fall Open", dek: "Blake Poland carded a crisp under-par win at West Meadowbrook Park.", dateline: "GREENVILLE, NC", body: "Blake Poland paced the field.\n\nFull records are archived.", paragraphs: ["Blake Poland paced the field.", "Full records are archived."], highlights: [{ label: "Winner", value: "Blake Poland" }] } }],
+  ["/blog/spotlights", { spotlights: [{ name: "Blake Poland", events: 4, wins: 4, podiums: 4, avgToPar: -6.5 }] }],
 ]);
 const entries = {
   "/index.html": "/src/home-app/main.js",
@@ -152,7 +155,7 @@ const destinations = {
   "/events.html#league/4": ["league", "[data-react-events-league-detail]"],
   "/pro-shop.html": ["shop", "[data-react-pro-shop=ready]"],
   "/ryder-cup.html": ["ryder", "[data-react-ryder-cup=ready]"],
-  "/gvdg-blog.html": ["blog", ".construction-card"],
+  "/gvdg-blog.html": ["blog", "[data-react-blog=ready]"],
   "/scoring-app.html": ["guide", "#app-title"],
   "/tee-sign-preview.html": ["tee-sign-preview", ".tee-preview-title"],
   "/design.html": ["design", ".chooser"],
@@ -425,9 +428,15 @@ async function checkOtherPublicControls(page, profile) {
   await roster.getByText('Juan "Him" Martinez').waitFor();
   await page.locator(".match-link").first().click();
   await page.waitForURL(origin + "/events.html#event/2");
-  await open(page, "/gvdg-blog.html", ".construction-card", profile);
-  await page.getByRole("link", { name: "Browse events" }).click();
-  await page.waitForURL(origin + "/events.html");
+  await open(page, "/gvdg-blog.html", "[data-blog-post=event-2]", profile);
+  await page.getByRole("button", { name: "Read recap" }).click();
+  await page.locator("[data-blog-reader=event-2]").waitFor();
+  await page.getByRole("button", { name: "All stories" }).click();
+  await page.locator("[data-blog-post=event-2]").waitFor();
+  await page.getByRole("tab", { name: "Player Scouting" }).click();
+  await page.locator("[data-blog-scouting=guest]").waitFor();
+  await page.getByRole("tab", { name: /All Stories/ }).click();
+  await page.locator("[data-blog-post=event-2]").waitFor();
   await open(page, "/design.html", ".chooser", profile);
   await page.getByRole("link", { name: /direction 01/i }).click();
   await page.waitForURL(origin + "/design-field.html");

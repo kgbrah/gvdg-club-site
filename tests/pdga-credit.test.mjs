@@ -43,6 +43,8 @@ test("every screen that shows PDGA data carries the PDGA credit", () => {
     "src/shared/pdga-membership.js": "PDGA membership join/renew card",
     "src/public-app/events-detail-app.js": "Public PDGA event detail page",
     "src/public-app/events-hub-app.js": "Public events schedule & PDGA sections",
+    "src/public-app/blog-app.js": "Public Club Blog member scouting reports",
+    "src/members-app/scouting-report-card.js": "Member Stats PDGA + club scouting card",
   };
   for (const [file, what] of Object.entries(screens)) {
     assert.match(readFileSync(file, "utf8"), /h\(PdgaCredit,/, `${file} (${what}) shows the PDGA credit`);

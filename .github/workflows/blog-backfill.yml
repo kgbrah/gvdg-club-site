@@ -1,0 +1,37 @@
+name: Backfill Club Blog AI Recaps
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Force regenerate all event & league posts (true/false)"
+        required: false
+        default: "false"
+        type: string
+      scouting:
+        description: "Also warm member PDGA + club scouting reports (true/false)"
+        required: false
+        default: "true"
+        type: string
+
+concurrency:
+  group: blog-backfill
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Run AI blog & scouting backfill
+        env:
+          GVDG_STAGING_QA_TOKEN: ${{ secrets.GVDG_STAGING_QA_TOKEN }}
+          GVDG_STAGING_QA_IDENTIFIER: ${{ secrets.GVDG_STAGING_QA_IDENTIFIER }}
+          GVDG_STAGING_QA_PIN: ${{ secrets.GVDG_STAGING_QA_PIN }}
+          GVDG_BLOG_FORCE: ${{ inputs.force }}
+          GVDG_BLOG_SCOUTING: ${{ inputs.scouting }}
+        run: node scripts/qa/blog-backfill.mjs

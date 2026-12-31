@@ -110,7 +110,7 @@ const pages = [
   {
     name: "blog",
     path: "/gvdg-blog.html",
-    text: ["Club Blog", "Coming Soon"],
+    text: ["Club Blog", "All Stories"],
   },
   {
     name: "pro-shop",
