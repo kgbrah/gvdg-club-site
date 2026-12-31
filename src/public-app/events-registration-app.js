@@ -5,7 +5,7 @@ import { humanDate } from "../shared/events-display.js";
 import { displayEventTitle, formatLabel, isPastClubCalendarEvent, normalizeEvent } from "../shared/events-model.js";
 import { EventScheduleFacts } from "../shared/event-schedule.js";
 import { EventFieldRoster } from "../shared/event-field-roster.js";
-import { clientOwed, isDoublesRegistration, isTeamRegistration, parseArray, parseObject } from "../members-app/registration-utils.js";
+import { clientOwed, entryFeeForDivision, formatEntryFeeSummary, hasScaledEntryFees, isDoublesRegistration, isTeamRegistration, parseArray, parseObject } from "../members-app/registration-utils.js";
 import { fetchPublicJson, invalidatePublicApiCache, publicApiBase } from "./public-api.js";
 import { clearMemberSession, readMemberToken } from "../shared/member-session.js";
 import { guestRegs, setGuestReg } from "./guest-registrations.js";
@@ -264,7 +264,11 @@ function RegisterForm({ api, event, onRefresh, onSessionExpired, token }) {
       key: "division",
       onChange: (event) => setDivision(event.target.value),
       value: division,
-    }, divisions.map((item) => h("option", { key: item, value: item }, item))) : null,
+    }, divisions.map((item) => {
+      const scaled = hasScaledEntryFees(event);
+      const divFee = scaled ? entryFeeForDivision(event, item) : 0;
+      return h("option", { key: item, value: item }, scaled ? `${item} — ${divFee ? dollars(divFee) : "Free"}` : item);
+    })) : null,
     teamEvent && teams.length ? h("select", {
       "aria-label": "Team",
       className: "reg-input",
@@ -322,13 +326,13 @@ function RegistrationCard({ api, event, guestReg, inline = false, myReg, onRefre
     ? myReg.division ? ` - ${myReg.division}` : ""
     : guestReg && guestReg.name ? ` - ${guestReg.name}` : "";
   const addons = myReg ? parseObject(myReg.addons) : guestReg ? parseObject(guestReg.addons) : {};
-  const owed = registered ? clientOwed(event, addons) : 0;
+  const owed = registered ? clientOwed(event, addons, myReg?.division || guestReg?.division || null) : 0;
 
-  const feeText = `${event.entry_fee_cents ? `${dollars(event.entry_fee_cents)} entry` : "Free entry"}${event.play_format ? ` - ${formatLabel(event.play_format)}` : ""}`;
+  const feeText = `${formatEntryFeeSummary(event)}${event.play_format ? ` - ${formatLabel(event.play_format)}` : ""}`;
   // Inline (event page) mode: the page already shows title, schedule and field, so only the fee line + sign-up control render.
   const summary = [
     event.date || event.starts_at ? humanDate(event.date || event.starts_at) : "",
-    event.entry_fee_cents ? `${dollars(event.entry_fee_cents)} entry` : "Free entry",
+    formatEntryFeeSummary(event),
     event.play_format ? formatLabel(event.play_format) : "",
   ].filter(Boolean).join(" · ");
 

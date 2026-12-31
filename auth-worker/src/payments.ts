@@ -6,13 +6,50 @@
 
 export interface OwedConfig {
   entry_fee_cents?: number | null;
+  division_entry_fees?: string | Record<string, number> | null;
   ctp_fee_cents?: number | null;
   ace_fee_cents?: number | null;
 }
 
-/** Total a member owes for a registration, in cents: entry + each opted-in add-on the event offers. */
-export function computeOwed(cfg: OwedConfig, addons: { ctp?: boolean; ace?: boolean }): number {
-  let total = cfg.entry_fee_cents || 0;
+const BLOCKED_FEE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+/** Parse a JSON string or object map of division -> non-negative integer entry fee cents. */
+export function parseDivisionEntryFees(raw: unknown): Record<string, number> {
+  let obj: unknown = raw;
+  if (typeof raw === "string") {
+    if (!raw.trim()) return {};
+    try { obj = JSON.parse(raw); } catch { return {}; }
+  }
+  if (!obj || typeof obj !== "object" || Array.isArray(obj)) return {};
+  const out: Record<string, number> = {};
+  for (const [rawKey, rawValue] of Object.entries(obj as Record<string, unknown>)) {
+    const key = String(rawKey || "").trim().slice(0, 40);
+    if (!key || BLOCKED_FEE_KEYS.has(key.toLowerCase())) continue;
+    const cents = typeof rawValue === "number" ? rawValue : typeof rawValue === "string" && rawValue.trim() !== "" ? Number(rawValue) : NaN;
+    if (Number.isInteger(cents) && cents >= 0 && cents <= 10_000_000) out[key] = cents;
+  }
+  return out;
+}
+
+/** Resolve the base entry fee for a division (exact or case-insensitive override; falls back to entry_fee_cents). */
+export function entryFeeForDivision(cfg: OwedConfig, division?: string | null): number {
+  const defaultFee = Number.isInteger(cfg.entry_fee_cents) && (cfg.entry_fee_cents ?? 0) >= 0
+    ? Number(cfg.entry_fee_cents)
+    : Math.max(0, Number(cfg.entry_fee_cents) || 0);
+  const name = String(division || "").trim();
+  if (!name) return defaultFee;
+  const fees = parseDivisionEntryFees(cfg.division_entry_fees);
+  if (Object.prototype.hasOwnProperty.call(fees, name)) return fees[name]!;
+  const lower = name.toLowerCase();
+  for (const [key, cents] of Object.entries(fees)) {
+    if (key.toLowerCase() === lower) return cents;
+  }
+  return defaultFee;
+}
+
+/** Total a member owes for a registration, in cents: division entry fee (or default) + each opted-in add-on. */
+export function computeOwed(cfg: OwedConfig, addons: { ctp?: boolean; ace?: boolean }, division?: string | null): number {
+  let total = entryFeeForDivision(cfg, division);
   if (addons && addons.ctp && cfg.ctp_fee_cents) total += cfg.ctp_fee_cents;
   if (addons && addons.ace && cfg.ace_fee_cents) total += cfg.ace_fee_cents;
   return total;

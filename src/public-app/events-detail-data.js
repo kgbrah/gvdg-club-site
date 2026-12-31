@@ -248,6 +248,7 @@ export function useEventsEventDetail() {
         const event = {
           ...normalizeEvent(rawEvent),
           ctp_fee_cents: Number(rawEvent.ctp_fee_cents) || 0,
+          division_entry_fees: rawEvent.division_entry_fees && typeof rawEvent.division_entry_fees === "object" ? rawEvent.division_entry_fees : {},
           divisions: Array.isArray(rawEvent.divisions) ? rawEvent.divisions : [],
           entry_fee_cents: Number(rawEvent.entry_fee_cents) || 0,
           field: Array.isArray(rawEvent.field) ? rawEvent.field : [],

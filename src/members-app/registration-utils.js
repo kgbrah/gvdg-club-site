@@ -65,8 +65,76 @@ export function isTeamRegistration(event) {
   return String(event && event.play_format || "").toLowerCase() === "teams";
 }
 
-export function clientOwed(event, addons) {
-  let total = event.entry_fee_cents || 0;
+const BLOCKED_FEE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+export function parseDivisionEntryFees(raw) {
+  let obj = raw;
+  if (typeof raw === "string") {
+    if (!raw.trim()) return {};
+    try { obj = JSON.parse(raw); } catch { return {}; }
+  }
+  if (!obj || typeof obj !== "object" || Array.isArray(obj)) return {};
+  const out = {};
+  for (const [rawKey, rawValue] of Object.entries(obj)) {
+    const key = String(rawKey || "").trim().slice(0, 40);
+    if (!key || BLOCKED_FEE_KEYS.has(key.toLowerCase())) continue;
+    const cents = typeof rawValue === "number" ? rawValue : typeof rawValue === "string" && rawValue.trim() !== "" ? Number(rawValue) : NaN;
+    if (Number.isInteger(cents) && cents >= 0 && cents <= 10_000_000) out[key] = cents;
+  }
+  return out;
+}
+
+export function entryFeeForDivision(event, division) {
+  const defaultFee = Math.max(0, Number(event?.entry_fee_cents) || 0);
+  const name = String(division || "").trim();
+  if (!name) return defaultFee;
+  const fees = parseDivisionEntryFees(event?.division_entry_fees);
+  if (Object.prototype.hasOwnProperty.call(fees, name)) return fees[name];
+  const lower = name.toLowerCase();
+  for (const [key, cents] of Object.entries(fees)) {
+    if (key.toLowerCase() === lower) return cents;
+  }
+  return defaultFee;
+}
+
+export function hasScaledEntryFees(event) {
+  const divisions = parseArray(event?.divisions);
+  const fees = parseDivisionEntryFees(event?.division_entry_fees);
+  if (!Object.keys(fees).length) return false;
+  const values = divisions.length
+    ? divisions.map((div) => entryFeeForDivision(event, div))
+    : [Math.max(0, Number(event?.entry_fee_cents) || 0), ...Object.values(fees)];
+  return new Set(values).size > 1;
+}
+
+function formatCentsCompact(cents) {
+  const n = Math.max(0, Math.round(Number(cents) || 0));
+  return `$${n % 100 === 0 ? n / 100 : (n / 100).toFixed(2)}`;
+}
+
+export function formatEntryFeeLabel(event) {
+  const divisions = parseArray(event?.divisions);
+  const fees = parseDivisionEntryFees(event?.division_entry_fees);
+  if (!Object.keys(fees).length) {
+    const base = Math.max(0, Number(event?.entry_fee_cents) || 0);
+    return base ? formatCentsCompact(base) : "Free";
+  }
+  const values = divisions.length
+    ? divisions.map((div) => entryFeeForDivision(event, div))
+    : [Math.max(0, Number(event?.entry_fee_cents) || 0), ...Object.values(fees)];
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  if (min === max) return min === 0 ? "Free" : formatCentsCompact(min);
+  return `${min === 0 ? "Free" : formatCentsCompact(min)}–${formatCentsCompact(max)}`;
+}
+
+export function formatEntryFeeSummary(event) {
+  const label = formatEntryFeeLabel(event);
+  return label === "Free" ? "Free entry" : `${label} entry`;
+}
+
+export function clientOwed(event, addons, division = null) {
+  let total = entryFeeForDivision(event, division);
   if (addons?.ctp && event.ctp_fee_cents) total += event.ctp_fee_cents;
   if (addons?.ace && event.ace_fee_cents) total += event.ace_fee_cents;
   return total;
@@ -78,7 +146,7 @@ export function pickUnpaidJobs(events, registrations) {
     .filter((row) => row && (row.event_status === "live" || row.event_status === "scheduled") && !row.paid_entry)
     .map((row) => {
       const event = byId.get(String(row.event_id)) || eventFromRegistration(row);
-      return { event, registration: row, owed: clientOwed(event, parseObject(row.addons)) };
+      return { event, registration: row, owed: clientOwed(event, parseObject(row.addons), row.division || null) };
     })
     .filter((job) => job.owed > 0);
 }

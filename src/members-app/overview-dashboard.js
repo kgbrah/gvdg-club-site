@@ -11,7 +11,7 @@ import { membershipHomeHint } from "../shared/membership-status.js";
 import { PdgaAnnualStats, PdgaEventLinkForm, pdgaEventTitle, usePdgaStats } from "./pdga-dashboard.js";
 import { lazyPanel } from "./lazy-panel.js";
 import { useRegistrationData } from "./registration-data.js";
-import { eventMeta, isEventDayReady, pickUpNext } from "./registration-utils.js";
+import { eventMeta, formatEntryFeeLabel, isEventDayReady, pickUpNext } from "./registration-utils.js";
 import { memberAlert } from "./member-dialogs.js";
 import { CourseConditionAlert } from "../shared/course-condition-alert.js";
 import { matchEventCourseCondition, useRecentCourseConditions } from "../shared/course-conditions-model.js";
@@ -136,7 +136,8 @@ function UpNextCard({ events, registrations, token, onReload }) {
   }
 
   const when = formatEventDay(event.date);
-  const fee = event.entry_fee_cents ? dollars(event.entry_fee_cents) : null;
+  const feeLabel = formatEntryFeeLabel(event);
+  const fee = feeLabel !== "Free" ? feeLabel : null;
   const meta = [when, eventMeta(event), fee].filter(Boolean).join(" · ");
   const live = event.status === "live";
   const eventDay = isEventDayReady(event);

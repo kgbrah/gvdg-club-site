@@ -12,7 +12,7 @@ import { selectDashboardTab } from "./dashboard-router.js";
 import { dollars, formatEventDay } from "./format.js";
 import { memberAlert, memberConfirm } from "./member-dialogs.js";
 import { PayPalButtons, WalletPayButton } from "./registration-payments.js";
-import { clientOwed, eventFromRegistration, eventMeta, isDoublesRegistration, isTeamRegistration, parseArray, parseObject, sortRegistrations } from "./registration-utils.js";
+import { clientOwed, entryFeeForDivision, eventFromRegistration, eventMeta, formatEntryFeeSummary, hasScaledEntryFees, isDoublesRegistration, isTeamRegistration, parseArray, parseObject, sortRegistrations } from "./registration-utils.js";
 import { AutocompleteInput, useMemberNameSuggestions } from "../shared/autocomplete.js";
 import { EventPreRoundPack } from "./event-pre-round-pack.js";
 import { CourseConditionAlert } from "../shared/course-condition-alert.js";
@@ -167,13 +167,18 @@ function OpenEventForm({ event, token, onReload }) {
     }
   }
 
+  const scaled = hasScaledEntryFees(event);
   return h("form", { className: "register-form", onSubmit: submit }, [
     divisions.length ? h("select", {
       "aria-label": "Division",
       value: division,
       onChange: (change) => setDivision(change.target.value),
       key: "division",
-    }, divisions.map((name) => h("option", { value: name, key: name }, name))) : null,
+    }, divisions.map((name) => {
+      const divFee = scaled ? entryFeeForDivision(event, name) : 0;
+      const label = scaled ? `${name} — ${divFee ? dollars(divFee) : "Free"}` : name;
+      return h("option", { value: name, key: name }, label);
+    })) : null,
     teamEvent && teams.length ? h("select", {
       "aria-label": "Team",
       value: team,
@@ -208,7 +213,7 @@ function OpenEventForm({ event, token, onReload }) {
 
 export function EventRegistrationCard({ conditions = [], event, registration, token, paymentsConfig, onReload }) {
   const addons = registration ? parseObject(registration.addons) : {};
-  const owed = registration ? clientOwed(event, addons) : 0;
+  const owed = registration ? clientOwed(event, addons, registration.division || null) : 0;
   // A club-run PDGA event registers and pays on its event page (PDGA number check, fees, Zelle, waitlist).
   const tournament = Boolean(event.pdga_event_id);
   const conditionAlert = event.status === "scheduled" || event.status === "live"
@@ -233,7 +238,7 @@ export function EventRegistrationCard({ conditions = [], event, registration, to
     conditionAlert ? h(CourseConditionAlert, { compact: true, condition: conditionAlert, key: "condition" }) : null,
     event.status === "final" ? null : h(AddToCalendarButton, { item: calendarEventFromClub(event), key: "cal" }),
     !event._synth ? h(EventFieldRoster, { compact: true, key: "field", players: event.field }) : null,
-    !event._synth ? h("div", { className: "register-fee", key: "fee" }, `${event.entry_fee_cents ? `${dollars(event.entry_fee_cents)} entry` : "Free entry"}${event.play_format ? ` - ${formatLabel(event.play_format)}` : ""}`) : null,
+    !event._synth ? h("div", { className: "register-fee", key: "fee" }, `${formatEntryFeeSummary(event)}${event.play_format ? ` - ${formatLabel(event.play_format)}` : ""}`) : null,
     registration && event.status === "cancelled"
       ? h("div", { className: "register-status cancelled", key: "status" }, `This event was cancelled${registration.division ? ` - you were in ${registration.division}` : ""}`)
       : null,
