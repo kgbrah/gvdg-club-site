@@ -8,8 +8,11 @@ import { HomeJobs } from "./home-jobs.js";
 import { useMemberContext } from "./member-context.js";
 import { historyLocked } from "./membership-needed.js";
 import { membershipHomeHint } from "../shared/membership-status.js";
-import { PdgaAnnualStats, PdgaEventLinkForm, pdgaEventTitle, usePdgaStats } from "./pdga-dashboard.js";
+import { pdgaEventTitle, usePdgaStats } from "./pdga-stats-hook.js";
 import { lazyPanel } from "./lazy-panel.js";
+
+const PdgaAnnualStats = lazyPanel(() => import("./pdga-dashboard.js"), "PdgaAnnualStats");
+const PdgaEventLinkForm = lazyPanel(() => import("./pdga-dashboard.js"), "PdgaEventLinkForm");
 import { useRegistrationData } from "./registration-data.js";
 import { eventMeta, formatEntryFeeLabel, isEventDayReady, pickUpNext } from "./registration-utils.js";
 import { memberAlert } from "./member-dialogs.js";

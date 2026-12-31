@@ -87,10 +87,10 @@ test("Batch 7 import retry, donations inline reject, push state safety & control
   assert.match(push, /role:\s*"alert"/);
 
   const controller = read("src/admin-app/admin-controller.js");
-  const scoringController = read("src/admin-app/scoring-controller.js");
+  const scoringController = read("src/admin-app/scoring-controller-impl.js");
   const shopController = read("src/admin-app/shop-controller.js");
   const membersController = read("src/admin-app/members-controller.js");
-  const registrationController = read("src/admin-app/registration-controller.js");
+  const registrationController = read("src/admin-app/registration-controller-impl.js");
   assert.match(controller, /if \(pane !== 'scoring'\) scCloseWs\(\);/);
   assert.match(scoringController, /if \(!scEventId\) \{\s*scCloseWs\(\);/);
   assert.match(scoringController, /if \(!delegated\) finishAdminScoringAction\('finalize', finalized\);/);

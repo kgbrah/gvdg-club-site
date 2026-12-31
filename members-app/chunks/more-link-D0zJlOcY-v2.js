@@ -1,1 +1,0 @@
-import{En as e,On as t,Yn as n,fr as r,ur as i}from"../members-app.js?v=253";var a=r(i(),1).createElement;function o({tab:r,label:i,className:o=`player-more-item`}){return a(`button`,{type:`button`,className:o,onPointerEnter:()=>e(r),onFocus:()=>e(r),onClick:()=>t(r)},i||n(`member`,r).label)}export{o as t};

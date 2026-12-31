@@ -392,7 +392,7 @@ test('member dashboard mounts a React-owned dashboard app without legacy fallbac
   assert.match(pdga, /id: "membersReactRatingPanel"/);
   assert.match(pdga, /data-react-pdga-dashboard/);
   assert.match(pdga, /data-react-live-rating[\s\S]*Live rating estimate/);
-  assert.match(pdga, /\/pdga-stats\?pdga=/);
+  assert.match(readFileSync('src/members-app/pdga-stats-hook.js', 'utf8'), /\/pdga-stats\?pdga=/);
   assert.match(pdga, /data-pdga-refresh/);
   assert.match(pdga, /PdgaEventLinkForm/);
   assert.match(pdga, /\/pdga\/link-event/);
