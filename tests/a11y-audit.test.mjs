@@ -31,3 +31,13 @@ test("browser QA suites and heading-hierarchy views wire WCAG AA accessibility c
   assert.match(readFileSync("src/admin-app/auth-gate.js", "utf8"), /h\("h1",\s*\{\s*className:\s*"gate-title"/);
   assert.equal(typeof evaluateAccessibilityInDom, "function");
 });
+
+test("live-qa-drive workflow schedules daily public canary and weekly Saturday full drive", () => {
+  const workflow = readFileSync(".github/workflows/live-qa-drive.yml", "utf8");
+  assert.match(workflow, /cron:\s*"0 11 \* \* \*"/);
+  assert.match(workflow, /cron:\s*"0 10 \* \* 6"/);
+  assert.match(workflow, /github\.event\.schedule == '0 11 \* \* \*'/);
+  for (const dest of PUBLIC_LIVE_DESTINATIONS) {
+    assert.ok(workflow.includes(`public:${dest.key}`), `expected daily canary filter to include public:${dest.key}`);
+  }
+});

@@ -2,8 +2,12 @@ name: Live QA drive (read-only, gvdgclub.com)
 
 # Signs in as the QA admin and visits every member and admin screen on the live site.
 # It only navigates; it never submits anything. Runs automatically after every successful deploy to
-# gvdgclub.com, on demand (workflow_dispatch), or on pushes to qa/live-drive* branches.
+# gvdgclub.com, on demand (workflow_dispatch), on pushes to qa/live-drive* branches, or on schedule:
+# daily public canary (11:00 UTC) and weekly Saturday pre-league full 252-screen drive (10:00 UTC).
 on:
+  schedule:
+    - cron: "0 11 * * *"
+    - cron: "0 10 * * 6"
   workflow_run:
     workflows: ["Deploy to staging (gvdgclub.com)"]
     types: [completed]
@@ -40,7 +44,7 @@ jobs:
           GVDG_STAGING_QA_IDENTIFIER: ${{ secrets.GVDG_STAGING_QA_IDENTIFIER }}
           GVDG_STAGING_QA_PIN: ${{ secrets.GVDG_STAGING_QA_PIN }}
           GVDG_LIVE_DRIVE_OUT: live-drive
-          GVDG_LIVE_DRIVE_ONLY: ${{ inputs.only }}
+          GVDG_LIVE_DRIVE_ONLY: ${{ github.event_name == 'schedule' && github.event.schedule == '0 11 * * *' && 'public:home,public:events,public:pro-shop,public:lost-found,public:ryder-cup,public:blog,public:scoring-app' || inputs.only }}
         run: node scripts/qa/live-authed-drive.mjs
       - uses: actions/upload-artifact@v7
         if: always()
