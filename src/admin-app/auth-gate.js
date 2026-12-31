@@ -32,7 +32,7 @@ function GateState({ state }) {
     : "Admin sign-in required.";
   return h("div", { className: "admin-gate", "data-react-admin-auth-gate": "gate" }, [
     gateIcon(),
-    h("div", { className: "gate-title", key: "title" }, "Admin"),
+    h("h1", { className: "gate-title", key: "title" }, "Admin"),
     h("p", { className: "gate-msg", key: "message" }, message),
     state.withMembersLink ? h("a", { className: "gate-btn", href: "gvdg-members.html", key: "members" }, "Go to Members page") : null,
   ]);

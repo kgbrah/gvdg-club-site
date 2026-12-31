@@ -3,6 +3,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { auditPageAccessibility } from "./a11y-audit.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, "../..");
@@ -10,6 +11,7 @@ const apiBase = "http://127.0.0.1:8788";
 const evidenceDir = path.join(repoRoot, ".omo/evidence/site-smoke-browser-qa");
 
 const mimeTypes = new Map([
+  [".avif", "image/avif"],
   [".css", "text/css; charset=utf-8"],
   [".html", "text/html; charset=utf-8"],
   [".jpeg", "image/jpeg"],
@@ -20,6 +22,8 @@ const mimeTypes = new Map([
   [".png", "image/png"],
   [".svg", "image/svg+xml"],
   [".webmanifest", "application/manifest+json; charset=utf-8"],
+  [".webp", "image/webp"],
+  [".woff2", "font/woff2"],
 ]);
 
 const holes = Array.from({ length: 18 }, (_, index) => ({
@@ -112,6 +116,11 @@ const pages = [
     name: "pro-shop",
     path: "/pro-shop.html",
     text: ["Pro Shop", "GVDG Disc"],
+  },
+  {
+    name: "lost-found",
+    path: "/lost-found.html",
+    text: ["Lost & Found"],
   },
   {
     name: "ryder-cup",
@@ -284,6 +293,10 @@ async function runPage(browser, server, item, viewport) {
     await waitForText(page, item.text, item.name);
     if (item.redirect) await page.waitForURL(`${server.origin}${item.redirect}`);
     await assertNoHorizontalOverflow(page, `${viewport.width} ${item.name}`);
+    if (!item.name.startsWith("design-")) {
+      const a11yIssues = await auditPageAccessibility(page);
+      if (a11yIssues.length) throw new Error(a11yIssues.join("; "));
+    }
     if (errors.length) throw new Error(errors.join("\n"));
     await page.screenshot({
       path: path.join(evidenceDir, `${viewport.width}-${item.name}.png`),
@@ -374,6 +387,47 @@ try {
       failures.push(`paypal ${label}: ${error.message}`);
       console.error(`FAIL paypal ${label}: ${error.message}`);
     }
+  }
+  // Self-test the shared WCAG AA structural audit on synthetic clean and broken documents.
+  try {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await page.setContent(`<!doctype html>
+      <html lang="en"><head><title>Clean</title></head><body>
+        <main>
+          <h1>Title</h1>
+          <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Course" width="10" height="10">
+          <label for="q">Search</label><input id="q" type="search">
+          <button type="button" aria-label="Close"> </button>
+          <a href="#top">Top</a>
+        </main>
+      </body></html>`);
+    const clean = await auditPageAccessibility(page);
+    if (clean.length) throw new Error("clean page flagged: " + clean.join("; "));
+    await page.setContent(`<!doctype html>
+      <html><head><title></title></head><body>
+        <div>
+          <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="10" height="10">
+          <input type="text">
+          <button type="button"></button>
+          <a href="#x"><button type="button">Nested</button></a>
+          <div id="dup">A</div><div id="dup">B</div>
+          <button type="button" tabindex="3">PosTab</button>
+        </div>
+      </body></html>`);
+    const bad = await auditPageAccessibility(page);
+    for (const needle of [
+      "missing <html lang>", "empty <title>", "missing visible <main>", "missing visible <h1>",
+      "img missing alt", "unnamed control", "unlabeled form control", "duplicate visible id: dup",
+      "nested interactive", "positive tabindex",
+    ]) {
+      if (!bad.some((msg) => msg.includes(needle))) throw new Error("a11y audit missed: " + needle);
+    }
+    await context.close();
+    console.log("PASS a11y audit self-test");
+  } catch (error) {
+    failures.push(`a11y audit self-test: ${error.message}`);
+    console.error(`FAIL a11y audit self-test: ${error.message}`);
   }
 } finally {
   await browser.close();

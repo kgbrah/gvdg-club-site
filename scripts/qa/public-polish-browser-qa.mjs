@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import { createServer } from "vite";
+import { auditPageAccessibility } from "./a11y-audit.mjs";
 
 process.env.VITE_DISABLE_REACT_DEVTOOLS = "1";
 const imageDir = process.env.GVDG_PUBLIC_IMAGES || join(tmpdir(), "gvdg-public-polish");
@@ -475,6 +476,10 @@ try {
     for (const [path, [name, ready]] of Object.entries(destinations)) {
       if (pageFilter && !pageFilter.includes(name)) continue;
       await open(page, path, ready, profile);
+      if (!name.startsWith("design")) {
+        const a11yIssues = await auditPageAccessibility(page);
+        assert.deepEqual(a11yIssues, [], `${profile.name} ${path} WCAG AA`);
+      }
       await screenshot(page, profile.name + "-" + name);
       if (["home", "events", "shop", "guide"].includes(name)) {
         await page.screenshot({ path: join(imageDir, profile.name + "-" + name + "-top.png"), animations: "disabled" });

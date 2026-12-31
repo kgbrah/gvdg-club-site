@@ -10,6 +10,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import { ADMIN_DESTINATIONS, MEMBER_DESTINATIONS, appHref } from "../../src/shared/app-navigation.js";
+import { auditPageAccessibility, PUBLIC_LIVE_DESTINATIONS } from "./a11y-audit.mjs";
 
 const siteUrl = (process.env.GVDG_SITE_URL || "https://gvdgclub.com").replace(/\/$/, "");
 const apiUrl = (process.env.GVDG_API_URL || "https://auth.gvdgclub.com").replace(/\/$/, "");
@@ -43,19 +44,30 @@ async function qaToken() {
   return data.token;
 }
 
-const token = await qaToken();
-const me = await api("/me", { token });
-if (me.isAdmin !== true) throw new Error("The QA member must be an admin to drive the admin app.");
-const passkeyPayload = await api("/me/passkeys", { token });
-if (!Array.isArray(passkeyPayload?.passkeys)) throw new Error("Expected GET /me/passkeys to return a passkeys array.");
-const savedPasskeysCount = passkeyPayload.passkeys.length;
+const onlyFilter = (process.env.GVDG_LIVE_DRIVE_ONLY || "").split(",").map((value) => value.trim()).filter(Boolean);
+const needsAuth = !onlyFilter.length || onlyFilter.some((entry) => !entry.startsWith("public:"));
 
-// Real ids for the admin's event- and course-scoped tools.
-const events = (await api("/events").catch(() => ({ events: [] }))).events || [];
-const courses = (await api("/courses").catch(() => ({ courses: [] }))).courses || [];
-const liveOrNext = events.find((event) => event.status === "live") || events.find((event) => event.status === "scheduled") || events[0];
-const finalEvent = events.find((event) => event.status === "final") || liveOrNext;
-const courseId = courses[0]?.id;
+let token = "";
+let savedPasskeysCount = 0;
+let liveOrNext = null;
+let finalEvent = null;
+let courseId = undefined;
+
+if (needsAuth) {
+  token = await qaToken();
+  const me = await api("/me", { token });
+  if (me.isAdmin !== true) throw new Error("The QA member must be an admin to drive the admin app.");
+  const passkeyPayload = await api("/me/passkeys", { token });
+  if (!Array.isArray(passkeyPayload?.passkeys)) throw new Error("Expected GET /me/passkeys to return a passkeys array.");
+  savedPasskeysCount = passkeyPayload.passkeys.length;
+
+  // Real ids for the admin's event- and course-scoped tools.
+  const events = (await api("/events").catch(() => ({ events: [] }))).events || [];
+  const courses = (await api("/courses").catch(() => ({ courses: [] }))).courses || [];
+  liveOrNext = events.find((event) => event.status === "live") || events.find((event) => event.status === "scheduled") || events[0];
+  finalEvent = events.find((event) => event.status === "final") || liveOrNext;
+  courseId = courses[0]?.id;
+}
 function adminContext(item) {
   if (item.context === "course") return courseId ? { courseId } : {};
   if (item.context === "event") return { eventId: (item.key === "results" ? finalEvent : liveOrNext)?.id };
@@ -105,6 +117,8 @@ async function inspect(page, label) {
 }
 
 async function drive(role, file, items, variant) {
+  const selected = items.filter((entry) => !onlyFilter.length || onlyFilter.includes(role + ":" + entry.key));
+  if (!selected.length) return;
   const context = await browser.newContext({ viewport: { width: variant.width, height: variant.height }, colorScheme: variant.mode,
     serviceWorkers: "block" });
   await context.addInitScript(({ value, mode, large }) => {
@@ -123,8 +137,7 @@ async function drive(role, file, items, variant) {
       });
     });
   }, { value: token, mode: variant.mode, large: Boolean(variant.large) });
-  const only = (process.env.GVDG_LIVE_DRIVE_ONLY || "").split(",").map((value) => value.trim()).filter(Boolean);
-  for (const item of items.filter((entry) => !only.length || only.includes(role + ":" + entry.key))) {
+  for (const item of selected) {
     const page = await context.newPage();
     const issues = [];
     page.on("console", (message) => { if (message.type() === "error") issues.push("console: " + message.text().slice(0, 200)); });
@@ -160,6 +173,8 @@ async function drive(role, file, items, variant) {
       }
       if (layout.overflow > 1) issues.push("h-overflow " + layout.overflow + "px " + layout.wide.join(" "));
       if (layout.clipped.length) issues.push("clipped: " + layout.clipped.join(" | "));
+      const a11yIssues = await auditPageAccessibility(page);
+      issues.push(...a11yIssues);
       if (role === "member" && item.key === "account") {
         const tools = page.locator('[data-react-account-tools="ready"]');
         try {
@@ -225,8 +240,85 @@ async function drive(role, file, items, variant) {
   await context.close();
 }
 
+async function drivePublic(variant) {
+  const items = PUBLIC_LIVE_DESTINATIONS.filter((entry) => !onlyFilter.length || onlyFilter.includes("public:" + entry.key));
+  if (!items.length) return;
+  const context = await browser.newContext({
+    viewport: { width: variant.width, height: variant.height },
+    colorScheme: variant.mode,
+    serviceWorkers: "block",
+  });
+  await context.addInitScript(({ mode, large }) => {
+    try { localStorage.setItem("theme", mode); } catch { /* storage blocked */ }
+    if (large) document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "130%"; });
+    window.__gvdgCspViolations = [];
+    document.addEventListener("securitypolicyviolation", (event) => {
+      window.__gvdgCspViolations.push({
+        directive: event.effectiveDirective || event.violatedDirective || "unknown",
+        blocked: event.blockedURI || "inline",
+      });
+    });
+  }, { mode: variant.mode, large: Boolean(variant.large) });
+  for (const item of items) {
+    const page = await context.newPage();
+    const issues = [];
+    page.on("console", (message) => { if (message.type() === "error") issues.push("console: " + message.text().slice(0, 200)); });
+    page.on("pageerror", (error) => issues.push("pageerror: " + error.message.slice(0, 200)));
+    page.on("response", (response) => {
+      const url = response.url();
+      if (response.status() >= 400 && !IGNORED_REQUEST.test(url) && !/favicon/.test(url)) issues.push("http " + response.status() + " " + url.slice(0, 140));
+    });
+    page.on("requestfailed", (request) => {
+      const url = request.url();
+      if (!IGNORED_REQUEST.test(url) && request.failure()?.errorText !== "net::ERR_ABORTED") issues.push("reqfail " + request.failure()?.errorText + " " + url.slice(0, 140));
+    });
+    const href = siteUrl + "/" + item.file;
+    try {
+      const response = await page.goto(href, { waitUntil: "domcontentloaded", timeout: 45_000 });
+      const headers = response?.headers?.() || {};
+      if (!headers["content-security-policy"]) {
+        issues.push(
+          headers["content-security-policy-report-only"]
+            ? "csp: report-only header set without enforced Content-Security-Policy"
+            : "csp: missing enforced Content-Security-Policy header",
+        );
+      }
+      await page.waitForFunction(
+        (values) => values.every((value) => document.body.textContent.includes(value)),
+        item.text,
+        { timeout: 30_000 },
+      );
+      await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(500);
+      let layout = await inspect(page);
+      if (layout.overflow > 1) {
+        await page.waitForTimeout(1500);
+        layout = await inspect(page);
+      }
+      if (layout.overflow > 1) issues.push("h-overflow " + layout.overflow + "px " + layout.wide.join(" "));
+      if (layout.clipped.length) issues.push("clipped: " + layout.clipped.join(" | "));
+      const a11yIssues = await auditPageAccessibility(page);
+      issues.push(...a11yIssues);
+      const cspViolations = await page.evaluate(() => window.__gvdgCspViolations || []).catch(() => []);
+      for (const violation of cspViolations) {
+        issues.push("csp: " + String(violation.directive || "unknown") + " blocked " + String(violation.blocked || "inline").slice(0, 120));
+      }
+      await page.screenshot({ path: join(out, "shots", `public-${item.key}-${variant.name}.png`), animations: "disabled" });
+    } catch (error) {
+      issues.push("load: " + error.message.split("\n")[0].slice(0, 200));
+      await page.screenshot({ path: join(out, "shots", `public-${item.key}-${variant.name}-FAILED.png`) }).catch(() => {});
+    }
+    visited += 1;
+    if (issues.length) findings.push({ role: "public", destination: item.key, variant: variant.name, issues: [...new Set(issues)] });
+    await page.close();
+  }
+  await context.close();
+}
+
 try {
   for (const variant of variants) {
+    await drivePublic(variant);
     await drive("member", "gvdg-members.html", MEMBER_DESTINATIONS, variant);
     await drive("admin", "admin.html", ADMIN_DESTINATIONS, variant);
     console.log(variant.name + " done");
@@ -236,8 +328,8 @@ try {
 }
 
 const summary = { siteUrl, version: await fetch(siteUrl + "/version.json").then((r) => r.json()).catch(() => null), visited,
-  member: MEMBER_DESTINATIONS.length, admin: ADMIN_DESTINATIONS.length, variants: variants.map((v) => v.name), findings };
+  public: PUBLIC_LIVE_DESTINATIONS.length, member: MEMBER_DESTINATIONS.length, admin: ADMIN_DESTINATIONS.length, variants: variants.map((v) => v.name), findings };
 await writeFile(join(out, "summary.json"), JSON.stringify(summary, null, 2));
-console.log(`Visited ${visited} live screens (${MEMBER_DESTINATIONS.length} member + ${ADMIN_DESTINATIONS.length} admin x ${variants.length} variants).`);
+console.log(`Visited ${visited} live screens (${PUBLIC_LIVE_DESTINATIONS.length} public + ${MEMBER_DESTINATIONS.length} member + ${ADMIN_DESTINATIONS.length} admin x ${variants.length} variants).`);
 for (const finding of findings) console.log(`${finding.role} ${finding.destination} @${finding.variant}\n  ` + finding.issues.join("\n  "));
 if (findings.length) process.exitCode = 1;

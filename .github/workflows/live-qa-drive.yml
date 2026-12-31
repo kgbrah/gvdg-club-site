@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: 'Limit to destinations, e.g. "admin:courses,member:events" (blank = all)'
+        description: 'Limit to destinations, e.g. "public:home,admin:courses,member:events" (blank = all)'
         required: false
         default: ""
 
