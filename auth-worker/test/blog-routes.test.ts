@@ -7,7 +7,9 @@ import { signSession } from "../src/jwt.js";
 import { purgePdgaCaches, PDGA_PLAYER_CACHE_MAX_MS } from "../src/pdga-api.js";
 import { putMember } from "../src/roster.js";
 import type { KVListLike } from "../src/roster.js";
-import { diagnoseMemberPerformance, fallbackEventArticle, parseArticleJson } from "../src/blog-writer.js";
+import { buildCasualHighlights, diagnoseMemberPerformance, fallbackCasualArticle, fallbackEventArticle, parseArticleJson } from "../src/blog-writer.js";
+import { generateCasualBlogPost } from "../src/blog-routes.js";
+import { updateRoundSharing } from "../src/spectator-access.js";
 import { emptyPlayTotals } from "../src/play-stats.js";
 
 const ORIGIN = "https://gvdgclub.com";
@@ -132,6 +134,161 @@ describe("blog-writer pure helpers", () => {
     expect(recs.some((r) => r.title.includes("C1X Putting"))).toBe(true);
     expect(recs.some((r) => r.title.includes("Bogey"))).toBe(true);
     expect(recs.some((r) => r.title.includes("Fairway"))).toBe(true);
+  });
+
+  it("generates grounded casual round highlights and solo/group fallbacks", () => {
+    const solo = fallbackCasualArticle({
+      round: { code: "SOLO11", date: "2026-12-28", courseName: "River Park", layoutName: "Longs" },
+      results: [{ name: "Blake Poland", place: 1, total: 50, to_par: -4, breakdown: { birdies: 5, aces: 1 } }],
+    });
+    expect(solo.headline).toContain("Blake Poland");
+    expect(solo.body).toContain("1 ace");
+    expect(solo.body).toContain("5 birdies");
+    expect(buildCasualHighlights({
+      round: { code: "SOLO11", date: "2026-12-28", courseName: "River Park" },
+      results: [{ name: "Blake Poland", place: 1, total: 50, to_par: -4, breakdown: { aces: 1 } }],
+    }).some((h) => h.label === "Ace" && h.value === "1")).toBe(true);
+
+    const group = fallbackCasualArticle({
+      round: { code: "GRP222", date: "2026-12-29", courseName: "West Meadowbrook" },
+      results: [
+        { name: "Blake Poland", place: 1, total: 52, to_par: -6, breakdown: { birdies: 6 } },
+        { name: "Max Crotts", place: 2, total: 55, to_par: -3, breakdown: { birdies: 4 } },
+      ],
+    });
+    expect(group.headline).toContain("Blake Poland");
+    expect(group.body).toContain("edging Max Crotts by 3 strokes");
+  });
+});
+
+describe("Casual round blog posts, privacy, and player dashboard notifications", () => {
+  it("writes casual round recaps, enforces card-only privacy, notifies real cardmates, syncs sharing changes, and skips putting sessions", async () => {
+    const roster = kv();
+    await putMember(roster, {
+      memberId: "m_blake",
+      name: "Blake Poland",
+      pdgaNo: "80024",
+      email: "blake@example.com",
+      phone: "555-0101",
+      pinHash: "h",
+      mustChangePin: false,
+      pinVer: 1,
+      isAdmin: false,
+    });
+    await putMember(roster, {
+      memberId: "m_other",
+      name: "Other Member",
+      pdgaNo: "",
+      email: "other@example.com",
+      phone: "555-0102",
+      pinHash: "h",
+      mustChangePin: false,
+      pinVer: 1,
+      isAdmin: false,
+    });
+
+    const db = makeD1();
+    // Private card-only round with a real member, a walk-on guest, and an open-play actor.
+    await db.prepare("INSERT INTO casual_round_sharing (round_code, visibility, include_marked) VALUES ('PRIV01', 'card', 0)").run();
+    await db.prepare("INSERT INTO casual_rounds (round_code, course_name, layout_name, holes, created_by, started_at, finalized_at, scoring_config) VALUES ('PRIV01', 'West Meadowbrook Park', 'Longs', '[{\"hole\":1,\"par\":3}]', 'm_blake', '2026-12-30T15:00:00Z', '2026-12-30 16:30:00', '{\"scoringStyle\":\"stroke\",\"groupFormat\":\"singles\"}')").run();
+    const privRow = await db.prepare("SELECT id FROM casual_rounds WHERE round_code = 'PRIV01'").first<{ id: number }>();
+    await db.prepare("INSERT INTO casual_results (casual_round_id, member_id, name, place, total, to_par, breakdown) VALUES (?, 'm_blake', 'Blake Poland', 1, 51, -5, '{\"birdies\":6,\"aces\":1}')").bind(privRow!.id).run();
+    await db.prepare("INSERT INTO casual_results (casual_round_id, member_id, name, place, total, to_par, breakdown) VALUES (?, 'g_walkon', 'Guest Thrower', 2, 56, 0, '{\"birdies\":2}')").bind(privRow!.id).run();
+    await db.prepare("INSERT INTO casual_results (casual_round_id, member_id, name, place, total, to_par, breakdown) VALUES (?, 'op_1234', 'Open Player', 3, 58, 2, '{\"birdies\":1}')").bind(privRow!.id).run();
+
+    // Public round.
+    await db.prepare("INSERT INTO casual_round_sharing (round_code, visibility, include_marked) VALUES ('PUB002', 'public', 1)").run();
+    await db.prepare("INSERT INTO casual_rounds (round_code, course_name, layout_name, holes, created_by, started_at, finalized_at, scoring_config) VALUES ('PUB002', 'River Park', 'Shorts', '[{\"hole\":1,\"par\":3}]', 'm_other', '2026-12-29T15:00:00Z', '2026-12-29 16:30:00', '{\"scoringStyle\":\"stroke\",\"groupFormat\":\"singles\"}')").run();
+    const pubRow = await db.prepare("SELECT id FROM casual_rounds WHERE round_code = 'PUB002'").first<{ id: number }>();
+    await db.prepare("INSERT INTO casual_results (casual_round_id, member_id, name, place, total, to_par, breakdown) VALUES (?, 'm_other', 'Other Member', 1, 50, -4, '{\"birdies\":5}')").bind(pubRow!.id).run();
+
+    // Putting practice session (must be skipped).
+    await db.prepare("INSERT INTO casual_rounds (round_code, course_name, holes, created_by, started_at, finalized_at, scoring_config) VALUES ('PUTT03', 'Backyard', '[{\"hole\":1,\"par\":3}]', 'm_blake', '2026-12-30T18:00:00Z', '2026-12-30 18:20:00', '{\"scoringStyle\":\"putting\",\"groupFormat\":\"singles\"}')").run();
+    const puttRow = await db.prepare("SELECT id FROM casual_rounds WHERE round_code = 'PUTT03'").first<{ id: number }>();
+    await db.prepare("INSERT INTO casual_results (casual_round_id, member_id, name, place, total, to_par) VALUES (?, 'm_blake', 'Blake Poland', 1, 20, 0)").bind(puttRow!.id).run();
+
+    const env = {
+      ROSTER: roster as unknown as Env["ROSTER"],
+      RATELIMIT: kv() as unknown as Env["RATELIMIT"],
+      DB: db,
+      JWT_SECRET: "unit-test-secret-at-least-32-bytes-long!!",
+      ALLOWED_ORIGINS: ORIGIN,
+      AI: {
+        run: vi.fn(async (_model: string, input: { messages?: Array<{ role: string; content: string }> }) => {
+          const payload = input?.messages?.[1]?.content || "";
+          if (payload.includes("Other Member")) {
+            return {
+              response: JSON.stringify({
+                headline: "Other Member Cruises at River Park",
+                dek: "Five birdies powered a clean casual solo round.",
+                body: "Other Member carded a four-under round at River Park Shorts.\n\nThe scorecard is archived in the club app.",
+              }),
+            };
+          }
+          return {
+            response: JSON.stringify({
+              headline: "Blake Poland Fires Five-Under at Meadowbrook",
+              dek: "Six birdies and an ace paced a lively casual card in Greenville.",
+              body: "Blake Poland turned in a strong casual round at West Meadowbrook Park with six birdies and an ace.\n\nGuest Thrower and Open Player rounded out the three-player card.",
+            }),
+          };
+        }),
+      },
+    } as unknown as Env;
+
+    const blakeTok = await signSession({ sub: "m_blake", mustChangePin: false, pinVer: 1 }, env.JWT_SECRET, 3600);
+    const otherTok = await signSession({ sub: "m_other", mustChangePin: false, pinVer: 1 }, env.JWT_SECRET, 3600);
+    const blakeHeaders = { Origin: ORIGIN, Authorization: `Bearer ${blakeTok}` };
+    const otherHeaders = { Origin: ORIGIN, Authorization: `Bearer ${otherTok}` };
+
+    const privRes = await generateCasualBlogPost(env, "PRIV01", { useAi: true, notify: true });
+    expect(privRes).toMatchObject({ status: "generated", slug: "casual-priv01", generator: "ai", visibility: "card" });
+
+    // Re-running with same source hash skips and does not duplicate notices.
+    const repeatRes = await generateCasualBlogPost(env, "PRIV01", { useAi: true, notify: true });
+    expect(repeatRes.status).toBe("skipped");
+
+    const pubRes = await generateCasualBlogPost(env, "PUB002", { useAi: true, notify: true });
+    expect(pubRes).toMatchObject({ status: "generated", slug: "casual-pub002", visibility: "public" });
+
+    const puttRes = await generateCasualBlogPost(env, "PUTT03", { useAi: true, notify: true });
+    expect(puttRes.status).toBe("skipped");
+
+    // Only real member m_blake got a notice for PRIV01 (guests/open-play skipped, no duplicates).
+    const notices = await db.prepare("SELECT member_id, kind, href FROM member_notices ORDER BY id").all<{ member_id: string; kind: string; href: string }>();
+    const privNotices = (notices.results || []).filter((n) => n.href === "/gvdg-blog.html#story/casual-priv01");
+    expect(privNotices).toEqual([{ member_id: "m_blake", kind: "blog", href: "/gvdg-blog.html#story/casual-priv01" }]);
+
+    // Dashboard summary reports blogMentions = 1 for m_blake.
+    const sumRes = await worker.fetch(new Request("https://auth.example/me/messages/summary", { headers: blakeHeaders }), env);
+    expect(sumRes.status).toBe(200);
+    const sum = (await sumRes.json()) as { unseen: number; blogMentions: number };
+    expect(sum.blogMentions).toBe(1);
+    expect(sum.unseen).toBe(1);
+
+    // Guest sees ONLY the public casual post (never PRIV01 or its count).
+    const guestList = (await (await worker.fetch(new Request("https://auth.example/blog/posts", { headers: { Origin: ORIGIN } }), env)).json()) as { posts: Array<{ slug: string }>; counts: Record<string, number> };
+    expect(guestList.posts.map((p) => p.slug)).toEqual(["casual-pub002"]);
+    expect(guestList.counts.casual_round).toBe(1);
+    expect((await worker.fetch(new Request("https://auth.example/blog/posts/casual-priv01", { headers: { Origin: ORIGIN } }), env)).status).toBe(404);
+
+    // Non-cardmate member cannot read PRIV01.
+    expect((await worker.fetch(new Request("https://auth.example/blog/posts/casual-priv01", { headers: otherHeaders }), env)).status).toBe(404);
+
+    // Cardmate member can see and read PRIV01, with private no-store cache headers, and sees it in /blog/mentions.
+    const blakePostRes = await worker.fetch(new Request("https://auth.example/blog/posts/casual-priv01", { headers: blakeHeaders }), env);
+    expect(blakePostRes.status).toBe(200);
+    expect(blakePostRes.headers.get("Cache-Control")).toBe("private, no-store");
+
+    const mentionsRes = await worker.fetch(new Request("https://auth.example/blog/mentions?limit=5", { headers: blakeHeaders }), env);
+    expect(mentionsRes.status).toBe(200);
+    const mentions = (await mentionsRes.json()) as { posts: Array<{ slug: string; visibility: string }> };
+    expect(mentions.posts.map((p) => p.slug)).toEqual(["casual-priv01"]);
+    expect(mentions.posts[0]?.visibility).toBe("card");
+
+    // Flipping round sharing to public immediately exposes the writeup on the public blog.
+    await updateRoundSharing(db, "PRIV01", "public", true);
+    expect((await worker.fetch(new Request("https://auth.example/blog/posts/casual-priv01", { headers: { Origin: ORIGIN } }), env)).status).toBe(200);
   });
 });
 

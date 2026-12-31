@@ -29,6 +29,11 @@ function memberDestination(href) {
   return { tab, thread: new URLSearchParams(query).get("thread") };
 }
 
+export function blogStoryHref(href) {
+  if (typeof href !== "string" || href.includes("\\") || href.includes("://")) return null;
+  return /^\/gvdg-blog\.html#story\/[a-z0-9-]{1,80}$/i.test(href) ? href : null;
+}
+
 function setMessagesHash(id, replace) {
   const next = id ? "#messages?thread=" + id : "#messages";
   if (window.location.hash === next) return;
@@ -378,6 +383,11 @@ export function MemberNoticesPanel({ token }) {
       requestJson("/me/notices/seen", { token, method: "POST", body: { ids: [notice.id] } })
         .catch(() => {})
         .finally(() => announceInboxChanged());
+    }
+    const storyHref = blogStoryHref(notice.href);
+    if (storyHref) {
+      window.location.href = storyHref;
+      return;
     }
     const destination = memberDestination(notice.href);
     if (!destination) return;

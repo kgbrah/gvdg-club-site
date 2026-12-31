@@ -35,6 +35,11 @@ export async function updateRoundSharing(db: D1Like, code: string, visibility: R
     `INSERT INTO casual_round_sharing (round_code, visibility, link_hash, include_marked) VALUES (?, ?, ?, ?)
      ON CONFLICT(round_code) DO UPDATE SET visibility = excluded.visibility, link_hash = excluded.link_hash, include_marked = excluded.include_marked`,
   ).bind(code, visibility, hash, Number(includeMarked)).run();
+  try {
+    await db.prepare("UPDATE club_blog_posts SET visibility = ?, updated_at = datetime('now') WHERE round_code = ? COLLATE NOCASE")
+      .bind(visibility === "public" ? "public" : "card", code)
+      .run();
+  } catch { /* blog table may not exist in older unit-test fixtures */ }
   return { visibility, includeMarked, ...(link ? { watchKey: link } : {}) };
 }
 

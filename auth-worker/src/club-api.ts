@@ -35,7 +35,7 @@ export async function clubApi(request: Request, env: Env, origin: string | null,
   const casualRequestsRoute = await handleCasualRoundRequests(request, env, origin, method, seg);
   if (casualRequestsRoute) return casualRequestsRoute;
 
-  const roundsRoute = await handleCasualRounds(request, env, origin, method, seg);
+  const roundsRoute = await handleCasualRounds(request, env, origin, method, seg, ctx);
   if (roundsRoute) return roundsRoute;
 
   const shopRoute = await handleClubShop(request, env, origin, method, seg, ctx);

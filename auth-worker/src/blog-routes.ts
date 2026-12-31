@@ -2,6 +2,8 @@
 import { requireAuth } from "./authz.js";
 import { generateAiCompletion } from "./ai-client.js";
 import {
+  buildCasualBlogPrompt,
+  buildCasualHighlights,
   buildEventBlogPrompt,
   buildEventHighlights,
   buildLeagueBlogPrompt,
@@ -10,12 +12,14 @@ import {
   buildMemberScoutingPrompt,
   classifyEventCategory,
   diagnoseMemberPerformance,
+  fallbackCasualArticle,
   fallbackEventArticle,
   fallbackLeagueArticle,
   fallbackMemberScouting,
   parseArticleJson,
   parseScoutingJson,
   type BlogHighlight,
+  type CasualBlogInput,
   type CoachingRecommendation,
   type EventBlogInput,
   type LeagueBlogInput,
@@ -27,6 +31,8 @@ import type { Env } from "./env.js";
 import { json } from "./http.js";
 import { asInt } from "./input.js";
 import { kvRateLimited } from "./kv-rate-limit.js";
+import { recordMemberNotices } from "./member-messages.js";
+import { notifyMembers } from "./member-push.js";
 import {
   cachedPdgaPlayers,
   cachedPdgaPlayerStats,
@@ -61,7 +67,11 @@ const DEFAULT_BACKFILL_BATCH = 5;
 const MAX_BACKFILL_BATCH = 10;
 const DEFAULT_SCOUTING_BATCH = 4;
 const MAX_SCOUTING_BATCH = 8;
-const ALLOWED_CATEGORIES = new Set(["tournament", "league_round", "ryder_cup", "league_recap"]);
+const ALLOWED_CATEGORIES = new Set(["tournament", "league_round", "ryder_cup", "league_recap", "casual_round"]);
+const RECENT_NOTIFY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+const CASUAL_BACKFILL_CAP = 100;
+
+type BlogWaitCtx = { waitUntil?: (promise: Promise<unknown>) => void } | undefined;
 
 type BlogPostRow = {
   id: number;
@@ -70,6 +80,8 @@ type BlogPostRow = {
   category: string;
   event_id: number | null;
   league_id: number | null;
+  round_code: string | null;
+  visibility: string | null;
   published_at: string;
   headline: string;
   dek: string;
@@ -130,6 +142,8 @@ function serializePost(row: BlogPostRow, includeBody = true) {
     category: row.category,
     eventId: row.event_id,
     leagueId: row.league_id,
+    roundCode: row.round_code ?? null,
+    visibility: row.visibility === "card" ? "card" : "public",
     publishedAt: row.published_at,
     headline: row.headline,
     dek: row.dek,
@@ -139,6 +153,76 @@ function serializePost(row: BlogPostRow, includeBody = true) {
     generator: row.generator,
     updatedAt: row.updated_at,
   };
+}
+
+function isRealMemberId(id: unknown): id is string {
+  return typeof id === "string" && id.length > 0 && !id.startsWith("g_") && !id.startsWith("op_");
+}
+
+function parseJsonObjectSafe(raw: unknown): Record<string, unknown> | null {
+  if (!raw) return null;
+  if (typeof raw === "object" && !Array.isArray(raw)) return raw as Record<string, unknown>;
+  if (typeof raw !== "string") return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function resolveCasualVisibility(env: Env, roundCode: string): Promise<"public" | "card"> {
+  try {
+    const row = await env.DB.prepare("SELECT visibility FROM casual_round_sharing WHERE round_code = ?")
+      .bind(roundCode)
+      .first<{ visibility: string | null }>();
+    if (!row || !row.visibility || row.visibility === "public") return "public";
+    return "card";
+  } catch {
+    return "public";
+  }
+}
+
+async function notifyBlogPostPlayers(
+  env: Env,
+  ctx: BlogWaitCtx,
+  input: {
+    slug: string;
+    headline: string;
+    kindLabel: string;
+    courseName?: string | null;
+    candidateMemberIds: readonly unknown[];
+  },
+): Promise<number> {
+  try {
+    const uniqueIds = [...new Set(input.candidateMemberIds.filter(isRealMemberId))].slice(0, 40);
+    if (!uniqueIds.length) return 0;
+    const checks = await Promise.all(
+      uniqueIds.map(async (id) => {
+        const member = await getMember(env.ROSTER, id).catch(() => null);
+        return member && !member.held ? id : null;
+      }),
+    );
+    const activeIds = checks.filter((id): id is string => Boolean(id));
+    if (!activeIds.length) return 0;
+    const where = input.courseName ? ` at ${input.courseName}` : "";
+    await recordMemberNotices(env, activeIds, {
+      kind: "blog",
+      title: input.headline.slice(0, 80),
+      body: `You're featured in a ${input.kindLabel} recap${where}. Tap to read the writeup.`,
+      href: `/gvdg-blog.html#story/${input.slug}`,
+      refKey: `blog:${input.slug}`,
+    }, 40);
+    notifyMembers(ctx, env, activeIds, "announcements", {
+      title: "You're in the Club Blog",
+      body: input.headline.slice(0, 140),
+      url: "/gvdg-members.html#notices",
+      tag: `blog:${input.slug}`,
+    });
+    return activeIds.length;
+  } catch {
+    return 0;
+  }
 }
 
 function serializeScouting(row: ScoutingCacheRow) {
@@ -266,7 +350,7 @@ async function buildEventInput(env: Env, eventId: number): Promise<EventBlogInpu
 export async function generateEventBlogPost(
   env: Env,
   eventId: number,
-  { force = false, useAi = true }: { force?: boolean; useAi?: boolean } = {},
+  { force = false, useAi = true, notify = false, ctx }: { force?: boolean; useAi?: boolean; notify?: boolean; ctx?: BlogWaitCtx } = {},
 ): Promise<{ status: "generated" | "skipped" | "missing"; slug?: string; generator?: string }> {
   const input = await buildEventInput(env, eventId);
   if (!input) return { status: "missing" };
@@ -274,12 +358,10 @@ export async function generateEventBlogPost(
   const category = classifyEventCategory(input.event);
   const sourceHash = await sha256Hex(JSON.stringify({ v: 1, event: input.event, results: input.results, ctps: input.ctps, acePot: input.acePot }));
 
-  if (!force) {
-    const existing = await env.DB.prepare("SELECT source_hash FROM club_blog_posts WHERE slug = ?")
-      .bind(slug)
-      .first<{ source_hash: string }>();
-    if (existing && existing.source_hash === sourceHash) return { status: "skipped", slug };
-  }
+  const existing = await env.DB.prepare("SELECT source_hash FROM club_blog_posts WHERE slug = ?")
+    .bind(slug)
+    .first<{ source_hash: string }>();
+  if (!force && existing && existing.source_hash === sourceHash) return { status: "skipped", slug };
 
   let article = null;
   let generator: "ai" | "template" = "template";
@@ -304,12 +386,13 @@ export async function generateEventBlogPost(
 
   await env.DB.prepare(
     `INSERT INTO club_blog_posts
-      (slug, kind, category, event_id, league_id, published_at, headline, dek, dateline, body, highlights_json, source_hash, generator, model, updated_at)
-     VALUES (?, 'event', ?, ?, ?, ?, ?, ?, 'GREENVILLE, NC', ?, ?, ?, ?, ?, datetime('now'))
+      (slug, kind, category, event_id, league_id, round_code, visibility, published_at, headline, dek, dateline, body, highlights_json, source_hash, generator, model, updated_at)
+     VALUES (?, 'event', ?, ?, ?, NULL, 'public', ?, ?, ?, 'GREENVILLE, NC', ?, ?, ?, ?, ?, datetime('now'))
      ON CONFLICT(slug) DO UPDATE SET
        category = excluded.category,
        event_id = excluded.event_id,
        league_id = excluded.league_id,
+       visibility = 'public',
        published_at = excluded.published_at,
        headline = excluded.headline,
        dek = excluded.dek,
@@ -336,7 +419,153 @@ export async function generateEventBlogPost(
     )
     .run();
 
+  if (notify && !existing) {
+    const resultsRaw = (await db.listResults(env.DB, eventId).catch(() => [])) as Array<Record<string, unknown>>;
+    await notifyBlogPostPlayers(env, ctx, {
+      slug,
+      headline: finalArticle.headline,
+      kindLabel: category === "tournament" ? "tournament" : category === "ryder_cup" ? "Ryder Cup" : "league",
+      courseName: input.event.courseName,
+      candidateMemberIds: resultsRaw.map((r) => r.member_id),
+    });
+  }
+
   return { status: "generated", slug, generator };
+}
+
+export async function generateCasualBlogPost(
+  env: Env,
+  rawRoundCode: string,
+  { force = false, useAi = true, notify = false, ctx }: { force?: boolean; useAi?: boolean; notify?: boolean; ctx?: BlogWaitCtx } = {},
+): Promise<{ status: "generated" | "skipped" | "missing"; slug?: string; generator?: string; visibility?: "public" | "card" }> {
+  const code = String(rawRoundCode || "").trim().toUpperCase();
+  if (!/^[A-Z0-9]{4,12}$/.test(code)) return { status: "missing" };
+  const data = await db.listCasualRoundResults(env.DB, code).catch(() => null);
+  if (!data) return { status: "missing" };
+
+  const round = data.round as Record<string, unknown>;
+  const resultsRaw = Array.isArray(data.results) ? (data.results as Array<Record<string, unknown>>) : [];
+  const scoringConfig = parseJsonObjectSafe(round.scoring_config);
+  if (String(scoringConfig?.scoringStyle || "") === "putting") return { status: "skipped" };
+
+  const hasFinished = resultsRaw.some((r) => r.place != null || (typeof r.match_result === "string" && r.match_result.trim() !== "" && r.match_result !== "null"));
+  if (!resultsRaw.length || !hasFinished) return { status: "skipped" };
+
+  const holesParsed = safeJsonArray<unknown>(typeof round.holes === "string" ? round.holes : null);
+  const visibility = await resolveCasualVisibility(env, code);
+  const slug = `casual-${code.toLowerCase()}`;
+  const publishedAt = normalizeIsoDay(round.started_at || round.finalized_at);
+
+  const results: CasualBlogInput["results"] = resultsRaw.map((r) => {
+    const bd = parseJsonObjectSafe(r.breakdown);
+    return {
+      name: String(r.name || "Player"),
+      member_id: isRealMemberId(r.member_id) ? r.member_id : null,
+      place: r.place == null ? null : Number(r.place),
+      total: r.total == null ? null : Number(r.total),
+      to_par: r.to_par == null ? null : Number(r.to_par),
+      match_result: typeof r.match_result === "string" ? r.match_result : null,
+      breakdown: bd ? {
+        aces: Number(bd.aces) || 0,
+        eagles: Number(bd.eagles) || 0,
+        birdies: Number(bd.birdies) || 0,
+        pars: Number(bd.pars) || 0,
+        bogeys: Number(bd.bogeys) || 0,
+        doubles_plus: Number(bd.doubles_plus) || 0,
+      } : null,
+    };
+  });
+
+  const input: CasualBlogInput = {
+    round: {
+      code,
+      date: publishedAt,
+      courseName: typeof round.course_name === "string" && round.course_name.trim() ? round.course_name.trim() : null,
+      layoutName: typeof round.layout_name === "string" && round.layout_name.trim() ? round.layout_name.trim() : null,
+      groupFormat: typeof scoringConfig?.groupFormat === "string" ? scoringConfig.groupFormat : "singles",
+      scoringStyle: typeof scoringConfig?.scoringStyle === "string" ? scoringConfig.scoringStyle : "stroke",
+      holeCount: holesParsed.length || null,
+    },
+    results,
+  };
+
+  const sourceHash = await sha256Hex(JSON.stringify({ v: 1, input }));
+  const existing = await env.DB.prepare("SELECT source_hash, visibility FROM club_blog_posts WHERE slug = ?")
+    .bind(slug)
+    .first<{ source_hash: string; visibility: string | null }>();
+  if (!force && existing && existing.source_hash === sourceHash) {
+    if (existing.visibility !== visibility) {
+      await env.DB.prepare("UPDATE club_blog_posts SET visibility = ?, updated_at = datetime('now') WHERE slug = ?")
+        .bind(visibility, slug)
+        .run();
+    }
+    return { status: "skipped", slug, visibility };
+  }
+
+  let article = null;
+  let generator: "ai" | "template" = "template";
+  let model: string | null = null;
+  if (useAi) {
+    const completion = await generateAiCompletion(env, buildCasualBlogPrompt(input), {
+      maxTokens: 560,
+      timeoutMs: 14_000,
+      temperature: 0.6,
+      title: "GVDG Sports Desk",
+    });
+    if (completion) {
+      article = parseArticleJson(completion.text);
+      if (article) {
+        generator = "ai";
+        model = completion.model;
+      }
+    }
+  }
+  const finalArticle = article ?? fallbackCasualArticle(input);
+  const highlights = buildCasualHighlights(input);
+
+  await env.DB.prepare(
+    `INSERT INTO club_blog_posts
+      (slug, kind, category, event_id, league_id, round_code, visibility, published_at, headline, dek, dateline, body, highlights_json, source_hash, generator, model, updated_at)
+     VALUES (?, 'casual', 'casual_round', NULL, NULL, ?, ?, ?, ?, ?, 'GREENVILLE, NC', ?, ?, ?, ?, ?, datetime('now'))
+     ON CONFLICT(slug) DO UPDATE SET
+       round_code = excluded.round_code,
+       visibility = excluded.visibility,
+       published_at = excluded.published_at,
+       headline = excluded.headline,
+       dek = excluded.dek,
+       body = excluded.body,
+       highlights_json = excluded.highlights_json,
+       source_hash = excluded.source_hash,
+       generator = excluded.generator,
+       model = excluded.model,
+       updated_at = datetime('now')`,
+  )
+    .bind(
+      slug,
+      code,
+      visibility,
+      publishedAt,
+      finalArticle.headline,
+      finalArticle.dek,
+      finalArticle.body,
+      JSON.stringify(highlights),
+      sourceHash,
+      generator,
+      model,
+    )
+    .run();
+
+  if (notify && !existing) {
+    await notifyBlogPostPlayers(env, ctx, {
+      slug,
+      headline: finalArticle.headline,
+      kindLabel: "casual round",
+      courseName: input.round.courseName,
+      candidateMemberIds: resultsRaw.map((r) => r.member_id),
+    });
+  }
+
+  return { status: "generated", slug, generator, visibility };
 }
 
 export async function generateLeagueBlogPost(
@@ -466,32 +695,74 @@ export async function generateLeagueBlogPost(
 
 export async function backfillMissingBlogPosts(
   env: Env,
-  { batch = DEFAULT_BACKFILL_BATCH, force = false, useAi = true }: { batch?: number; force?: boolean; useAi?: boolean } = {},
+  {
+    batch = DEFAULT_BACKFILL_BATCH,
+    force = false,
+    useAi = true,
+    includeCasual = true,
+    notifyRecentCasual = false,
+    ctx,
+  }: {
+    batch?: number;
+    force?: boolean;
+    useAi?: boolean;
+    includeCasual?: boolean;
+    notifyRecentCasual?: boolean;
+    ctx?: BlogWaitCtx;
+  } = {},
 ): Promise<{ generated: number; skipped: number; remaining: number; total: number; slugs: string[] }> {
   const capped = Math.max(1, Math.min(MAX_BACKFILL_BATCH, Number(batch) || DEFAULT_BACKFILL_BATCH));
-  const [eventsRaw, leaguesRaw, existingRaw] = await Promise.all([
+  const [eventsRaw, leaguesRaw, casualRaw, existingRaw] = await Promise.all([
     env.DB.prepare("SELECT id FROM events WHERE status = 'final' ORDER BY COALESCE(date, created_at) DESC, id DESC").all<{ id: number }>(),
     env.DB.prepare("SELECT id FROM leagues ORDER BY id ASC").all<{ id: number }>(),
+    includeCasual
+      ? env.DB.prepare(
+        `SELECT r.round_code, r.finalized_at
+         FROM casual_rounds r
+         WHERE COALESCE(json_extract(r.scoring_config, '$.scoringStyle'), 'stroke') != 'putting'
+           AND EXISTS (
+             SELECT 1 FROM casual_results cr
+             WHERE cr.casual_round_id = r.id
+               AND (cr.place IS NOT NULL OR (cr.match_result IS NOT NULL AND TRIM(cr.match_result) != '' AND cr.match_result != 'null'))
+           )
+         ORDER BY r.finalized_at DESC, r.id DESC
+         LIMIT ${CASUAL_BACKFILL_CAP}`,
+      ).all<{ round_code: string; finalized_at: string | null }>().catch(() => ({ results: [] }))
+      : Promise.resolve({ results: [] }),
     env.DB.prepare("SELECT slug FROM club_blog_posts").all<{ slug: string }>(),
   ]);
 
   const existingSlugs = new Set((existingRaw.results || []).map((r) => r.slug));
-  const targets: Array<{ kind: "event" | "league"; id: number; slug: string }> = [
+  const targets: Array<{ kind: "event" | "league" | "casual"; id?: number; roundCode?: string; finalizedAt?: string | null; slug: string }> = [
     ...(leaguesRaw.results || []).map((l) => ({ kind: "league" as const, id: Number(l.id), slug: `league-${l.id}` })),
     ...(eventsRaw.results || []).map((e) => ({ kind: "event" as const, id: Number(e.id), slug: `event-${e.id}` })),
+    ...(casualRaw.results || []).map((c) => ({
+      kind: "casual" as const,
+      roundCode: String(c.round_code || "").toUpperCase(),
+      finalizedAt: c.finalized_at ?? null,
+      slug: `casual-${String(c.round_code || "").toLowerCase()}`,
+    })),
   ];
 
   const queue = force ? targets : targets.filter((t) => !existingSlugs.has(t.slug));
   const chunk = queue.slice(0, capped);
+  const now = Date.now();
   let generated = 0;
   let skipped = 0;
   const slugs: string[] = [];
 
   for (const item of chunk) {
     try {
-      const res = item.kind === "league"
-        ? await generateLeagueBlogPost(env, item.id, { force, useAi })
-        : await generateEventBlogPost(env, item.id, { force, useAi });
+      let res: { status: "generated" | "skipped" | "missing"; slug?: string };
+      if (item.kind === "league") {
+        res = await generateLeagueBlogPost(env, item.id!, { force, useAi });
+      } else if (item.kind === "casual") {
+        const finMs = Date.parse(String(item.finalizedAt || "").replace(" ", "T"));
+        const isRecent = notifyRecentCasual && Number.isFinite(finMs) && now - finMs <= RECENT_NOTIFY_WINDOW_MS;
+        res = await generateCasualBlogPost(env, item.roundCode!, { force, useAi, notify: isRecent, ctx });
+      } else {
+        res = await generateEventBlogPost(env, item.id!, { force, useAi });
+      }
       if (res.status === "generated") {
         generated += 1;
         if (res.slug) slugs.push(res.slug);
@@ -847,8 +1118,10 @@ export async function handleBlogRoute(
   const seg = pathname.split("/").filter(Boolean);
   const url = new URL(request.url);
 
-  // GET /blog/posts
+  // GET /blog/posts (guests see public posts; signed-in members also see their own card-only casual round writeups)
   if (seg.length === 2 && seg[1] === "posts") {
+    const claims = await requireAuth(request, env);
+    const viewerId = claims && isRealMemberId(claims.sub) ? claims.sub : null;
     const rawCat = (url.searchParams.get("category") || "").trim();
     const category = ALLOWED_CATEGORIES.has(rawCat) ? rawCat : "";
     const q = (url.searchParams.get("q") || "").trim().slice(0, 80);
@@ -857,8 +1130,17 @@ export async function handleBlogRoute(
     const rawOffset = parseInt(url.searchParams.get("offset") || "0", 10);
     const offset = Number.isFinite(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
 
-    const where: string[] = [];
-    const binds: unknown[] = [];
+    const visClause = viewerId
+      ? `(COALESCE(visibility, 'public') = 'public' OR EXISTS (
+           SELECT 1 FROM casual_rounds r
+           LEFT JOIN casual_results cr ON cr.casual_round_id = r.id
+           WHERE r.round_code = club_blog_posts.round_code COLLATE NOCASE
+             AND (cr.member_id = ? OR r.created_by = ?)
+         ))`
+      : "COALESCE(visibility, 'public') = 'public'";
+    const visBinds: unknown[] = viewerId ? [viewerId, viewerId] : [];
+    const where: string[] = [visClause];
+    const binds: unknown[] = [...visBinds];
     if (category) {
       where.push("category = ?");
       binds.push(category);
@@ -868,15 +1150,16 @@ export async function handleBlogRoute(
       where.push("(lower(headline) LIKE ? OR lower(dek) LIKE ? OR lower(body) LIKE ?)");
       binds.push(like, like, like);
     }
-    const clause = where.length ? `WHERE ${where.join(" AND ")}` : "";
+    const cacheHeaders = viewerId ? PRIVATE_CACHE : PUBLIC_CACHE;
 
     try {
       const [rows, countRows] = await Promise.all([
         env.DB.prepare(
-          `SELECT * FROM club_blog_posts ${clause} ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?`,
+          `SELECT * FROM club_blog_posts WHERE ${where.join(" AND ")} ORDER BY published_at DESC, id DESC LIMIT ? OFFSET ?`,
         ).bind(...binds, limit, offset).all<BlogPostRow>(),
-        env.DB.prepare("SELECT category, COUNT(*) AS cnt FROM club_blog_posts GROUP BY category")
-          .all<{ category: string; cnt: number }>(),
+        env.DB.prepare(
+          `SELECT category, COUNT(*) AS cnt FROM club_blog_posts WHERE ${visClause} GROUP BY category`,
+        ).bind(...visBinds).all<{ category: string; cnt: number }>(),
       ]);
       const counts: Record<string, number> = { all: 0 };
       for (const c of countRows.results || []) {
@@ -886,9 +1169,9 @@ export async function handleBlogRoute(
       return json({
         posts: (rows.results || []).map((row) => serializePost(row, false)),
         counts,
-      }, 200, origin, PUBLIC_CACHE);
+      }, 200, origin, cacheHeaders);
     } catch (error) {
-      if (isMissingTable(error)) return json({ posts: [], counts: { all: 0 } }, 200, origin, PUBLIC_CACHE);
+      if (isMissingTable(error)) return json({ posts: [], counts: { all: 0 } }, 200, origin, cacheHeaders);
       throw error;
     }
   }
@@ -900,9 +1183,71 @@ export async function handleBlogRoute(
     try {
       const row = await env.DB.prepare("SELECT * FROM club_blog_posts WHERE slug = ?").bind(slug).first<BlogPostRow>();
       if (!row) return json({ error: "not_found" }, 404, origin);
-      return json({ post: serializePost(row, true) }, 200, origin, PUBLIC_CACHE);
+      const isPrivate = row.visibility === "card";
+      if (isPrivate) {
+        const claims = await requireAuth(request, env);
+        const viewerId = claims && isRealMemberId(claims.sub) ? claims.sub : null;
+        if (!viewerId || !row.round_code) return json({ error: "not_found" }, 404, origin, PRIVATE_CACHE);
+        const access = await env.DB.prepare(
+          `SELECT 1 AS ok FROM casual_rounds r
+           LEFT JOIN casual_results cr ON cr.casual_round_id = r.id
+           WHERE r.round_code = ? COLLATE NOCASE AND (cr.member_id = ? OR r.created_by = ?)
+           LIMIT 1`,
+        ).bind(row.round_code, viewerId, viewerId).first<{ ok: number }>();
+        if (!access) return json({ error: "not_found" }, 404, origin, PRIVATE_CACHE);
+      }
+      return json({ post: serializePost(row, true) }, 200, origin, isPrivate ? PRIVATE_CACHE : PUBLIC_CACHE);
     } catch (error) {
       if (isMissingTable(error)) return json({ error: "not_found" }, 404, origin);
+      throw error;
+    }
+  }
+
+  // GET /blog/mentions (authenticated member's recent blog writeups mentioning them)
+  if (seg.length === 2 && seg[1] === "mentions") {
+    const claims = await requireAuth(request, env);
+    if (!claims || !isRealMemberId(claims.sub)) return json({ error: "unauthorized" }, 401, origin);
+    const member = await getMember(env.ROSTER, claims.sub);
+    if (!member || member.held) return json({ error: "unauthorized" }, 401, origin);
+    const rawLimit = parseInt(url.searchParams.get("limit") || "5", 10);
+    const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(20, rawLimit)) : 5;
+    try {
+      const [rows, eventIdsRaw, casualCodesRaw] = await Promise.all([
+        env.DB.prepare(
+          `SELECT * FROM club_blog_posts
+           WHERE COALESCE(visibility, 'public') = 'public'
+              OR EXISTS (
+                SELECT 1 FROM casual_rounds r
+                LEFT JOIN casual_results cr ON cr.casual_round_id = r.id
+                WHERE r.round_code = club_blog_posts.round_code COLLATE NOCASE
+                  AND (cr.member_id = ? OR r.created_by = ?)
+              )
+           ORDER BY published_at DESC, id DESC LIMIT 120`,
+        ).bind(member.memberId, member.memberId).all<BlogPostRow>(),
+        env.DB.prepare(
+          "SELECT DISTINCT event_id FROM results WHERE member_id = ?",
+        ).bind(member.memberId).all<{ event_id: number }>(),
+        env.DB.prepare(
+          `SELECT DISTINCT r.round_code FROM casual_rounds r
+           LEFT JOIN casual_results cr ON cr.casual_round_id = r.id
+           WHERE cr.member_id = ? OR r.created_by = ?`,
+        ).bind(member.memberId, member.memberId).all<{ round_code: string }>(),
+      ]);
+      const myEvents = new Set((eventIdsRaw.results || []).map((r) => Number(r.event_id)));
+      const myCasual = new Set((casualCodesRaw.results || []).map((r) => String(r.round_code || "").toUpperCase()));
+      const normName = normalizePersonName(member.name);
+      const posts = (rows.results || []).filter((row) => {
+        if (row.event_id != null && myEvents.has(Number(row.event_id))) return true;
+        if (row.round_code && myCasual.has(String(row.round_code).toUpperCase())) return true;
+        if (normName && normName.length >= 4) {
+          const hay = normalizePersonName(`${row.headline} ${row.dek} ${row.body}`);
+          if (hay.includes(normName)) return true;
+        }
+        return false;
+      }).slice(0, limit).map((row) => serializePost(row, false));
+      return json({ posts }, 200, origin, PRIVATE_CACHE);
+    } catch (error) {
+      if (isMissingTable(error)) return json({ posts: [] }, 200, origin, PRIVATE_CACHE);
       throw error;
     }
   }

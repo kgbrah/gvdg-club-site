@@ -1,5 +1,5 @@
 import React from "react";
-import { Bell, HandHeart, Mail, Tag } from "lucide-react";
+import { Bell, BookOpen, HandHeart, Mail, Tag } from "lucide-react";
 
 import { selectDashboardTab } from "./dashboard-shell.js";
 import { plural } from "./format.js";
@@ -55,18 +55,35 @@ export function InboxHomeAlert() {
       ]),
     ]));
   }
-  if (inbox.unseen > 0) {
+  const blogMentions = inbox.blogMentions || 0;
+  if (blogMentions > 0) {
     alerts.push(h("button", {
       type: "button",
       className: "member-inbox-alert",
-      "data-member-notices-alert": String(inbox.unseen),
+      "data-member-blog-alert": String(blogMentions),
+      onClick: () => selectDashboardTab("notices"),
+      key: "blog-mentions",
+    }, [
+      h(BookOpen, { size: 20, "aria-hidden": true, key: "icon" }),
+      h("span", { className: "member-inbox-alert-copy", key: "copy" }, [
+        h("strong", { key: "title" }, "You're in the Club Blog"),
+        h("small", { key: "detail" }, `${blogMentions} ${plural(blogMentions, "new writeup mentions you", "new writeups mention you")}`),
+      ]),
+    ]));
+  }
+  const otherUnseen = Math.max(0, inbox.unseen - blogMentions);
+  if (otherUnseen > 0) {
+    alerts.push(h("button", {
+      type: "button",
+      className: "member-inbox-alert",
+      "data-member-notices-alert": String(otherUnseen),
       onClick: () => selectDashboardTab("notices"),
       key: "notices",
     }, [
       h(Bell, { size: 20, "aria-hidden": true, key: "icon" }),
       h("span", { className: "member-inbox-alert-copy", key: "copy" }, [
         h("strong", { key: "title" }, "Club updates"),
-        h("small", { key: "detail" }, `${inbox.unseen} ${plural(inbox.unseen, "new notification", "new notifications")}`),
+        h("small", { key: "detail" }, `${otherUnseen} ${plural(otherUnseen, "new notification", "new notifications")}`),
       ]),
     ]));
   }

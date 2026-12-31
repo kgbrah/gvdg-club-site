@@ -878,6 +878,22 @@
         .blog-status.err {
             color: var(--over);
         }
+        .blog-cat-pill.cat-casual_round {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+        .blog-vis-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.16rem 0.5rem;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+        }
         @media (max-width: 480px) {
             .blog-shell {
                 padding: 1.25rem 0.85rem 3rem;
