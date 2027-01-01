@@ -1989,3 +1989,36 @@ body.admin-page .gv-camera button:focus-visible { outline: 3px solid var(--accen
   min-height: 44px;
   white-space: nowrap;
 }
+
+/* Event creation presets, clone picker, and Members quick-filter pills. */
+.admin-preset-strip {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  padding: 0.65rem;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-primary);
+}
+.admin-preset-buttons,
+.admin-member-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.admin-member-filters { margin-bottom: 0.75rem; }
+.admin-preset-btn,
+.admin-filter-pill {
+  min-height: 44px;
+  white-space: nowrap;
+}
+.admin-clone-select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font: inherit;
+}
