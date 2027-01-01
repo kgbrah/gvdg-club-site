@@ -20,6 +20,7 @@ import { PDGA_ATTRIBUTION } from "./pdga-api.js";
 import { handicapCutoffDate, handicapsFromRounds, type HandicapRound } from "./handicap.js";
 import { courseTrafficPayload } from "./course-traffic.js";
 import { parseDivisionCaps, parseDivisionEntryFees } from "./payments.js";
+import { buildClubCalendarIcs, type CalendarEventRow, type CalendarMeetingRow, type CalendarWorkdayRow } from "./club-calendar.js";
 
 const CATALOG_CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -333,6 +334,32 @@ export async function handleClubPublic(
       offset: q.offset,
     };
     return json({ events: await db.listEvents(env.DB, args) }, 200, origin, PUBLIC_SWR_CACHE);
+  }
+  if (method === "GET" && pathname === "/events/calendar.ics") {
+    const [events, workdays, meetings] = await Promise.all([
+      readD1OrFallback(() => db.listEvents(env.DB, { limit: 200 }), () => []),
+      readD1OrFallback(
+        async () => ((await env.DB.prepare(
+          "SELECT id, title, description, location_name, workday_date, start_time, karma_reward, status FROM club_workdays WHERE status IN ('open', 'active') ORDER BY workday_date ASC, id ASC LIMIT 50",
+        ).all<CalendarWorkdayRow>()).results ?? []),
+        () => [] as CalendarWorkdayRow[],
+      ),
+      readD1OrFallback(() => db.listMeetings(env.DB), () => []),
+    ]);
+    const ics = buildClubCalendarIcs({
+      events: (Array.isArray(events) ? events : []) as CalendarEventRow[],
+      workdays: Array.isArray(workdays) ? workdays : [],
+      meetings: (Array.isArray(meetings) ? meetings : []) as CalendarMeetingRow[],
+    });
+    return new Response(ics, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/calendar; charset=utf-8",
+        "Content-Disposition": 'inline; filename="gvdg-club-events.ics"',
+        "Cache-Control": "public, max-age=900, stale-while-revalidate=3600",
+        "Access-Control-Allow-Origin": "*",
+      },
+    });
   }
   if (method === "GET" && seg[0] === "events" && seg.length === 2) {
     const id = asInt(seg[1]);

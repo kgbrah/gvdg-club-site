@@ -50,7 +50,7 @@ self.GVDG_MEMBER_CHUNKS = [
   "members-app/chunks/player-identity-Cy6yUznD-v2.js",
   "members-app/chunks/practice-panels-C8z6xJdU-v2.js",
   "members-app/chunks/refresh-cw-DEY2zQjI-v2.js",
-  "members-app/chunks/registration-panel-0r8fW-ni-v2.js",
+  "members-app/chunks/registration-panel-DyLe1gea-v2.js",
   "members-app/chunks/returned-home-card-BvZExy3P-v2.js",
   "members-app/chunks/scouting-report-card-BR2LkTrG-v2.js",
   "members-app/chunks/search-B7tjCPIw-v2.js",

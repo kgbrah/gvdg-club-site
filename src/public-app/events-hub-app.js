@@ -10,6 +10,7 @@ import { LiveStandings } from "./live-standings.js";
 import { PdgaCredit } from "../shared/pdga-credit.js";
 import { CourseConditionAlert } from "../shared/course-condition-alert.js";
 import { matchEventCourseCondition, useRecentCourseConditions } from "../shared/course-conditions-model.js";
+import { CalendarSubscribeButton } from "../shared/calendar-subscribe-button.js";
 import { publicApiBase } from "./public-api.js";
 
 const h = React.createElement;
@@ -175,8 +176,12 @@ export function EventsLiveNowApp() {
 
 export function EventsScheduleFeedApp() {
   const hub = useEventsHub();
+  const apiBase = publicApiBase();
   return h("section", { "data-react-events-hub": "schedule" }, [
-    h(GroupHeading, { key: "heading", sub: "Disc golf tournaments & league rounds", title: "Events" }),
+    h("div", { className: "events-group-head-row", key: "heading-row" }, [
+      h(GroupHeading, { key: "heading", sub: "Disc golf tournaments & league rounds", title: "Events" }),
+      h(CalendarSubscribeButton, { apiBase, className: "cal-subscribe-btn", key: "subscribe" }),
+    ]),
     h(FeedGrid, { items: hub.feedEvents, key: "feed" }),
     !hub.hasMainContent ? h("p", { className: "events-empty", key: "empty" }, "No tournaments or league rounds are on the schedule right now.") : null,
     // The schedule includes PDGA-sanctioned events: PDGA's attribution.

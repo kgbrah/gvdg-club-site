@@ -1594,3 +1594,35 @@ dialog.blog-share-dialog::backdrop { background: color-mix(in srgb, var(--dark) 
   color: var(--text-secondary);
 }
 .blog-share-status.err { color: var(--site-error, var(--over)); }
+
+/* Subscribable club calendar feed button inside Events heading row (token-only). */
+.events-group-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+.events-group-head-row > .events-group-head {
+  flex: 1 1 14rem;
+  margin-bottom: 0;
+}
+.cal-subscribe-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--site-line, var(--border-color));
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font: 700 0.85rem/1.2 'Archivo', sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cal-subscribe-btn:hover,
+.cal-subscribe-btn:focus-visible {
+  border-color: var(--primary);
+  color: var(--primary);
+}
