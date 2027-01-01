@@ -15,6 +15,9 @@ import { playersMatch } from "./player-identity.js";
 import { isTournament, type TournamentConfig } from "./tournament-routes.js";
 import { createWalletCreditOnce } from "./wallet-idempotency.js";
 import { broadcastClubAnnouncement } from "./club-announcements.js";
+import { kvRateLimited } from "./kv-rate-limit.js";
+import { recordMemberNotices } from "./member-messages.js";
+import { notifyMembers } from "./member-push.js";
 
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];
@@ -247,6 +250,45 @@ export async function handleAdminEvents(
       ace_fee_cents: aceFee, divisions: divs, teams, play_format: fmt, live_scoring_config: liveScoringConfig, notes: asStr(b.notes, 2000),
     });
     return json({ config: row }, 200, origin);
+  }
+  if (seg[3] === "nudge-checkin" && id != null && method === "POST") {
+    const ev = (await db.getEvent(env.DB, id)) as { id?: number; name?: string | null; status?: string | null } | null;
+    if (!ev) return json({ error: "not_found" }, 404, origin);
+    if (ev.status !== "scheduled" && ev.status !== "live") {
+      return json({ error: "event_not_active", message: "Check-in reminders are only available for scheduled or live events." }, 409, origin);
+    }
+    const b = (await readJson(request)) ?? {};
+    const customMessage = asStr(b.message, 160);
+    const regs = (await db.listRegistrations(env.DB, id)) as Array<{ member_id?: string | null; checked_in?: number | null; waitlisted?: number | null }>;
+    const pending = regs.filter((r) => Number(r.checked_in) !== 1 && Number(r.waitlisted) !== 1);
+    const memberIds = [...new Set(
+      pending
+        .map((r) => String(r.member_id || "").trim())
+        .filter((mid) => Boolean(mid) && !mid.startsWith("g_")),
+    )];
+    const skippedGuests = pending.filter((r) => !r.member_id || String(r.member_id).startsWith("g_")).length;
+    if (memberIds.length === 0) {
+      return json({ nudged: 0, skippedGuests }, 200, origin);
+    }
+    if (await kvRateLimited(env, `checkin-nudge:${id}`, 1, 1800)) {
+      return json({ error: "nudge_cooldown", retryAfterSeconds: 1800 }, 429, origin);
+    }
+    const title = `Check in: ${String(ev.name || "Club event").trim()}`.slice(0, 80);
+    const body = (customMessage || "Check-in is open — open the member app to check in before tee-off.").slice(0, 180);
+    const href = `/gvdg-members.html#events?event=${id}`;
+    const bucket = Math.floor(Date.now() / 1_800_000);
+    const refKey = `event-checkin-${id}:${bucket}`;
+    await recordMemberNotices(env, memberIds, { kind: "event", title, body, href, refKey }, 200).catch(() => {});
+    const pushTargets = memberIds.slice(0, 40);
+    for (let i = 0; i < pushTargets.length; i += 20) {
+      notifyMembers(ctx, env, pushTargets.slice(i, i + 20), "announcements", {
+        title,
+        body,
+        url: href,
+        tag: `event-checkin-${id}`,
+      });
+    }
+    return json({ nudged: memberIds.length, skippedGuests }, 200, origin);
   }
   if (seg[3] === "registrations" && id != null) {
     if (method === "GET" && seg[4] == null) return json({ registrations: await db.listRegistrations(env.DB, id) }, 200, origin);

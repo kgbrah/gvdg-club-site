@@ -24,6 +24,7 @@ import { matchEventCourseCondition, useRecentCourseConditions } from "../shared/
 
 const h = React.createElement;
 const AdminTodayQuickTriage = React.lazy(() => import("./today-inbox-triage.js").then((m) => ({ default: m.AdminTodayQuickTriage })));
+const CheckinToolsDialog = React.lazy(() => import("./checkin-tools-dialog.js").then((m) => ({ default: m.CheckinToolsDialog })));
 const EMPTY_STATE = { status: "loading", events: [] };
 const EMPTY_DESK = { eventId: "", players: [], order: [], status: "idle" };
 
@@ -60,6 +61,7 @@ export function MorningDesk({ event }) {
   const [walkupName, setWalkupName] = React.useState("");
   const [walkupDivision, setWalkupDivision] = React.useState("");
   const [walkupBusy, setWalkupBusy] = React.useState(false);
+  const [qrOpen, setQrOpen] = React.useState(false);
   const deskPaidIds = React.useRef(new Set());
   const eventId = event && event.id ? String(event.id) : "";
 
@@ -103,6 +105,7 @@ export function MorningDesk({ event }) {
     : line;
   const summary = deskSummary(desk.players);
   const canStart = summary.ready || !summary.line.length;
+  const uncheckedCount = desk.players.filter((player) => !player.checkedIn).length;
 
   async function submitWalkup(submitEvent) {
     submitEvent.preventDefault();
@@ -168,14 +171,31 @@ export function MorningDesk({ event }) {
   return h("div", { className: "admin-desk", key: "desk" }, [
     h("div", { className: "admin-desk-head", key: "head" }, [
       h("p", { className: "admin-pane-kicker", key: "count" }, !summary.line.length ? "No one on the list yet." : summary.ready ? "Everyone is here." : `${summary.here} here${summary.owe ? ` · ${summary.owe} still owe` : ""}`),
-      h("button", {
-        className: "admin-chip",
-        "data-desk-walkup-toggle": "true",
-        key: "walkup-btn",
-        onClick: () => setWalkupOpen((open) => !open),
-        type: "button",
-      }, walkupOpen ? "Close" : "+ Walk-up"),
+      h("div", { className: "admin-desk-head-actions", key: "actions" }, [
+        h("button", {
+          className: "admin-chip",
+          "data-desk-checkin-qr": "true",
+          key: "qr-btn",
+          onClick: () => setQrOpen(true),
+          type: "button",
+        }, "Check-in QR"),
+        h("button", {
+          className: "admin-chip",
+          "data-desk-walkup-toggle": "true",
+          key: "walkup-btn",
+          onClick: () => setWalkupOpen((open) => !open),
+          type: "button",
+        }, walkupOpen ? "Close" : "+ Walk-up"),
+      ]),
     ]),
+    qrOpen ? h(React.Suspense, { fallback: null, key: `qr-dialog-${eventId}` }, h(CheckinToolsDialog, {
+      eventId,
+      eventName: event?.name || "Club event",
+      key: `qr-${eventId}`,
+      onClose: () => setQrOpen(false),
+      open: qrOpen,
+      uncheckedCount,
+    })) : null,
     walkupOpen ? h("form", { className: "admin-desk-walkup", key: "walkup-form", onSubmit: (e) => { void submitWalkup(e); } }, [
       h("input", {
         "aria-label": "Walk-up player name",

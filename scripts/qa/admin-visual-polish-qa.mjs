@@ -243,6 +243,7 @@ function fixture(path, method, query, authorization, body) {
   if (path === "/me/messages/summary") return { unread: 3, unseen: 1 };
   if (path === "/admin/members/clear-locks") return { cleared: 2, member: { memberId: body.memberId } };
   if (path === "/admin/members/set-tier" || path === "/admin/members/link-held") return { member: { memberId: body.memberId || body.heldId }, carriedOver: path.endsWith("link-held") ? "Matched Sam Lee from the club's sheets: $12.50 store credit came over." : undefined };
+  if (path.endsWith("/nudge-checkin") && method === "POST") return { nudged: 2, skippedGuests: 0 };
   if (path === "/admin/members/lapsed-to-guest") return { moved: 1 };
   if (path === "/admin/members/renew-batch" && method === "POST") {
     const ids = Array.isArray(body?.memberIds) ? body.memberIds : [];
@@ -728,8 +729,20 @@ async function verifyRoutes(variant) {
     await checkIn.getByRole("button", { name: "Add walk-up" }).click();
     assert.equal((await walkupPosted).status(), 200);
     await walkupInput.waitFor({ state: "detached" });
+    await checkIn.locator("[data-desk-checkin-qr='true']").click();
+    const qrDialog = page.locator("[data-admin-checkin-dialog='open']");
+    const qrSvg = qrDialog.locator(".admin-qr-svg");
+    await qrSvg.waitFor({ state: "visible" });
+    const qrBox = await qrSvg.boundingBox();
+    assert.ok(qrBox && qrBox.width >= 120, variant.name + " QR SVG should render at least 120px wide");
+    await fit(page, variant.name + " checkin qr");
+    await qrDialog.locator("[data-admin-checkin-nudge='true']").click();
+    await page.getByRole("dialog", { name: "Send check-in reminder?" }).getByRole("button", { name: "Send reminder" }).click();
+    await qrDialog.getByText("Sent check-in reminder to 2 players.").waitFor();
+    await qrDialog.getByRole("button", { name: "Close check-in QR dialog" }).click();
 
     pane = await route(page, "registration");
+    await pane.locator("[data-admin-export-roster-csv='true']").waitFor({ state: "visible" });
     const fees = pane.getByLabel("Default entry fee ($)", { exact: true });
     await fees.fill("30");
     await pane.locator("[data-admin-sticky-save='true']").waitFor();
