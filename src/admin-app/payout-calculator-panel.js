@@ -1,6 +1,7 @@
 import React from "react";
 import { Calculator, Check, Copy, Download, Send } from "lucide-react";
 
+import { resolveApiBase } from "../shared/api-base.js";
 import { adminConfirm } from "./admin-dialogs.js";
 import { useAdminRegistrationControlsState } from "./registration-controls.js";
 import {
@@ -10,6 +11,7 @@ import {
   indexSentPayouts,
   payoutPlaceIdempotencyKey,
   payoutRowsToCsv,
+  suggestPayoutWinners,
 } from "./payout-calculator.js";
 import { entryFeeForDivision } from "../members-app/registration-utils.js";
 
@@ -58,6 +60,9 @@ export function AdminPayoutCalculatorPanel() {
   const [roundWhole, setRoundWhole] = React.useState(true);
   const [copied, setCopied] = React.useState("");
   const [selectedWinners, setSelectedWinners] = React.useState({});
+  const [touchedKeys, setTouchedKeys] = React.useState({});
+  const [eventResults, setEventResults] = React.useState([]);
+  const [panelOpen, setPanelOpen] = React.useState(false);
   const [localSent, setLocalSent] = React.useState({});
   const [busyKey, setBusyKey] = React.useState("");
   const pendingRef = React.useRef(new Map());
@@ -99,50 +104,93 @@ export function AdminPayoutCalculatorPanel() {
 
   React.useEffect(() => {
     setSelectedWinners({});
+    setTouchedKeys({});
+    setEventResults([]);
     setLocalSent({});
     setBusyKey("");
     pendingRef.current.clear();
   }, [controls.selectedEventId]);
 
-  if (!controls.selectedEventId) return null;
+  React.useEffect(() => {
+    const eventId = controls.selectedEventId;
+    if (!panelOpen || !eventId) return undefined;
+    const base = resolveApiBase({ datasetKeys: ["authBase"] });
+    if (!base) return undefined;
+    const controller = new AbortController();
+    fetch(`${base}/events/${encodeURIComponent(eventId)}/results`, { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setEventResults(Array.isArray(data?.results) ? data.results : []);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setEventResults([]);
+      });
+    return () => controller.abort();
+  }, [controls.selectedEventId, panelOpen]);
 
-  const selectedEvent = controls.events.find((item) => item.id === controls.selectedEventId);
-  const eventName = selectedEvent?.source?.name || selectedEvent?.label || "Event";
-  const cfg = controls.config || {};
-  const sentMap = indexSentPayouts(credits, controls.selectedEventId);
-
-  const counts = new Map();
-  for (const reg of roster.registrations) {
-    if (Number(reg?.waitlisted) === 1) continue;
-    if (paidOnly && Number(reg?.paid_entry) !== 1) continue;
-    const div = String(reg?.division || "Open").trim() || "Open";
-    counts.set(div, (counts.get(div) || 0) + 1);
-  }
-  if (!paidOnly) {
-    for (const player of roster.manualPlayers) {
-      const div = String(player?.division || "Open").trim() || "Open";
-      counts.set(div, (counts.get(div) || 0) + 1);
-    }
-  }
-
+  const rawEventId = controls.selectedEventId;
+  const rawEvents = controls.events;
+  const rawConfig = controls.config;
+  const cfg = rawConfig || {};
   const perPlayerDeductionCents = dollarsToCents(deductionEach);
   const totalAddedCents = dollarsToCents(addedCash);
   const pct = Math.max(10, Math.min(100, Number.parseFloat(payoutPercent) || 40));
 
-  const entries = [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  const totalPlayers = entries.reduce((sum, [, n]) => sum + n, 0);
-  const rows = entries.map(([division, count]) => {
-    const shareAdded = totalPlayers > 0 ? Math.round((totalAddedCents * count) / totalPlayers) : 0;
-    return computeDivisionPayout({
-      division,
-      count,
-      entryFeeCents: entryFeeForDivision(cfg, division),
-      perPlayerDeductionCents,
-      addedCashCents: shareAdded,
-      payoutPercent: pct,
-      roundWholeDollars: roundWhole,
+  const { entries, totalPlayers, rows } = React.useMemo(() => {
+    const counts = new Map();
+    for (const reg of roster.registrations) {
+      if (Number(reg?.waitlisted) === 1) continue;
+      if (paidOnly && Number(reg?.paid_entry) !== 1) continue;
+      const div = String(reg?.division || "Open").trim() || "Open";
+      counts.set(div, (counts.get(div) || 0) + 1);
+    }
+    if (!paidOnly) {
+      for (const player of roster.manualPlayers) {
+        const div = String(player?.division || "Open").trim() || "Open";
+        counts.set(div, (counts.get(div) || 0) + 1);
+      }
+    }
+    const sorted = [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+    const total = sorted.reduce((sum, [, n]) => sum + n, 0);
+    const computed = sorted.map(([division, count]) => {
+      const shareAdded = total > 0 ? Math.round((totalAddedCents * count) / total) : 0;
+      return computeDivisionPayout({
+        division,
+        count,
+        entryFeeCents: entryFeeForDivision(rawConfig || {}, division),
+        perPlayerDeductionCents,
+        addedCashCents: shareAdded,
+        payoutPercent: pct,
+        roundWholeDollars: roundWhole,
+      });
     });
-  });
+    return { entries: sorted, totalPlayers: total, rows: computed };
+  }, [paidOnly, pct, perPlayerDeductionCents, rawConfig, roster.manualPlayers, roster.registrations, roundWhole, totalAddedCents]);
+
+  const suggestions = React.useMemo(() => (
+    suggestPayoutWinners({
+      eventId: rawEventId,
+      rows,
+      registrations: roster.registrations,
+      results: eventResults,
+    })
+  ), [eventResults, rawEventId, roster.registrations, rows]);
+
+  if (!rawEventId) return null;
+
+  const selectedEvent = rawEvents.find((item) => item.id === rawEventId);
+  const eventName = selectedEvent?.source?.name || selectedEvent?.label || "Event";
+  const sentMap = indexSentPayouts(credits, rawEventId);
+  const autoFilledCount = Object.entries(suggestions.winners).filter(([key, memberId]) => (
+    Boolean(memberId) && !sentMap.has(key) && !localSent[key] && !touchedKeys[key] && !(selectedWinners[key] != null)
+  )).length;
+
+  function effectiveWinnerId(idemKey) {
+    if (Object.prototype.hasOwnProperty.call(selectedWinners, idemKey)) return selectedWinners[idemKey];
+    if (touchedKeys[idemKey]) return "";
+    return suggestions.winners[idemKey] || "";
+  }
 
   const totalGross = rows.reduce((sum, r) => sum + r.grossCents, 0);
   const totalNet = rows.reduce((sum, r) => sum + r.netPotCents, 0);
@@ -167,7 +215,7 @@ export function AdminPayoutCalculatorPanel() {
 
   async function sendPayoutCredit(division, place, cents, members) {
     const idemKey = payoutPlaceIdempotencyKey(controls.selectedEventId, division, place);
-    const memberId = selectedWinners[idemKey] || "";
+    const memberId = effectiveWinnerId(idemKey);
     const member = members.find((item) => item.memberId === memberId);
     if (!member || cents <= 0 || busyKey || sentMap.has(idemKey) || localSent[idemKey]) return;
     const confirmed = await adminConfirm({
@@ -191,7 +239,12 @@ export function AdminPayoutCalculatorPanel() {
     }));
   }
 
-  return h("details", { className: "al-section admin-payout-section", "data-admin-payout-calculator": "ready" }, [
+  return h("details", {
+    className: "al-section admin-payout-section",
+    "data-admin-payout-calculator": "ready",
+    onToggle: (event) => setPanelOpen(Boolean(event.currentTarget.open)),
+    open: panelOpen,
+  }, [
     h("summary", { className: "al-h admin-payout-summary", key: "summary" }, [
       h(Calculator, { "aria-hidden": "true", key: "icon", size: 17 }),
       h("span", { key: "label" }, "Division payout calculator"),
@@ -250,6 +303,8 @@ export function AdminPayoutCalculatorPanel() {
       ]),
       rows.length ? h("div", { className: "admin-payout-list", key: "rows" }, [
         h("p", { className: "admin-payout-totals", key: "tot" }, `${totalPlayers} player${totalPlayers === 1 ? "" : "s"} · Gross ${money(totalGross)} · Net purse ${money(totalNet)}`),
+        autoFilledCount > 0 ? h("p", { className: "al-note", "data-payout-autofilled": String(autoFilledCount), key: "autofill", role: "status" },
+          `Auto-filled ${autoFilledCount} winner${autoFilledCount === 1 ? "" : "s"} from event results — confirm each payout before sending.`) : null,
         ...rows.map((row) => {
           const members = eligiblePayoutMembers(roster.registrations, row.division);
           return h("div", { className: "admin-payout-card", "data-payout-division": row.division, key: row.division }, [
@@ -261,7 +316,7 @@ export function AdminPayoutCalculatorPanel() {
               ? h("div", { className: "admin-payout-place-list", key: "places" }, row.places.map((p) => {
                 const idemKey = payoutPlaceIdempotencyKey(controls.selectedEventId, row.division, p.place);
                 const sent = sentMap.get(idemKey) || localSent[idemKey] || null;
-                const winnerId = selectedWinners[idemKey] || "";
+                const winnerId = effectiveWinnerId(idemKey);
                 const isBusy = busyKey === idemKey;
                 return h("div", { className: "admin-payout-place-row", "data-payout-place": String(p.place), key: idemKey }, [
                   h("span", { className: "admin-payout-place", key: "amt" }, `${ordinal(p.place)}: ${money(p.cents)}`),
@@ -279,6 +334,7 @@ export function AdminPayoutCalculatorPanel() {
                           key: "sel",
                           onChange: (event) => {
                             const value = event.target.value;
+                            setTouchedKeys((curr) => ({ ...curr, [idemKey]: true }));
                             setSelectedWinners((curr) => ({ ...curr, [idemKey]: value }));
                           },
                           value: winnerId,

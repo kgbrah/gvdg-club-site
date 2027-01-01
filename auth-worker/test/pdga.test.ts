@@ -6,6 +6,7 @@ import type { Env } from "../src/env.js";
 import { signSession } from "../src/jwt.js";
 import { resetPdgaApiSession } from "../src/pdga-api.js";
 import { PDGA_STATS_VERSION, parsePdgaEventIdInput, statsFromPlayer } from "../src/pdga.js";
+import { recentStatsYears } from "../src/pdga-stats-enrich.js";
 
 // PDGA Developer Program compliance: Worker reads PDGA data ONLY through PDGA's documented REST API
 // (api.pdga.com) and official PDGA Live API (https://www.pdga.com/dev/api/live), never scraping pdga.com HTML pages
@@ -137,7 +138,7 @@ describe("GET /pdga-stats", () => {
   });
 
   it("enriches /pdga-stats with annual REST stats, documented PDGA Live round details, and /api/v1/ throw/putting stats, then serves from temporary cache", async () => {
-    const currentYear = String(new Date().getUTCFullYear());
+    const currentYear = String(recentStatsYears(Date.now())[0]);
     const { env: target, sqlite, calls } = await env(
       { "80024": { pdga_number: "80024", first_name: "Ada", last_name: "Lovelace",
         membership_status: "current", rating: "941", rating_effective_date: "2026-11-11" } },

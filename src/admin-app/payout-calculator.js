@@ -215,3 +215,94 @@ export function indexSentPayouts(payouts, eventId) {
   }
   return sent;
 }
+
+function normalizeNameKey(raw) {
+  return String(raw || "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+/**
+ * Suggest division payout winners from ordered event results, matching strictly to non-guest,
+ * non-waitlisted club members registered in each division.
+ */
+export function suggestPayoutWinners({ eventId, rows, registrations, results }) {
+  const safeRows = Array.isArray(rows) ? rows : [];
+  const safeRegs = Array.isArray(registrations) ? registrations : [];
+  const safeResults = Array.isArray(results) ? results : [];
+  if (!safeRows.length || !safeRegs.length || !safeResults.length) {
+    return { winners: {}, matchedCount: 0 };
+  }
+
+  const eligibleByDiv = new Map();
+  const memberToDiv = new Map();
+  const nameToDivMember = new Map();
+  for (const row of safeRows) {
+    const divKey = String(row?.division || "Open").trim().toLowerCase() || "open";
+    const members = eligiblePayoutMembers(safeRegs, row?.division);
+    const idSet = new Set();
+    const byName = new Map();
+    for (const m of members) {
+      idSet.add(m.memberId);
+      if (!memberToDiv.has(m.memberId)) memberToDiv.set(m.memberId, divKey);
+      const nk = normalizeNameKey(m.name);
+      if (nk && !byName.has(nk)) byName.set(nk, m.memberId);
+      if (nk && !nameToDivMember.has(nk)) nameToDivMember.set(nk, { divKey, memberId: m.memberId });
+    }
+    eligibleByDiv.set(divKey, { idSet, byName });
+  }
+
+  const ordered = [...safeResults].sort((a, b) => {
+    const pa = Number.isFinite(Number(a?.place)) ? Number(a.place) : Number.MAX_SAFE_INTEGER;
+    const pb = Number.isFinite(Number(b?.place)) ? Number(b.place) : Number.MAX_SAFE_INTEGER;
+    if (pa !== pb) return pa - pb;
+    const ta = Number.isFinite(Number(a?.total)) ? Number(a.total) : Number.MAX_SAFE_INTEGER;
+    const tb = Number.isFinite(Number(b?.total)) ? Number(b.total) : Number.MAX_SAFE_INTEGER;
+    return ta - tb;
+  });
+
+  const rankedByDiv = new Map();
+  const seenByDiv = new Map();
+  for (const res of ordered) {
+    const explicitDiv = String(res?.division || "").trim().toLowerCase();
+    const rawId = String(res?.member_id || "").trim();
+    const nk = normalizeNameKey(res?.name);
+
+    let divKey = explicitDiv && eligibleByDiv.has(explicitDiv) ? explicitDiv : "";
+    let memberId = "";
+
+    if (divKey) {
+      const bucket = eligibleByDiv.get(divKey);
+      if (rawId && bucket.idSet.has(rawId)) memberId = rawId;
+      else if (nk && bucket.byName.has(nk)) memberId = bucket.byName.get(nk);
+    } else if (rawId && memberToDiv.has(rawId)) {
+      divKey = memberToDiv.get(rawId);
+      memberId = rawId;
+    } else if (nk && nameToDivMember.has(nk)) {
+      const match = nameToDivMember.get(nk);
+      divKey = match.divKey;
+      memberId = match.memberId;
+    }
+
+    if (!divKey || !memberId) continue;
+    if (!seenByDiv.has(divKey)) seenByDiv.set(divKey, new Set());
+    if (!rankedByDiv.has(divKey)) rankedByDiv.set(divKey, []);
+    const seen = seenByDiv.get(divKey);
+    if (seen.has(memberId)) continue;
+    seen.add(memberId);
+    rankedByDiv.get(divKey).push(memberId);
+  }
+
+  const winners = {};
+  let matchedCount = 0;
+  for (const row of safeRows) {
+    const divKey = String(row?.division || "Open").trim().toLowerCase() || "open";
+    const ranked = rankedByDiv.get(divKey) || [];
+    for (const p of Array.isArray(row?.places) ? row.places : []) {
+      const candidate = ranked[Number(p.place) - 1];
+      if (!candidate) continue;
+      const idemKey = payoutPlaceIdempotencyKey(eventId, row.division, p.place);
+      winners[idemKey] = candidate;
+      matchedCount++;
+    }
+  }
+  return { winners, matchedCount };
+}

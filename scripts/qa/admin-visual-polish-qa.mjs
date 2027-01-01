@@ -201,6 +201,7 @@ function fixture(path, method, query, authorization, body) {
   // A real long live name: course pickers size to their longest option and overflowed phones (live drive, 2026-11-17).
   if (path === "/courses") return { courses: [course, { id: 8, name: "All-Terrain Disc Golf Course at Carolina Adventure World", location: "Winnsboro, SC", udisc_course_id: "24" }] };
   if (/^\/events\/\d+$/.test(path)) return { event: events.find((event) => path.endsWith("/" + event.id)) };
+  if (path === "/events/42/results") return { results: [{ place: 1, member_id: "m_jordan", name: "Jordan Reyes", total: 50, to_par: -4 }] };
   if (path.endsWith("/live")) return { status: path.includes("/40/") ? "final" : "live", holes, players: eventPlayers, standings, conflicts: [], missing: [], courseName: course.name, rev: 1 };
   if (path.endsWith("/registration")) return { config: { play_format: "singles", entry_fee_cents: 2500, registration_open: true, divisions: ["MA1", "MA2"] } };
   if (path.endsWith("/registrations")) return { registrations: [{ ...registration, checked_in: checkedIn, paid_entry: checkedIn }] };
@@ -719,9 +720,12 @@ async function verifyRoutes(variant) {
     assert.ok(requested.some((call) => call.path === "/admin/events/42/config" && call.body?.entry_fee_cents === 3000 && call.body?.division_entry_fees?.MPO === 4500));
     await shot(page, "registration-fees-" + variant.name);
     const calc = pane.locator("[data-admin-payout-calculator='ready']");
+    const resultsLoaded = page.waitForResponse((response) => response.url().endsWith("/events/42/results") && response.request().method() === "GET");
     await calc.locator("summary").click();
+    assert.equal((await resultsLoaded).status(), 200);
     const idemKey = "payout:42:ma2:place-1";
-    await calc.locator(`[data-payout-winner='${idemKey}']`).selectOption("m_jordan");
+    await calc.locator("[data-payout-autofilled='1']").waitFor();
+    assert.equal(await calc.locator(`[data-payout-winner='${idemKey}']`).inputValue(), "m_jordan");
     await fit(page, variant.name + " payout calculator");
     await calc.locator(`[data-payout-send='${idemKey}']`).click();
     const payoutDialog = page.getByRole("dialog", { name: /Send \$30\.00 store credit\?/ });
