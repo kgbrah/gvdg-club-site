@@ -587,9 +587,31 @@ export function AdminMembershipApplications() {
   ));
 }
 
+export function filterMembersList(members, { query = "", filter = "all" } = {}) {
+  const list = Array.isArray(members) ? members : [];
+  const byChip = filter === "all"
+    ? list
+    : list.filter((member) => {
+      if (filter === "admin") return member.tier === "admin" || member.isAdmin === true;
+      if (filter === "guest") return member.tier === "guest";
+      if (filter === "lapsed") return member.lapsed === true && member.tier === "member";
+      if (filter === "held") return member.held === true;
+      if (filter === "no-pin") return member.mustChangePin === true && !member.held;
+      if (filter === "member") return member.tier === "member" && !member.lapsed && !member.held;
+      return true;
+    });
+  const needle = String(query || "").trim().toLowerCase();
+  if (!needle) return byChip;
+  return byChip.filter((member) => (
+    [member.name, member.email, member.pdgaNo, member.udisc, member.tier, member.held ? "held" : "", member.lapsed ? "lapsed" : ""]
+      .some((field) => field && field.toLowerCase().includes(needle))
+  ));
+}
+
 export function AdminMembersList() {
   const [state, setState] = React.useState(() => normalizeState(EMPTY_STATE));
   const [query, setQuery] = React.useState("");
+  const [filter, setFilter] = React.useState("all");
 
   React.useEffect(() => {
     function update(event) {
@@ -597,6 +619,7 @@ export function AdminMembersList() {
     }
     function onSearchRequest(event) {
       const next = event.detail && typeof event.detail.query === "string" ? event.detail.query : "";
+      setFilter("all");
       setQuery(next);
     }
     window.addEventListener("gvdg:admin-members-list", update);
@@ -620,12 +643,19 @@ export function AdminMembersList() {
   const adminCount = view.members.filter((member) => member.isAdmin).length;
   const lapsed = view.members.filter((member) => member.lapsed && member.tier === "member").length;
   const held = view.members.filter((member) => member.held).length;
-  const needle = query.trim().toLowerCase();
-  const visibleMembers = needle
-    ? view.members.filter((member) =>
-      [member.name, member.email, member.pdgaNo, member.udisc, member.tier, member.held ? "held" : "", member.lapsed ? "lapsed" : ""]
-        .some((field) => field && field.toLowerCase().includes(needle)))
-    : view.members;
+  const noPin = view.members.filter((member) => member.mustChangePin && !member.held).length;
+  const guests = view.members.filter((member) => member.tier === "guest").length;
+  const activeMembers = view.members.filter((member) => member.tier === "member" && !member.lapsed && !member.held).length;
+  const filterChips = [
+    { key: "all", label: "All", count: view.members.length },
+    { key: "member", label: "Active", count: activeMembers },
+    { key: "lapsed", label: "Lapsed", count: lapsed },
+    { key: "held", label: "Held", count: held },
+    { key: "no-pin", label: "PIN not set", count: noPin },
+    { key: "guest", label: "Guests", count: guests },
+    { key: "admin", label: "Admins", count: adminCount },
+  ].filter((chip) => chip.key === "all" || chip.count > 0);
+  const visibleMembers = filterMembersList(view.members, { query, filter });
   async function moveLapsed() {
     const confirmed = await adminConfirm({
       title: `Move ${lapsed} lapsed ${lapsed === 1 ? "member" : "members"} to Guest?`,
@@ -635,7 +665,7 @@ export function AdminMembersList() {
     if (confirmed) dispatchRequest("gvdg:admin-members-lapsed-to-guest-request", {});
   }
   return h("div", { "data-react-admin-members-list": "ready" }, [
-    h("div", { className: "admin-form", key: "search", style: { marginBottom: "0.75rem" } }, [
+    h("div", { className: "admin-form", key: "search", style: { marginBottom: "0.5rem" } }, [
       h("label", { htmlFor: "adminMembersSearch", key: "l" }, "Find a member"),
       h("input", {
         autoCapitalize: "none",
@@ -649,6 +679,17 @@ export function AdminMembersList() {
         value: query,
       }),
     ]),
+    h("div", { "aria-label": "Filter members", className: "admin-member-filters", key: "filters", role: "group" }, filterChips.map((chip) => {
+      const active = filter === chip.key;
+      return h("button", {
+        "aria-pressed": active ? "true" : "false",
+        className: `admin-chip admin-filter-pill${active ? " on" : ""}`,
+        "data-member-filter": chip.key,
+        key: chip.key,
+        onClick: () => setFilter(chip.key),
+        type: "button",
+      }, `${chip.label} (${chip.count})`);
+    })),
     lapsed ? h("button", { className: "admin-btn secondary", "data-admin-lapsed-to-guest": lapsed, key: "lapsed", onClick: () => { void moveLapsed(); }, type: "button" },
       `Move ${lapsed} lapsed ${lapsed === 1 ? "member" : "members"} to Guest`) : null,
     held ? h("p", { className: "al-note", key: "held" }, `${held} held ${held === 1 ? "account" : "accounts"} from the club's sheets: they carry over when that player signs up, or link one to a member already here.`) : null,

@@ -756,6 +756,12 @@ async function verifyRoutes(variant) {
     await pane.locator("[data-admin-event-wrapup='ready']").waitFor();
     await fit(page, variant.name + " event wrap-up");
 
+    pane = await route(page, "create");
+    await pane.locator("[data-admin-event-presets='ready']").waitFor();
+    await pane.locator("[data-event-preset='pdga_tournament']").click();
+    await pane.locator("[data-admin-event-pdga='on']").waitFor();
+    await fit(page, variant.name + " event presets");
+
     pane = await route(page, "members");
     // The top bar's envelope and bell: the member app's counts, opening Messages there.
     const mail = page.locator("[data-admin-header='messages']");
@@ -799,6 +805,9 @@ async function verifyRoutes(variant) {
 
     // Account tiers: lapsed members to Guest in one go, a tier picker per person, and linking a held account.
     const members = pane.locator("[data-react-admin-members-list='ready']");
+    await members.locator("[data-member-filter='lapsed']").click();
+    await members.locator("[data-admin-member-id='m_casey']").waitFor();
+    await members.locator("[data-member-filter='all']").click();
     await members.locator("[data-member-tier='guest']").getByText(/Drew Visitor - drewv - guest/).waitFor();
     await members.getByRole("button", { name: "Move 1 lapsed member to Guest" }).click();
     await page.getByRole("dialog", { name: "Move 1 lapsed member to Guest?" }).getByRole("button", { name: "Move to Guest" }).click();

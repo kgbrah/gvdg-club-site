@@ -10,6 +10,7 @@ import {
   PRIMARY_COURSE_ROW_KEY,
   repeatSavePayload,
 } from "./event-form-model.js";
+import { buildCloneDraft, buildPresetDraft, EVENT_PRESETS, sanitizeClonedConfig } from "./event-presets.js";
 import { adminRequest } from "./admin-api.js";
 import { publishAdminMessageState } from "./admin-shell-state.js";
 import { PdgaCredit, PdgaLink, pdgaEventHref } from "../shared/pdga-credit.js";
@@ -174,10 +175,14 @@ export function AdminEventForm() {
   const [busy, setBusy] = React.useState(false);
   const [savedEvents, setSavedEvents] = React.useState([]);
   const [timesOpen, setTimesOpen] = React.useState(false);
+  const [cloneNote, setCloneNote] = React.useState("");
   const currentRequest = React.useRef("");
   const requestCounter = React.useRef(0);
   const rowCounter = React.useRef(0);
   const nameInput = React.useRef(null);
+  const cloneSourceIdRef = React.useRef(null);
+  const savedEventsRef = React.useRef([]);
+  React.useLayoutEffect(() => { savedEventsRef.current = savedEvents; }, [savedEvents]);
 
   /** Fill the name and date from PDGA's event: empty ones on lookup, or both when asked. */
   function usePdgaEvent(info, replace) {
@@ -197,7 +202,44 @@ export function AdminEventForm() {
     setLayoutChoice("");
     setQuickLayout({ defaultPar: "3", holeCount: "18", name: "" });
     setTimesOpen(false);
+    setCloneNote("");
+    cloneSourceIdRef.current = null;
     setBusy(false);
+  }
+
+  function applyClone(source) {
+    const draft = buildCloneDraft(source, clubToday(new Date()));
+    if (!draft) return;
+    setEditingEvent(null);
+    setPdga(NO_PDGA);
+    setForm(draft.form);
+    setCourseRows(draft.courseRows);
+    setLayoutChoice(draft.courseRows[0]?.layoutId ?? "");
+    setTimesOpen(false);
+    cloneSourceIdRef.current = draft.sourceEventId || null;
+    setCloneNote(`Cloned from "${source.name || "past event"}". Divisions, fees, and caps copy over after saving.`);
+    draft.courseRows.forEach((row) => {
+      if (row.courseId) loadLayouts(row.courseId, row.layoutId);
+    });
+  }
+
+  function applyPreset(presetKey) {
+    const { patch, openPdga } = buildPresetDraft(presetKey, clubToday(new Date()), leagues);
+    setEditingEvent(null);
+    cloneSourceIdRef.current = null;
+    setCloneNote("");
+    setForm((current) => ({ ...current, ...patch }));
+    setPdga(openPdga ? { ...NO_PDGA, on: true } : NO_PDGA);
+    window.requestAnimationFrame(() => {
+      if (openPdga) {
+        const pdgaEl = document.getElementById("aePdgaEvent");
+        if (pdgaEl && typeof pdgaEl.focus === "function") {
+          pdgaEl.focus();
+          return;
+        }
+      }
+      nameInput.current?.focus();
+    });
   }
 
   function loadLayouts(courseId, selectedLayoutId = "") {
@@ -260,13 +302,54 @@ export function AdminEventForm() {
               publishAdminMessageState({ text: "Event saved, but linking the PDGA event failed.", ok: false });
             });
         }
+        const cloneSourceId = cloneSourceIdRef.current;
+        if (detail.eventId != null && cloneSourceId) {
+          cloneSourceIdRef.current = null;
+          adminRequest(`/events/${encodeURIComponent(cloneSourceId)}/registration`)
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+              if (!data?.config) return null;
+              return adminRequest(`/admin/events/${encodeURIComponent(detail.eventId)}/config`, {
+                method: "PUT",
+                body: sanitizeClonedConfig(data.config),
+              });
+            })
+            .then((putRes) => {
+              if (putRes && putRes.ok) {
+                publishAdminMessageState({ text: "Event created with copied divisions, fees, and caps.", ok: true });
+              }
+            })
+            .catch(() => {
+              publishAdminMessageState({ text: "Event created, but copying settings failed.", ok: false });
+            });
+        }
         currentRequest.current = "";
         resetForm();
       }
     }
+    function cloneRequested(event) {
+      const detail = event.detail && typeof event.detail === "object" ? event.detail : {};
+      const source = detail.event || savedEventsRef.current.find((item) => String(item.id) === String(detail.eventId || ""));
+      if (!source) return;
+      const draft = buildCloneDraft(source, clubToday(new Date()));
+      if (!draft) return;
+      setEditingEvent(null);
+      setPdga(NO_PDGA);
+      setForm(draft.form);
+      setCourseRows(draft.courseRows);
+      setLayoutChoice(draft.courseRows[0]?.layoutId ?? "");
+      setTimesOpen(false);
+      cloneSourceIdRef.current = draft.sourceEventId || null;
+      setCloneNote(`Cloned from "${source.name || "past event"}". Divisions, fees, and caps copy over after saving.`);
+      draft.courseRows.forEach((row) => {
+        if (row.courseId) dispatchRequest("gvdg:admin-event-form-layouts-load-request", { courseId: row.courseId, selectedLayoutId: row.layoutId });
+      });
+    }
     function edit(event) {
       const source = event.detail && event.detail.event;
       if (!source) return;
+      cloneSourceIdRef.current = null;
+      setCloneNote("");
       const linked = source.pdga_event_id != null ? Number(source.pdga_event_id) : null;
       setPdga({ ...NO_PDGA, on: linked != null, number: linked != null ? String(linked) : "", initial: linked });
       const rows = courseRowsFromEvent(source);
@@ -287,10 +370,12 @@ export function AdminEventForm() {
     window.addEventListener("gvdg:admin-event-save-result", finish);
     window.addEventListener("gvdg:admin-event-form-edit", edit);
     window.addEventListener("gvdg:admin-event-form-reset", resetForm);
+    window.addEventListener("gvdg:admin-event-clone-request", cloneRequested);
     return () => {
       window.removeEventListener("gvdg:admin-event-save-result", finish);
       window.removeEventListener("gvdg:admin-event-form-edit", edit);
       window.removeEventListener("gvdg:admin-event-form-reset", resetForm);
+      window.removeEventListener("gvdg:admin-event-clone-request", cloneRequested);
     };
   }, []);
 
@@ -476,6 +561,35 @@ export function AdminEventForm() {
 
   return h("div", { className: "admin-surface admin-event-editor", "data-react-admin-event-form": editingEvent ? "edit" : "create" }, [
     h("p", { className: "admin-form-note", id: "aeModeNote", key: "note" }, note),
+    !editingEvent ? h("div", { className: "admin-preset-strip", "data-admin-event-presets": "ready", key: "presets" }, [
+      h("div", { className: "admin-preset-buttons", key: "btns" }, EVENT_PRESETS.map((preset) => (
+        h("button", {
+          className: "admin-chip admin-preset-btn",
+          "data-event-preset": preset.key,
+          key: preset.key,
+          onClick: () => applyPreset(preset.key),
+          type: "button",
+        }, preset.label)
+      ))),
+      savedEvents.length ? h("select", {
+        "aria-label": "Clone past event",
+        className: "admin-clone-select",
+        "data-event-clone-select": "true",
+        key: "clone",
+        onChange: (event) => {
+          const pick = savedEvents.find((item) => String(item.id) === event.target.value);
+          if (pick) applyClone(pick);
+          event.target.value = "";
+        },
+        value: "",
+      }, [
+        h("option", { key: "blank", value: "" }, "Clone past event…"),
+        ...savedEvents.slice(0, 25).map((item) => (
+          h("option", { key: String(item.id), value: String(item.id) }, `${item.name || "Event"}${item.date ? ` (${item.date})` : ""}`)
+        )),
+      ]) : null,
+      cloneNote ? h("p", { className: "al-note", key: "clone-note", role: "status" }, cloneNote) : null,
+    ]) : null,
     repeatSource ? h("button", {
       className: "admin-btn secondary",
       key: "repeat",
