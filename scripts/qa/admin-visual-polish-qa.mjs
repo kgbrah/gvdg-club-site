@@ -81,6 +81,7 @@ const requested = [];
 let fixtureMode = "";
 let orderStatus = "submitted";
 let checkedIn = false;
+let manualPlayers = [];
 let eventPayouts = [];
 let leagueChallengeOpen = true;
 let reviewPending = true;
@@ -200,7 +201,10 @@ function fixture(path, method, query, authorization, body) {
   }
   // A real long live name: course pickers size to their longest option and overflowed phones (live drive, 2026-11-17).
   if (path === "/courses") return { courses: [course, { id: 8, name: "All-Terrain Disc Golf Course at Carolina Adventure World", location: "Winnsboro, SC", udisc_course_id: "24" }] };
-  if (/^\/events\/\d+$/.test(path)) return { event: events.find((event) => path.endsWith("/" + event.id)) };
+  if (/^\/events\/\d+$/.test(path)) {
+    const ev = events.find((event) => path.endsWith("/" + event.id));
+    return { event: ev ? { ...ev, players: ev.id === 42 ? manualPlayers : [] } : null };
+  }
   if (path === "/events/42/results") return { results: [{ place: 1, member_id: "m_jordan", name: "Jordan Reyes", total: 50, to_par: -4 }] };
   if (path.endsWith("/live")) return { status: path.includes("/40/") ? "final" : "live", holes, players: eventPlayers, standings, conflicts: [], missing: [], courseName: course.name, rev: 1 };
   if (path.endsWith("/registration")) return { config: { play_format: "singles", entry_fee_cents: 2500, registration_open: true, divisions: ["MA1", "MA2"] } };
@@ -210,7 +214,13 @@ function fixture(path, method, query, authorization, body) {
     return { ok: true };
   }
   if (path === "/admin/events/42/players" && method === "POST") {
-    return { ok: true, player: { id: 99, name: body.name, division: body.division || null } };
+    const player = { id: 99 + manualPlayers.length, name: body.name, division: body.division || null };
+    manualPlayers = [...manualPlayers, player];
+    return { ok: true, player };
+  }
+  if (path === "/admin/blog/backfill" && method === "POST") {
+    const eid = query.get("event_id") || "40";
+    return { generated: 1, skipped: 0, remaining: 0, total: 1, slug: `event-${eid}`, slugs: [`event-${eid}`] };
   }
   if (path === "/admin/events/42/store-credit" && method === "GET") return { payouts: eventPayouts };
   if (path === "/admin/events/42/store-credit" && method === "POST") {
@@ -620,6 +630,7 @@ async function verifyRoutes(variant) {
   orderStatus = "submitted";
   reviewPending = true;
   checkedIn = false;
+  manualPlayers = [];
   eventPayouts = [];
   liveRounds = freshLiveRounds();
   workdays = freshWorkdays();
@@ -729,6 +740,7 @@ async function verifyRoutes(variant) {
     await checkIn.getByRole("button", { name: "Add walk-up" }).click();
     assert.equal((await walkupPosted).status(), 200);
     await walkupInput.waitFor({ state: "detached" });
+    await checkIn.locator("[data-desk-walkup-id]").filter({ hasText: "Sam Walkup" }).waitFor();
     await checkIn.locator("[data-desk-checkin-qr='true']").click();
     const qrDialog = page.locator("[data-admin-checkin-dialog='open']");
     const qrSvg = qrDialog.locator(".admin-qr-svg");
@@ -774,14 +786,39 @@ async function verifyRoutes(variant) {
     await fit(page, variant.name + " payout credit sent");
 
     pane = await route(page, "results");
-    await pane.locator("[data-admin-event-wrapup='ready']").waitFor();
+    const wrapup = pane.locator("[data-admin-event-wrapup='ready']");
+    await wrapup.waitFor();
     await fit(page, variant.name + " event wrap-up");
+    const recapPosted = page.waitForResponse((response) => response.url().includes("/admin/blog/backfill?event_id=40") && response.request().method() === "POST");
+    await wrapup.locator("[data-wrapup-generate-recap='true']").click();
+    assert.equal((await recapPosted).status(), 200);
+    await wrapup.locator("[data-wrapup-recap-link='event-40']").waitFor();
+    await wrapup.locator("[data-wrapup-clone='true']").click();
+    const clonedName = page.locator("#aeName");
+    await clonedName.waitFor();
+    assert.ok((await clonedName.inputValue()).includes("October Club Championship"), variant.name + " clone must preserve drafted event name");
 
     pane = await route(page, "create");
     await pane.locator("[data-admin-event-presets='ready']").waitFor();
     await pane.locator("[data-event-preset='pdga_tournament']").click();
     await pane.locator("[data-admin-event-pdga='on']").waitFor();
     await fit(page, variant.name + " event presets");
+
+    // Omnibox wallet jump selects the chosen member directly in #waMemberId.
+    const omniboxInput = page.locator(".app-tool-finder input[type='search']").first();
+    await omniboxInput.click();
+    await omniboxInput.fill("wallet Jordan");
+    const walletJump = page.locator(".app-tool-results button[data-tool-kind='member']").filter({ hasText: "Jordan Reyes" }).first();
+    await walletJump.waitFor();
+    await walletJump.click();
+    const waMemberInput = page.locator("#waMemberId");
+    await waMemberInput.waitFor();
+    assert.equal(await waMemberInput.inputValue(), "m_jordan", variant.name + " omnibox wallet jump should populate #waMemberId");
+    const jumpedBalances = page.locator("[data-admin-wallet-balances='ready']");
+    await jumpedBalances.waitFor();
+    const jumpedSearch = jumpedBalances.getByLabel("Find a member's balance");
+    assert.equal(await jumpedSearch.inputValue(), "Jordan Reyes", variant.name + " omnibox wallet jump should filter balances to Jordan Reyes");
+    await jumpedSearch.fill("");
 
     pane = await route(page, "members");
     // The top bar's envelope and bell: the member app's counts, opening Messages there.

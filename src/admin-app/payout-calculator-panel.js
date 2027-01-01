@@ -69,6 +69,11 @@ export function AdminPayoutCalculatorPanel() {
   const [batchStatus, setBatchStatus] = React.useState("");
   const [batchBusy, setBatchBusy] = React.useState(false);
   const pendingRef = React.useRef(new Map());
+  const copiedTimerRef = React.useRef(0);
+
+  React.useEffect(() => () => {
+    window.clearTimeout(copiedTimerRef.current);
+  }, []);
 
   React.useEffect(() => {
     function onRoster(event) {
@@ -219,7 +224,8 @@ export function AdminPayoutCalculatorPanel() {
     try {
       await navigator.clipboard.writeText(text);
       setCopied("Copied payout breakdown.");
-      window.setTimeout(() => setCopied(""), 2500);
+      window.clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = window.setTimeout(() => setCopied(""), 2500);
     } catch {
       setCopied("Clipboard blocked — use Download CSV.");
     }
@@ -396,7 +402,7 @@ export function AdminPayoutCalculatorPanel() {
                         h("select", {
                           "aria-label": `${row.division} ${ordinal(p.place)} place winner`,
                           "data-payout-winner": idemKey,
-                          disabled: isBusy,
+                          disabled: isBusy || batchBusy,
                           key: "sel",
                           onChange: (event) => {
                             const value = event.target.value;
@@ -411,7 +417,7 @@ export function AdminPayoutCalculatorPanel() {
                         h("button", {
                           className: "admin-btn secondary admin-payout-send-btn",
                           "data-payout-send": idemKey,
-                          disabled: !winnerId || Boolean(busyKey),
+                          disabled: !winnerId || Boolean(busyKey) || batchBusy,
                           key: "btn",
                           onClick: () => { void sendPayoutCredit(row.division, p.place, p.cents, members); },
                           type: "button",

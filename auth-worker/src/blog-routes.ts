@@ -1379,10 +1379,27 @@ export async function handleAdminBlogRoute(
   if (method !== "POST") return json({ error: "method_not_allowed" }, 405, origin);
   const url = new URL(request.url);
 
-  // POST /admin/blog/backfill?batch=5&force=0
+  // POST /admin/blog/backfill?batch=5&force=0 (or ?event_id=<id> for targeted single-event recap)
   if (seg.length === 3 && seg[2] === "backfill") {
-    const batch = asInt(url.searchParams.get("batch")) ?? DEFAULT_BACKFILL_BATCH;
     const force = url.searchParams.get("force") === "1" || url.searchParams.get("force") === "true";
+    const rawEventId = url.searchParams.get("event_id");
+    if (rawEventId != null && rawEventId.trim() !== "") {
+      const eventId = asInt(rawEventId);
+      if (eventId == null || eventId <= 0) return json({ error: "invalid_event_id" }, 400, origin);
+      const res = await generateEventBlogPost(env, eventId, { force, useAi: true });
+      if (res.status === "missing") {
+        return json({ error: "event_not_final", generated: 0, skipped: 0, remaining: 0, total: 0, slug: null, slugs: [] }, 404, origin);
+      }
+      return json({
+        generated: res.status === "generated" ? 1 : 0,
+        skipped: res.status === "skipped" ? 1 : 0,
+        remaining: 0,
+        total: 1,
+        slug: res.slug ?? null,
+        slugs: res.slug && res.status === "generated" ? [res.slug] : [],
+      }, 200, origin);
+    }
+    const batch = asInt(url.searchParams.get("batch")) ?? DEFAULT_BACKFILL_BATCH;
     const result = await backfillMissingBlogPosts(env, { batch, force, useAi: true });
     return json(result, 200, origin);
   }

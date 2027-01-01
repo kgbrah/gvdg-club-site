@@ -139,6 +139,7 @@ export function AdminNavigation() {
   const [members, setMembers] = React.useState([]);
   const [orders, setOrders] = React.useState([]);
   const membersFetchedRef = React.useRef(false);
+  const ordersFetchedRef = React.useRef(false);
 
   React.useEffect(() => {
     const update = (event) => setRoute(event.detail || currentAdminRoute());
@@ -162,15 +163,25 @@ export function AdminNavigation() {
   }, []);
 
   const ensureOmniboxMembers = React.useCallback(() => {
-    if (membersFetchedRef.current || members.length) return;
-    membersFetchedRef.current = true;
-    adminRequest("/admin/members")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (Array.isArray(data?.members)) setMembers(data.members);
-      })
-      .catch(() => { membersFetchedRef.current = false; });
-  }, [members.length]);
+    if (!membersFetchedRef.current && !members.length) {
+      membersFetchedRef.current = true;
+      adminRequest("/admin/members")
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (Array.isArray(data?.members)) setMembers(data.members);
+        })
+        .catch(() => { membersFetchedRef.current = false; });
+    }
+    if (!ordersFetchedRef.current && !orders.length) {
+      ordersFetchedRef.current = true;
+      adminRequest("/admin/orders")
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (Array.isArray(data?.orders)) setOrders(data.orders);
+        })
+        .catch(() => { ordersFetchedRef.current = false; });
+    }
+  }, [members.length, orders.length]);
 
   const extraResults = React.useCallback((q) => (
     searchAdminEntities(q, { events, members, orders, isAdmin: true })
@@ -179,6 +190,13 @@ export function AdminNavigation() {
   const onSelectExtra = React.useCallback((item) => {
     if (!item) return;
     if (item.kind === "member") {
+      if (item.targetTab === "wallets") {
+        requestAdminTab("wallets", { memberId: item.memberId });
+        window.dispatchEvent(new CustomEvent("gvdg:admin-wallet-member", {
+          detail: { memberId: item.memberId },
+        }));
+        return;
+      }
       requestAdminTab(item.targetTab || "members");
       window.dispatchEvent(new CustomEvent("gvdg:admin-members-search-request", {
         detail: { query: item.name, memberId: item.memberId },

@@ -26,7 +26,7 @@ const h = React.createElement;
 const AdminTodayQuickTriage = React.lazy(() => import("./today-inbox-triage.js").then((m) => ({ default: m.AdminTodayQuickTriage })));
 const CheckinToolsDialog = React.lazy(() => import("./checkin-tools-dialog.js").then((m) => ({ default: m.CheckinToolsDialog })));
 const EMPTY_STATE = { status: "loading", events: [] };
-const EMPTY_DESK = { eventId: "", players: [], order: [], status: "idle" };
+const EMPTY_DESK = { eventId: "", players: [], walkups: [], order: [], status: "idle" };
 
 function dispatchRequest(name, detail = {}) {
   window.dispatchEvent(new CustomEvent(name, { detail }));
@@ -75,9 +75,11 @@ export function MorningDesk({ event }) {
       const detail = message.detail && typeof message.detail === "object" ? message.detail : EMPTY_DESK;
       if (String(detail.eventId || "") !== eventId) return;
       const players = Array.isArray(detail.players) ? detail.players : [];
+      const walkups = Array.isArray(detail.walkups) ? detail.walkups : [];
       setDesk((current) => ({
         eventId,
         players,
+        walkups,
         order: holdDeskOrder(players, current.eventId === eventId ? current.order : []),
         status: detail.status === "loading" || detail.status === "error" ? detail.status : "ready",
       }));
@@ -103,7 +105,12 @@ export function MorningDesk({ event }) {
   const visibleLine = needle
     ? line.filter((player) => String(player?.name || "").toLowerCase().includes(needle))
     : line;
+  const visibleWalkups = needle
+    ? desk.walkups.filter((player) => String(player?.name || "").toLowerCase().includes(needle))
+    : desk.walkups;
   const summary = deskSummary(desk.players);
+  const totalHere = summary.here + desk.walkups.length;
+  const totalCount = summary.line.length + desk.walkups.length;
   const canStart = summary.ready || !summary.line.length;
   const uncheckedCount = desk.players.filter((player) => !player.checkedIn).length;
 
@@ -122,9 +129,15 @@ export function MorningDesk({ event }) {
         setWalkupDivision("");
         setWalkupOpen(false);
         publishAdminMessageState({ text: `Added walk-up ${name}`, ok: true });
-        dispatchRequest("gvdg:admin-desk-request", { eventId });
+        dispatchRequest("gvdg:admin-desk-request", { eventId, quiet: true, refreshRoster: true });
       } else {
-        publishAdminMessageState({ text: "Couldn't add walk-up player.", ok: false });
+        const err = await response.json().catch(() => ({}));
+        const message = err?.error === "already_registered"
+          ? "That player is already on this event."
+          : err?.error === "scoring_started"
+            ? (err.message || "Live scoring already started — add players on the scorecard instead.")
+            : "Couldn't add walk-up player.";
+        publishAdminMessageState({ text: message, ok: false });
       }
     } catch {
       publishAdminMessageState({ text: "Couldn't add walk-up player.", ok: false });
@@ -170,7 +183,7 @@ export function MorningDesk({ event }) {
   }
   return h("div", { className: "admin-desk", key: "desk" }, [
     h("div", { className: "admin-desk-head", key: "head" }, [
-      h("p", { className: "admin-pane-kicker", key: "count" }, !summary.line.length ? "No one on the list yet." : summary.ready ? "Everyone is here." : `${summary.here} here${summary.owe ? ` · ${summary.owe} still owe` : ""}`),
+      h("p", { className: "admin-pane-kicker", key: "count" }, !totalCount ? "No one on the list yet." : (summary.waiting === 0 && totalCount > 0) ? "Everyone is here." : `${totalHere} here${summary.owe ? ` · ${summary.owe} still owe` : ""}`),
       h("div", { className: "admin-desk-head-actions", key: "actions" }, [
         h("button", {
           className: "admin-chip",
@@ -219,7 +232,7 @@ export function MorningDesk({ event }) {
       }),
       h("button", { className: "admin-btn", disabled: walkupBusy || !walkupName.trim(), key: "save", type: "submit" }, walkupBusy ? "Adding…" : "Add walk-up"),
     ]) : null,
-    line.length >= 6 ? h("div", { className: "admin-desk-tools", key: "filter" }, [
+    line.length + desk.walkups.length >= 6 ? h("div", { className: "admin-desk-tools", key: "filter" }, [
       h("input", {
         "aria-label": "Filter check-in line",
         key: "input",
@@ -230,7 +243,15 @@ export function MorningDesk({ event }) {
       }),
     ]) : null,
     ...visibleLine.map((player) => h(DeskLine, { key: player.id || player.name, onTap: tap, player })),
-    needle && !visibleLine.length ? h("p", { className: "dash-note", key: "no-match", role: "status" }, "No players match that filter.") : null,
+    ...visibleWalkups.map((walkup, idx) => h("div", {
+      className: "admin-desk-line in",
+      "data-desk-walkup-id": walkup.id != null ? String(walkup.id) : `w-${idx}`,
+      key: `walkup-${walkup.id ?? idx}`,
+    }, [
+      h("span", { key: "name" }, walkup.name),
+      h("span", { key: "note" }, walkup.division ? `Walk-up · ${walkup.division}` : "Walk-up"),
+    ])),
+    needle && !visibleLine.length && !visibleWalkups.length ? h("p", { className: "dash-note", key: "no-match", role: "status" }, "No players match that filter.") : null,
     canStart && event.status !== "live" ? h("button", {
       className: "admin-btn",
       key: "score",

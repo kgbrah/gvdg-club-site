@@ -155,17 +155,28 @@ export function installRegistrationController({
   async function adminLoadDesk(eventId, quiet) {
     const id = Number(eventId);
     if (!id) return;
-    if (!quiet) window.dispatchEvent(new CustomEvent('gvdg:admin-desk', { detail: { eventId: String(id), status: 'loading', players: [] } }));
+    if (!quiet) window.dispatchEvent(new CustomEvent('gvdg:admin-desk', { detail: { eventId: String(id), status: 'loading', players: [], walkups: [] } }));
     let regs = [];
+    let walkups = [];
     let ok = true;
-    try {
-      const r = await adminApi('/admin/events/' + id + '/registrations');
-      if (!r.ok) throw new Error('desk_failed');
-      regs = (await r.json()).registrations || [];
-    } catch (e) { ok = false; }
+    const [regsData, eventData] = await Promise.all([
+      adminApi('/admin/events/' + id + '/registrations').then(async (r) => {
+        if (!r.ok) throw new Error('desk_failed');
+        return (await r.json()).registrations || [];
+      }).catch(() => { ok = false; return []; }),
+      api('/events/' + id).then(async (r) => {
+        if (!r.ok) return [];
+        return ((await r.json()).event || {}).players || [];
+      }).catch(() => []),
+    ]);
+    regs = regsData;
+    walkups = Array.isArray(eventData)
+      ? eventData.map((row) => ({ id: row.id, name: row.name || 'Player', division: row.division || '' }))
+      : [];
     window.dispatchEvent(new CustomEvent('gvdg:admin-desk', { detail: {
       eventId: String(id),
       players: regs.map((row) => ({ checkedIn: Boolean(row.checked_in), id: row.id, name: row.name || 'Player', paid: Boolean(row.paid_entry) })),
+      walkups,
       status: ok ? 'ready' : 'error',
     } }));
   }
@@ -494,7 +505,12 @@ export function installRegistrationController({
     await rgSelectEventFromReact(next);
   });
   window.addEventListener('gvdg:admin-desk-request', async (event) => {
-    await adminLoadDesk(event.detail && event.detail.eventId);
+    const detail = event.detail || {};
+    const id = Number(detail.eventId);
+    await adminLoadDesk(id, Boolean(detail.quiet));
+    if (detail.refreshRoster && id && Number(rgEventId) === id) {
+      rgLoadRoster({ quiet: true });
+    }
   });
   window.addEventListener('gvdg:admin-desk-tap-request', async (event) => {
     const detail = event.detail || {};
