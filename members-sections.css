@@ -1279,7 +1279,7 @@
                 .member-account-icon { flex-shrink: 0; color: var(--member-muted); }
                 .member-account-chevron { margin-left: auto; flex-shrink: 0; color: var(--member-muted); }
                 .member-account-copy { min-width: 0; flex: 1 1 auto; display: grid; gap: .12rem; overflow-wrap: normal; word-break: normal; }
-                .member-account-copy strong, .member-home-tags h3 {
+                .member-account-copy strong, .member-home-tags h3, .member-home-tags h4 {
                     color: var(--text-primary);
                     font: 750 .9rem/1.2 Archivo, system-ui, sans-serif;
                     letter-spacing: -.014em;
@@ -1316,6 +1316,44 @@
                 .member-account-action:hover, .player-home .player-job-link:hover { border-color: var(--text-primary); }
                 .member-account-action:disabled { cursor: progress; opacity: .78; }
                 .member-home-tags { margin: 0; }
+                .bag-tag-home-heading {
+                    margin: 0;
+                    font: inherit;
+                }
+                .bag-tag-home-toggle {
+                    cursor: pointer;
+                }
+                .bag-tag-home-chevron {
+                    transition: transform 0.18s ease;
+                }
+                .bag-tag-home-toggle[aria-expanded="true"] .bag-tag-home-chevron {
+                    transform: rotate(180deg);
+                }
+                .bag-tag-home-badge {
+                    flex: 0 0 auto;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    min-width: 1.35rem;
+                    height: 1.35rem;
+                    padding: 0 0.4rem;
+                    border-radius: 999px;
+                    background: var(--primary-strong);
+                    color: white;
+                    font: 700 0.72rem/1 Archivo, system-ui, sans-serif;
+                    font-variant-numeric: tabular-nums;
+                }
+                .bag-tag-home-body {
+                    border-top: 1px solid var(--member-line);
+                }
+                .bag-tag-home-body > .member-home-tags:first-child,
+                .bag-tag-home-body > .member-tag-detail:first-child,
+                .bag-tag-home-body > .member-account-row:first-child {
+                    border-top: 0;
+                }
+                .bag-tag-home-body > .member-account-row {
+                    border-top: 1px solid var(--member-line);
+                }
                 .member-tag-detail { padding: .6rem .82rem; border-top: 1px solid var(--member-line); }
                 .member-tag-form { display: grid; gap: .45rem; }
                 .member-tag-form label { display: grid; gap: .2rem; }

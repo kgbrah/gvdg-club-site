@@ -1,8 +1,9 @@
 import React from "react";
 import { KarmaChip, karmaSuffix, useKarmaDirectory } from "../shared/karma.js";
-import { Tag } from "lucide-react";
+import { ChevronDown, ChevronRight, Tag } from "lucide-react";
 
 import { request } from "./api.js";
+import { selectDashboardTab } from "./dashboard-shell.js";
 import { memberConfirm } from "./member-dialogs.js";
 import { BagTagLeagueOrder } from "./club-leagues.js";
 
@@ -249,7 +250,7 @@ function LeagueSection({ token, compact, entry, onChanged, primary }) {
     h("div", { className: "bag-tag-home-row member-list-row" + (compact ? " member-account-row" : ""), key: "head" }, [
       compact ? h(Tag, { className: "member-account-icon", size: 20, "aria-hidden": true, key: "icon" }) : null,
       h("div", { className: compact ? "member-account-copy" : "member-list-copy", key: "copy" }, [
-        h("h3", { className: compact ? undefined : "member-list-name", key: "title" }, league.name || "Bag tag league"),
+        h(compact ? "h4" : "h3", { className: compact ? undefined : "member-list-name", key: "title" }, league.name || "Bag tag league"),
         h("p", { className: "player-card-meta" + (compact ? "" : " member-list-meta"), key: "note" },
           mine ? `Your tag #${mine.tagNumber}` + (compact ? "" : ". Lower number is better.") : "Bag tag league"),
       ]),
@@ -279,6 +280,8 @@ export function BagTagPanel({ token, compact = false }) {
   const [board, setBoard] = React.useState(null);
   const [message, setMessage] = React.useState("");
   const [busy, setBusy] = React.useState(false);
+  const [open, setOpen] = React.useState(false);
+  const bodyId = React.useId();
 
   const load = React.useCallback(async () => {
     if (!token) return;
@@ -328,6 +331,140 @@ export function BagTagPanel({ token, compact = false }) {
   }
 
   const requested = Boolean(board.request && board.request.createdAt);
+
+  if (compact && (mine || leagues.length > 0)) {
+    const clubIncoming = challenges.filter((c) => mine && c.defenderId === mine.memberId).length;
+    const clubOutgoing = challenges.filter((c) => mine && c.challengerId === mine.memberId).length;
+    let leagueIncoming = 0;
+    let leagueOutgoing = 0;
+    let leagueClosed = 0;
+    for (const entry of leagues) {
+      const entryChallenges = Array.isArray(entry.challenges) ? entry.challenges : [];
+      const entryMyId = entry.mine && entry.mine.memberId;
+      if (entryMyId) {
+        leagueIncoming += entryChallenges.filter((c) => c.defenderId === entryMyId).length;
+        leagueOutgoing += entryChallenges.filter((c) => c.challengerId === entryMyId).length;
+      }
+      leagueClosed += Array.isArray(entry.closed) ? entry.closed.length : 0;
+    }
+    const totalIncoming = clubIncoming + leagueIncoming;
+    const totalOutgoing = clubOutgoing + leagueOutgoing;
+    const title = mine
+      ? `Bag tag #${mine.tagNumber}`
+      : (leagues.length === 1 ? (leagues[0].league?.name || "Bag tag league") : "Bag tags");
+    const tagSummary = mine && leagues.length
+      ? leagues.slice(0, 2).map((e) => (e.mine ? `${e.league?.name || "League"} #${e.mine.tagNumber}` : (e.league?.name || ""))).filter(Boolean).join(" · ")
+      : mine
+        ? "Club tag series"
+        : leagues.length === 1 && leagues[0].mine
+          ? `Your tag #${leagues[0].mine.tagNumber}`
+          : `${leagues.length} bag tag leagues`;
+    const statusSuffix = totalIncoming > 0
+      ? `${totalIncoming} incoming challenge${totalIncoming === 1 ? "" : "s"}`
+      : totalOutgoing > 0
+        ? `${totalOutgoing} challenge${totalOutgoing === 1 ? "" : "s"} waiting`
+        : leagueClosed > 0
+          ? "Challenge update"
+          : "Challenges";
+    const subtitle = [tagSummary, statusSuffix].filter(Boolean).join(" · ");
+
+    return h("section", {
+      className: "bag-tag-home member-home-tags bag-tag-home-collapsible",
+      "data-bag-tag-home-open": open ? "true" : "false",
+      "data-react-bag-tags": "ready",
+    }, [
+      h("h3", { className: "bag-tag-home-heading", key: "heading" }, h("button", {
+        "aria-controls": bodyId,
+        "aria-expanded": open ? "true" : "false",
+        className: "member-account-row member-account-link bag-tag-home-toggle",
+        "data-bag-tag-home-toggle": "true",
+        onClick: () => setOpen((value) => !value),
+        type: "button",
+      }, [
+        h(Tag, { className: "member-account-icon", size: 20, "aria-hidden": true, key: "icon" }),
+        h("span", { className: "member-account-copy", key: "copy" }, [
+          h("strong", { key: "title" }, title),
+          h("small", { key: "subtitle" }, subtitle),
+        ]),
+        totalIncoming > 0 ? h("span", {
+          "aria-hidden": "true",
+          className: "bag-tag-home-badge",
+          key: "badge",
+        }, String(totalIncoming)) : null,
+        h(ChevronDown, {
+          "aria-hidden": "true",
+          className: "member-account-chevron bag-tag-home-chevron",
+          key: "arrow",
+          size: 18,
+        }),
+      ])),
+      open ? h("div", { className: "bag-tag-home-body", id: bodyId, key: "body" }, [
+        hasClub && !mine ? h("div", { className: "bag-tag-home-row member-list-row member-account-row", key: "club-request" }, [
+          h("div", { className: "member-account-copy", key: "copy" }, [
+            h("h4", { key: "title" }, "Club bag tags"),
+            h("p", { className: "player-card-meta", key: "note" }, requested ? "Request sent" : `${board.series.name} is active.`),
+          ]),
+          !requested ? h("button", {
+            className: "member-account-action member-list-action",
+            disabled: busy,
+            key: "request",
+            onClick: requestTag,
+            type: "button",
+            "aria-label": "Request a tag",
+          }, busy ? "Requesting…" : "Request tag") : null,
+        ]) : null,
+        hasClub ? h(ChallengeArea, {
+          challenges,
+          closed: [],
+          holders,
+          key: "club-area",
+          leagueId: null,
+          leagueName: "",
+          mine,
+          onChanged: load,
+          part: leagues.length ? "cards" : undefined,
+          showForm: !leagues.length,
+          token,
+        }) : null,
+        ...leagues.map((entry) => h(LeagueSection, {
+          compact: true,
+          entry,
+          key: "league-" + entry.league.id,
+          onChanged: load,
+          primary: false,
+          token,
+        })),
+        hasClub && leagues.length ? h(ChallengeArea, {
+          challenges,
+          closed: [],
+          holders,
+          key: "club-form",
+          leagueId: null,
+          leagueName: "",
+          mine,
+          onChanged: load,
+          part: "form",
+          showForm: true,
+          token,
+        }) : null,
+        message ? h("p", { role: "status", className: "player-card-meta member-tag-detail", key: "message" }, message) : null,
+        h(BagTagLeagueOrder, { compact: true, key: "imported", skipIds }),
+        h("button", {
+          className: "member-account-row member-account-link",
+          key: "full-ladder",
+          onClick: () => selectDashboardTab("tags"),
+          type: "button",
+        }, [
+          h("span", { "aria-hidden": "true", className: "member-account-spacer", key: "spacer" }),
+          h("span", { className: "member-account-copy", key: "copy" }, [
+            h("strong", { key: "label" }, "Full ladder & history"),
+            h("small", { key: "hint" }, "View standings, rules, and recent moves"),
+          ]),
+          h(ChevronRight, { className: "member-account-chevron", size: 18, "aria-hidden": true, key: "arrow" }),
+        ]),
+      ]) : null,
+    ]);
+  }
 
   const clubSection = hasClub ? h("section", { className: "bag-tag-home" + (compact ? " member-home-tags" : ""), "data-react-bag-tags": "ready", key: "club" }, [
     h("div", { className: "bag-tag-home-row member-list-row" + (compact ? " member-account-row" : ""), key: "head" }, [

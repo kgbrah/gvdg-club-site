@@ -6,7 +6,7 @@ self.GVDG_MEMBER_CHUNKS = [
   "members-app/chunks/auth-gate-CjlCKRe2-v2.js",
   "members-app/chunks/auth-secondary-forms-CImZ5L-L-v2.js",
   "members-app/chunks/autocomplete-DXI3C8Lx-v2.js",
-  "members-app/chunks/bag-tag-panel-SwxBxG4d-v2.js",
+  "members-app/chunks/bag-tag-panel-ifgAX5OQ-v2.js",
   "members-app/chunks/blog-mentions-card-M0EyEve0-v2.js",
   "members-app/chunks/board-panel-Cr_UiKFy-v2.js",
   "members-app/chunks/camera-Cwhpmhrv-v2.js",
