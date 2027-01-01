@@ -306,3 +306,38 @@ export function suggestPayoutWinners({ eventId, rows, registrations, results }) 
   }
   return { winners, matchedCount };
 }
+
+/** Collect all unsent, eligible division/place payouts ready for sequential batch dispatch. */
+export function collectPendingPayouts({ eventId, rows, registrations, sentMap, localSent, getWinnerId }) {
+  const safeRows = Array.isArray(rows) ? rows : [];
+  const safeRegs = Array.isArray(registrations) ? registrations : [];
+  const sent = sentMap instanceof Map ? sentMap : new Map();
+  const local = localSent && typeof localSent === "object" ? localSent : {};
+  const resolveWinner = typeof getWinnerId === "function" ? getWinnerId : () => "";
+
+  const items = [];
+  let totalCents = 0;
+  for (const row of safeRows) {
+    const members = eligiblePayoutMembers(safeRegs, row?.division);
+    const byId = new Map(members.map((m) => [m.memberId, m]));
+    for (const p of Array.isArray(row?.places) ? row.places : []) {
+      const cents = Math.round(Number(p?.cents) || 0);
+      if (cents <= 0) continue;
+      const idemKey = payoutPlaceIdempotencyKey(eventId, row.division, p.place);
+      if (sent.has(idemKey) || Object.prototype.hasOwnProperty.call(local, idemKey)) continue;
+      const memberId = String(resolveWinner(idemKey) || "").trim();
+      const member = byId.get(memberId);
+      if (!member) continue;
+      items.push({
+        idemKey,
+        division: row.division,
+        place: p.place,
+        cents,
+        memberId: member.memberId,
+        memberName: member.name,
+      });
+      totalCents += cents;
+    }
+  }
+  return { items, totalCents };
+}

@@ -431,6 +431,11 @@ function SettingsForm({ state }) {
 
   const busy = Boolean(pendingRequest);
   const disabled = busy || state.configStatus === "loading";
+  const isDirty = isSameEvent && draftState.dirty;
+
+  function resetDraft() {
+    setDraftState({ eventId: state.selectedEventId, dirty: false, form: formFromConfig(state.config) });
+  }
 
   return h("div", { className: "al-section", "data-react-admin-registration-settings": state.configStatus }, [
     h("h4", { className: "al-h", key: "title" }, "Registration settings"),
@@ -481,6 +486,18 @@ function SettingsForm({ state }) {
         }) : null,
       ]),
       h("button", { className: "admin-btn", disabled: busy, key: "submit", style: { marginTop: "0.5rem" }, type: "submit" }, busy ? "Saving…" : "Save settings"),
+      isDirty ? h("div", {
+        className: "admin-sticky-save",
+        "data-admin-sticky-save": "true",
+        key: "sticky-save",
+        role: "status",
+      }, [
+        h("span", { className: "admin-sticky-save-label", key: "label" }, "Unsaved registration settings"),
+        h("div", { className: "admin-sticky-save-actions", key: "actions" }, [
+          h("button", { className: "admin-btn secondary", disabled: busy, key: "reset", onClick: resetDraft, type: "button" }, "Reset"),
+          h("button", { className: "admin-btn", disabled: busy, key: "save", type: "submit" }, busy ? "Saving…" : "Save changes"),
+        ]),
+      ]) : null,
     ]),
   ]);
 }

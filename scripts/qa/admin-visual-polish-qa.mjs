@@ -710,6 +710,7 @@ async function verifyRoutes(variant) {
     pane = await route(page, "registration");
     const fees = pane.getByLabel("Default entry fee ($)", { exact: true });
     await fees.fill("30");
+    await pane.locator("[data-admin-sticky-save='true']").waitFor();
     await pane.getByLabel("Divisions", { exact: true }).selectOption("MPO");
     await pane.getByRole("button", { name: "Add", exact: true }).click();
     await pane.locator("[data-division-fee-input='MPO']").fill("45");
@@ -717,6 +718,7 @@ async function verifyRoutes(variant) {
     const saved = page.waitForResponse((response) => response.url().endsWith("/config") && response.request().method() === "PUT");
     await pane.getByRole("button", { name: "Save settings" }).click();
     assert.equal((await saved).status(), 200);
+    await pane.locator("[data-admin-sticky-save='true']").waitFor({ state: "detached" });
     assert.ok(requested.some((call) => call.path === "/admin/events/42/config" && call.body?.entry_fee_cents === 3000 && call.body?.division_entry_fees?.MPO === 4500));
     await shot(page, "registration-fees-" + variant.name);
     const calc = pane.locator("[data-admin-payout-calculator='ready']");
@@ -735,6 +737,10 @@ async function verifyRoutes(variant) {
     await calc.locator(`[data-payout-sent='${idemKey}']`).waitFor();
     assert.ok(requested.some((call) => call.path === "/admin/events/42/store-credit" && call.body?.member_id === "m_jordan" && call.body?.amount_cents === 3000 && call.body?.idempotency_key === idemKey));
     await fit(page, variant.name + " payout credit sent");
+
+    pane = await route(page, "results");
+    await pane.locator("[data-admin-event-wrapup='ready']").waitFor();
+    await fit(page, variant.name + " event wrap-up");
 
     pane = await route(page, "members");
     // The top bar's envelope and bell: the member app's counts, opening Messages there.

@@ -1762,3 +1762,96 @@ body.admin-page .gv-camera button:focus-visible { outline: 3px solid var(--accen
   font-size: 0.8rem;
   font-weight: 600;
 }
+
+/* Collapsible secondary registration drawers, lifecycle rail, sticky save bar, and wrap-up card. */
+.admin-reg-drawer > summary {
+  list-style: none;
+  cursor: pointer;
+  min-height: 44px;
+  padding-right: 0.35rem;
+}
+.admin-reg-drawer > summary::-webkit-details-marker { display: none; }
+.admin-reg-drawer > summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  margin-left: auto;
+  margin-right: 0.2rem;
+  border: solid var(--text-secondary);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  transition: transform 0.16s ease;
+}
+.admin-reg-drawer[open] > summary::after { transform: rotate(225deg); }
+.admin-reg-drawer-body { margin-top: 0.65rem; }
+
+.admin-lifecycle-rail .admin-chip { gap: 0.3rem; padding-inline: 0.45rem; }
+.admin-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  font-size: 0.68rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+@media (max-width: 360px) {
+  .admin-lifecycle-rail .admin-chip { gap: 0.22rem; padding-inline: 0.28rem; font-size: 0.8rem; }
+  .admin-step-num { width: 1rem; height: 1rem; font-size: 0.64rem; }
+}
+
+.admin-sticky-save {
+  position: sticky;
+  bottom: calc(4.9rem + env(safe-area-inset-bottom));
+  z-index: 25;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  margin-top: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-secondary);
+  box-shadow: 0 10px 28px var(--card-shadow);
+}
+@media (min-width: 901px) {
+  .admin-sticky-save { bottom: 1rem; }
+}
+.admin-sticky-save-label {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.admin-sticky-save-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.admin-sticky-save-actions .admin-btn { min-height: 44px; }
+
+.admin-wrapup-card {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0.75rem 0;
+}
+.admin-wrapup-head { display: grid; gap: 0.2rem; }
+.admin-wrapup-head .al-h,
+.admin-wrapup-head .al-note { margin: 0; }
+.admin-wrapup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.admin-wrapup-actions .admin-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  text-decoration: none;
+}

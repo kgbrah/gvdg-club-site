@@ -137,8 +137,9 @@ mountLazyTab("create", [
     "gvdg:admin-event-save-result",
     "gvdg:admin-event-form-edit",
     "gvdg:admin-event-form-reset",
+    "gvdg:admin-event-clone-request",
   ],
-  wakeEvents: ["gvdg:admin-event-form-edit"],
+  wakeEvents: ["gvdg:admin-event-form-edit", "gvdg:admin-event-clone-request"],
 });
 
 mountLazyPane("adminDonationsReactApp", "donations", () => import("./donations-panel.js").then((m) => m.AdminDonationsPanel));
