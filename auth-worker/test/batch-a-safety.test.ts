@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index.js";
 import type { Env } from "../src/env.js";
 import { putMember } from "../src/roster.js";
+import { easternCalendarYear } from "../src/membership-year.js";
 import { hashPin } from "../src/crypto.js";
 import { signSession } from "../src/jwt.js";
 import { reverseStoreOrder } from "../src/order-reversal.js";
@@ -64,9 +65,10 @@ async function makeFullDb() {
 async function setupEnv(extra: Record<string, unknown> = {}) {
   const db = await makeFullDb();
   const roster = makeKV();
-  await putMember(roster as never, { memberId: "m_admin", name: "Admin", pdgaNo: "1", pinHash: await hashPin("4821"), mustChangePin: false, isAdmin: true });
-  await putMember(roster as never, { memberId: "m_p1", name: "Player One", pdgaNo: "1001", pinHash: await hashPin("4821"), mustChangePin: false });
-  await putMember(roster as never, { memberId: "m_p2", name: "Player Two", pdgaNo: "1002", pinHash: await hashPin("4821"), mustChangePin: false });
+  const currentYear = easternCalendarYear();
+  await putMember(roster as never, { memberId: "m_admin", name: "Admin", pdgaNo: "1", pinHash: await hashPin("4821"), mustChangePin: false, isAdmin: true, memberThroughYear: currentYear });
+  await putMember(roster as never, { memberId: "m_p1", name: "Player One", pdgaNo: "1001", pinHash: await hashPin("4821"), mustChangePin: false, memberThroughYear: currentYear });
+  await putMember(roster as never, { memberId: "m_p2", name: "Player Two", pdgaNo: "1002", pinHash: await hashPin("4821"), mustChangePin: false, memberThroughYear: currentYear });
   const env = {
     ROSTER: roster,
     RATELIMIT: makeKV(),

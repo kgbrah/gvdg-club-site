@@ -133,7 +133,7 @@ function LinkHeld({ member, members }) {
   ]);
 }
 
-function AdminMemberRow({ adminCount, currentMemberId, member, members = [] }) {
+function AdminMemberRow({ adminCount, batchMode = false, currentMemberId, member, members = [], onToggleSelect, selected = false }) {
   const [editing, setEditing] = React.useState(false);
   const [editForm, setEditForm] = React.useState({
     name: member.name,
@@ -220,12 +220,20 @@ function AdminMemberRow({ adminCount, currentMemberId, member, members = [] }) {
     dispatchRequest("gvdg:admin-member-remove-request", { member: member.source });
   }
 
-  const renew = member.renewalYear && member.tier !== "guest" && !member.held;
+  const renew = isMemberRenewable(member);
   return h("div", {
     className: "admin-evrow admin-member-row", "data-admin-member-id": member.memberId || member.identifier, "data-member-lapsed": member.lapsed ? "true" : "false",
     "data-member-tier": member.tier, "data-member-held": member.held ? "true" : "false",
   }, [
     h("div", { className: "admin-member-head", key: "head" }, [
+      batchMode && renew ? h("input", {
+        "aria-label": `Select ${member.name} for renewal`,
+        checked: selected,
+        className: "admin-member-select-check",
+        key: "select",
+        onChange: () => onToggleSelect?.(member.memberId),
+        type: "checkbox",
+      }) : null,
       h("span", { className: "ev-name", key: "name" }, memberSummary(member)),
       h(KarmaChip, { key: "karma", memberId: member.memberId }),
     ]),
@@ -587,6 +595,25 @@ export function AdminMembershipApplications() {
   ));
 }
 
+export function isMemberRenewable(member) {
+  return Boolean(member && member.renewalYear && member.tier !== "guest" && !member.held && member.memberId);
+}
+
+export function partitionBatchRenewIds(ids, chunkSize = 25) {
+  const size = Math.max(1, Math.floor(Number(chunkSize) || 25));
+  const seen = new Set();
+  const clean = [];
+  for (const raw of Array.isArray(ids) ? ids : []) {
+    const id = String(raw || "").trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    clean.push(id);
+  }
+  const chunks = [];
+  for (let i = 0; i < clean.length; i += size) chunks.push(clean.slice(i, i + size));
+  return chunks;
+}
+
 export function filterMembersList(members, { query = "", filter = "all" } = {}) {
   const list = Array.isArray(members) ? members : [];
   const byChip = filter === "all"
@@ -612,6 +639,9 @@ export function AdminMembersList() {
   const [state, setState] = React.useState(() => normalizeState(EMPTY_STATE));
   const [query, setQuery] = React.useState("");
   const [filter, setFilter] = React.useState("all");
+  const [batchMode, setBatchMode] = React.useState(false);
+  const [selectedIds, setSelectedIds] = React.useState(() => new Set());
+  const [batchBusy, setBatchBusy] = React.useState(false);
 
   React.useEffect(() => {
     function update(event) {
@@ -622,11 +652,21 @@ export function AdminMembersList() {
       setFilter("all");
       setQuery(next);
     }
+    function onBatchResult(event) {
+      const ok = Boolean(event.detail && event.detail.ok);
+      setBatchBusy(false);
+      if (ok) {
+        setBatchMode(false);
+        setSelectedIds(new Set());
+      }
+    }
     window.addEventListener("gvdg:admin-members-list", update);
     window.addEventListener("gvdg:admin-members-search-request", onSearchRequest);
+    window.addEventListener("gvdg:admin-members-renew-batch-result", onBatchResult);
     return () => {
       window.removeEventListener("gvdg:admin-members-list", update);
       window.removeEventListener("gvdg:admin-members-search-request", onSearchRequest);
+      window.removeEventListener("gvdg:admin-members-renew-batch-result", onBatchResult);
     };
   }, []);
 
@@ -656,6 +696,48 @@ export function AdminMembersList() {
     { key: "admin", label: "Admins", count: adminCount },
   ].filter((chip) => chip.key === "all" || chip.count > 0);
   const visibleMembers = filterMembersList(view.members, { query, filter });
+  const renewableVisible = visibleMembers.filter(isMemberRenewable);
+  const renewableById = new Map(view.members.filter(isMemberRenewable).map((member) => [member.memberId, member]));
+  const selectedRenewableIds = [...selectedIds].filter((id) => renewableById.has(id));
+  const allVisibleSelected = renewableVisible.length > 0 && renewableVisible.every((member) => selectedIds.has(member.memberId));
+
+  function toggleSelectMember(memberId) {
+    if (!memberId) return;
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(memberId)) next.delete(memberId);
+      else next.add(memberId);
+      return next;
+    });
+  }
+
+  function toggleSelectShown() {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) {
+        for (const member of renewableVisible) next.delete(member.memberId);
+      } else {
+        for (const member of renewableVisible) next.add(member.memberId);
+      }
+      return next;
+    });
+  }
+
+  async function confirmBatchRenew() {
+    if (!selectedRenewableIds.length || batchBusy) return;
+    const names = selectedRenewableIds.map((id) => renewableById.get(id)?.name || id);
+    const preview = names.slice(0, 5).join(", ") + (names.length > 5 ? ` + ${names.length - 5} more` : "");
+    const count = selectedRenewableIds.length;
+    const confirmed = await adminConfirm({
+      title: `Renew ${count} ${count === 1 ? "member" : "members"}?`,
+      message: `Mark ${preview} renewed for their next eligible calendar year (one year forward, never past next year)?`,
+      confirmText: `Renew ${count}`,
+    });
+    if (!confirmed) return;
+    setBatchBusy(true);
+    dispatchRequest("gvdg:admin-members-renew-batch-request", { memberIds: selectedRenewableIds });
+  }
+
   async function moveLapsed() {
     const confirmed = await adminConfirm({
       title: `Move ${lapsed} lapsed ${lapsed === 1 ? "member" : "members"} to Guest?`,
@@ -690,17 +772,53 @@ export function AdminMembersList() {
         type: "button",
       }, `${chip.label} (${chip.count})`);
     })),
-    lapsed ? h("button", { className: "admin-btn secondary", "data-admin-lapsed-to-guest": lapsed, key: "lapsed", onClick: () => { void moveLapsed(); }, type: "button" },
-      `Move ${lapsed} lapsed ${lapsed === 1 ? "member" : "members"} to Guest`) : null,
+    (lapsed || renewableVisible.length) && !batchMode ? h("div", { className: "admin-member-bulk-actions", key: "bulk" }, [
+      renewableVisible.length ? h("button", {
+        className: "admin-btn secondary",
+        "data-admin-batch-renew-toggle": "true",
+        key: "batch-toggle",
+        onClick: () => setBatchMode(true),
+        type: "button",
+      }, `Batch renew (${renewableVisible.length})`) : null,
+      lapsed ? h("button", { className: "admin-btn secondary", "data-admin-lapsed-to-guest": lapsed, key: "lapsed", onClick: () => { void moveLapsed(); }, type: "button" },
+        `Move ${lapsed} lapsed ${lapsed === 1 ? "member" : "members"} to Guest`) : null,
+    ]) : null,
+    batchMode ? h("div", { className: "admin-batch-renew-bar", "data-admin-batch-renew": "open", key: "batch-bar" }, [
+      h("button", {
+        className: "admin-btn secondary",
+        disabled: !renewableVisible.length || batchBusy,
+        key: "select-all",
+        onClick: toggleSelectShown,
+        type: "button",
+      }, allVisibleSelected ? "Clear shown" : `Select shown (${renewableVisible.length})`),
+      h("button", {
+        className: "admin-btn",
+        "data-admin-batch-renew-submit": "true",
+        disabled: !selectedRenewableIds.length || batchBusy,
+        key: "submit",
+        onClick: () => { void confirmBatchRenew(); },
+        type: "button",
+      }, batchBusy ? "Renewing…" : `Renew selected (${selectedRenewableIds.length})`),
+      h("button", {
+        className: "admin-btn secondary",
+        disabled: batchBusy,
+        key: "done",
+        onClick: () => { setBatchMode(false); setSelectedIds(new Set()); },
+        type: "button",
+      }, "Done"),
+    ]) : null,
     held ? h("p", { className: "al-note", key: "held" }, `${held} held ${held === 1 ? "account" : "accounts"} from the club's sheets: they carry over when that player signs up, or link one to a member already here.`) : null,
     visibleMembers.length
       ? visibleMembers.map((member, index) => (
         h(AdminMemberRow, {
           adminCount,
+          batchMode,
           currentMemberId: view.currentMemberId,
           key: member.memberId || member.identifier || `${member.name}-${index}`,
           member,
           members: view.members,
+          onToggleSelect: toggleSelectMember,
+          selected: selectedIds.has(member.memberId),
         })
       ))
       : h("p", { className: "al-note", key: "no-match", role: "status" }, "No members match that search."),

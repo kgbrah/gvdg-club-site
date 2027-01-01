@@ -4,6 +4,7 @@ import worker from "../src/index.js";
 import type { Env } from "../src/env.js";
 import { LiveEventDO } from "../src/live.js";
 import { putMember } from "../src/roster.js";
+import { easternCalendarYear } from "../src/membership-year.js";
 import { hashPin } from "../src/crypto.js";
 import { signSession } from "../src/jwt.js";
 import { computeLeagueStandings } from "../src/scoring.js";
@@ -85,9 +86,10 @@ async function makeFullDb() {
 async function setupEnv() {
   const db = await makeFullDb();
   const roster = makeKV();
-  await putMember(roster as never, { memberId: "m_admin", name: "Admin", pdgaNo: "1", pinHash: await hashPin("4821"), mustChangePin: false, isAdmin: true });
-  await putMember(roster as never, { memberId: "m_p1", name: "Alice", pdgaNo: "1001", pinHash: await hashPin("4821"), mustChangePin: false });
-  await putMember(roster as never, { memberId: "m_p2", name: "Bob", pdgaNo: "1002", pinHash: await hashPin("4821"), mustChangePin: false });
+  const currentYear = easternCalendarYear();
+  await putMember(roster as never, { memberId: "m_admin", name: "Admin", pdgaNo: "1", pinHash: await hashPin("4821"), mustChangePin: false, isAdmin: true, memberThroughYear: currentYear });
+  await putMember(roster as never, { memberId: "m_p1", name: "Alice", pdgaNo: "1001", pinHash: await hashPin("4821"), mustChangePin: false, memberThroughYear: currentYear });
+  await putMember(roster as never, { memberId: "m_p2", name: "Bob", pdgaNo: "1002", pinHash: await hashPin("4821"), mustChangePin: false, memberThroughYear: currentYear });
   const doInstances = new Map<string, LiveEventDO>();
   const LIVE = {
     idFromName: (name: string) => name,

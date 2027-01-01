@@ -241,6 +241,53 @@ export function installMembersController({ adminApi, adminMsg, getCurrentMemberI
       adminMsg('Renew failed', false);
     }
   });
+  window.addEventListener('gvdg:admin-members-renew-batch-request', async (event) => {
+    const rawIds = event.detail && Array.isArray(event.detail.memberIds) ? event.detail.memberIds : [];
+    const seen = new Set();
+    const ids = [];
+    for (const raw of rawIds) {
+      const id = String(raw || '').trim();
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      ids.push(id);
+    }
+    if (!ids.length) {
+      window.dispatchEvent(new CustomEvent('gvdg:admin-members-renew-batch-result', { detail: { ok: false, renewedCount: 0, skippedCount: 0 } }));
+      return;
+    }
+    let totalRenewed = 0;
+    let totalSkipped = 0;
+    let ok = true;
+    try {
+      for (let i = 0; i < ids.length; i += 25) {
+        const chunk = ids.slice(i, i + 25);
+        const r = await adminApi('/admin/members/renew-batch', { method: 'POST', body: { memberIds: chunk } });
+        if (!r.ok) {
+          ok = false;
+          adminMsg('Batch renew failed (' + r.status + ')', false);
+          break;
+        }
+        const j = await r.json().catch(() => ({}));
+        totalRenewed += Number(j.renewedCount ?? (Array.isArray(j.renewed) ? j.renewed.length : 0));
+        totalSkipped += Array.isArray(j.skipped) ? j.skipped.length : 0;
+      }
+      if (ok) {
+        const label = totalRenewed === 1 ? 'member' : 'members';
+        adminMsg(
+          'Renewed ' + totalRenewed + ' ' + label + (totalSkipped ? ' (' + totalSkipped + ' skipped)' : ''),
+          true,
+        );
+      }
+      if (totalRenewed > 0 || ok) adminLoadMembers();
+    } catch (err) {
+      ok = false;
+      adminMsg('Batch renew failed', false);
+    } finally {
+      window.dispatchEvent(new CustomEvent('gvdg:admin-members-renew-batch-result', {
+        detail: { ok, renewedCount: totalRenewed, skippedCount: totalSkipped },
+      }));
+    }
+  });
   window.addEventListener('gvdg:admin-member-remove-request', async (event) => {
     const member = event.detail && event.detail.member;
     if (!member || !member.memberId) return;

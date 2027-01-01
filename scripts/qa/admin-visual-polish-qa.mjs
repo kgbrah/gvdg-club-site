@@ -244,6 +244,14 @@ function fixture(path, method, query, authorization, body) {
   if (path === "/admin/members/clear-locks") return { cleared: 2, member: { memberId: body.memberId } };
   if (path === "/admin/members/set-tier" || path === "/admin/members/link-held") return { member: { memberId: body.memberId || body.heldId }, carriedOver: path.endsWith("link-held") ? "Matched Sam Lee from the club's sheets: $12.50 store credit came over." : undefined };
   if (path === "/admin/members/lapsed-to-guest") return { moved: 1 };
+  if (path === "/admin/members/renew-batch" && method === "POST") {
+    const ids = Array.isArray(body?.memberIds) ? body.memberIds : [];
+    return {
+      renewed: ids.map((memberId) => ({ memberId, name: memberId, memberThroughYear: 2027 })),
+      skipped: [],
+      renewedCount: ids.length,
+    };
+  }
   // The club's Google Sheets: Jordan matches by name (a change), Sam is new, "Avery Brooke" is new with a suggestion.
   if (path === "/admin/sheet-import/plan") {
     const rows = (body.rows || []).map((row) => row.name === "Jordan Reyes"
@@ -807,6 +815,13 @@ async function verifyRoutes(variant) {
     const members = pane.locator("[data-react-admin-members-list='ready']");
     await members.locator("[data-member-filter='lapsed']").click();
     await members.locator("[data-admin-member-id='m_casey']").waitFor();
+    await members.locator("[data-admin-batch-renew-toggle='true']").click();
+    await members.locator("[data-admin-batch-renew='open']").waitFor();
+    await members.locator("[data-admin-member-id='m_casey'] input[type='checkbox']").check();
+    await members.locator("[data-admin-batch-renew-submit='true']").click();
+    await page.getByRole("dialog", { name: "Renew 1 member?" }).getByRole("button", { name: "Renew 1" }).click();
+    await page.getByText("Renewed 1 member").waitFor();
+    assert.ok(requested.some((call) => call.path === "/admin/members/renew-batch" && call.body?.memberIds?.includes("m_casey")));
     await members.locator("[data-member-filter='all']").click();
     await members.locator("[data-member-tier='guest']").getByText(/Drew Visitor - drewv - guest/).waitFor();
     await members.getByRole("button", { name: "Move 1 lapsed member to Guest" }).click();

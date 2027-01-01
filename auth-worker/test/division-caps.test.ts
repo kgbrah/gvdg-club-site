@@ -7,6 +7,7 @@ import { signSession } from "../src/jwt.js";
 import { capForDivision, parseDivisionCaps } from "../src/payments.js";
 import { publicField, registerTournamentPlayer } from "../src/db-tournament.js";
 import { putMember } from "../src/roster.js";
+import { easternCalendarYear } from "../src/membership-year.js";
 import type { KVListLike } from "../src/roster.js";
 
 const ORIGIN = "https://gvdgclub.com";
@@ -55,17 +56,18 @@ describe("per-division player caps", () => {
 
   it("validates division_caps, exposes them on GET /events/:id, and enforces 409 division_full on club registration", async () => {
     const roster = kv();
+    const currentYear = easternCalendarYear();
     await putMember(roster, {
       memberId: "m_admin", name: "TD Admin", pdgaNo: "", email: "td@example.com", phone: "555-0100",
-      pinHash: "h", mustChangePin: false, pinVer: 1, isAdmin: true,
+      pinHash: "h", mustChangePin: false, pinVer: 1, isAdmin: true, memberThroughYear: currentYear,
     });
     await putMember(roster, {
       memberId: "m_p1", name: "Alice", pdgaNo: "", email: "p1@example.com", phone: "555-0101",
-      pinHash: "h", mustChangePin: false, pinVer: 1, isAdmin: false,
+      pinHash: "h", mustChangePin: false, pinVer: 1, isAdmin: false, memberThroughYear: currentYear,
     });
     await putMember(roster, {
       memberId: "m_p2", name: "Bob", pdgaNo: "", email: "p2@example.com", phone: "555-0102",
-      pinHash: "h", mustChangePin: false, pinVer: 1, isAdmin: false,
+      pinHash: "h", mustChangePin: false, pinVer: 1, isAdmin: false, memberThroughYear: currentYear,
     });
     const db = makeD1();
     await db.prepare(

@@ -630,6 +630,10 @@ export async function handleAdminWorkdays(
     }
     await env.DB.prepare("DELETE FROM club_workday_signups WHERE workday_id = ?").bind(id).run();
     await env.DB.prepare("DELETE FROM club_workdays WHERE id = ?").bind(id).run();
+    await env.DB.prepare("DELETE FROM member_notices WHERE ref_key IN (?, ?, ?)")
+      .bind(`workday-announce-${id}`, `workday-karma-${id}`, `workday-cancelled-${id}`)
+      .run()
+      .catch(() => {});
     if (Number(verified?.n ?? 0) > 0) await bustKarmaCache(request);
     return json({ ok: true }, 200, origin);
   }
