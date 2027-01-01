@@ -15,6 +15,7 @@ import {
   payoutPlaceIdempotencyKey,
   payoutRowsToCsv,
   pdgaPayoutSpots,
+  suggestPayoutWinners,
 } from "../src/admin-app/payout-calculator.js";
 
 test("parseDivisionCaps, capForDivision, and divisionSpotsLeft handle valid, case-insensitive, and unsafe inputs", () => {
@@ -111,6 +112,35 @@ test("payout store credit helpers generate deterministic keys, filter club membe
     memberId: "m_alex",
     memberName: "Alex Kim",
     amountCents: 4500,
+  });
+});
+
+test("suggestPayoutWinners maps ordered event results strictly to eligible division club members", () => {
+  const { winners, matchedCount } = suggestPayoutWinners({
+    eventId: 42,
+    rows: [
+      { division: "MPO", places: [{ place: 1 }, { place: 2 }] },
+      { division: "MA3", places: [{ place: 1 }] },
+    ],
+    registrations: [
+      { member_id: "m_alice", name: "Alice Kim", division: "MPO", waitlisted: 0 },
+      { member_id: "m_bob", name: "Bob Ray", division: "MPO", waitlisted: 0 },
+      { member_id: "g_guest", name: "Guest Player", division: "MPO", waitlisted: 0 },
+      { member_id: "m_cara", name: "Cara Lee", division: "MA3", waitlisted: 0 },
+    ],
+    results: [
+      { place: 1, member_id: "m_alice", name: "Alice Kim", total: 48 },
+      { place: 2, member_id: "g_guest", name: "Guest Player", total: 49 },
+      { place: 3, member_id: "m_alice", name: "Alice Kim", total: 50 },
+      { place: 4, member_id: null, name: "  bob ray ", division: "mpo", total: 51 },
+      { place: 5, member_id: "m_cara", name: "Cara Lee", total: 55 },
+    ],
+  });
+  assert.equal(matchedCount, 3);
+  assert.deepEqual(winners, {
+    "payout:42:mpo:place-1": "m_alice",
+    "payout:42:mpo:place-2": "m_bob",
+    "payout:42:ma3:place-1": "m_cara",
   });
 });
 

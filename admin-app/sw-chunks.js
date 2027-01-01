@@ -40,7 +40,7 @@ self.GVDG_ADMIN_CHUNKS = [
   "admin-app/chunks/product-form-5LVCqg4D-v2.js",
   "admin-app/chunks/products-list-Bl0L2MCW-v2.js",
   "admin-app/chunks/registration-controller-impl-CoxptH7C-v2.js",
-  "admin-app/chunks/registration-panel-BKIWh70t-v2.js",
+  "admin-app/chunks/registration-panel-CbncSyWY-v2.js",
   "admin-app/chunks/scoring-controller-impl-CH7A2HhO-v2.js",
   "admin-app/chunks/scoring-panel-CLE7yaSQ-v2.js",
   "admin-app/chunks/scoring-results-editor-BMD2jDkg-v2.js",
