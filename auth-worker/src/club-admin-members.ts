@@ -275,6 +275,38 @@ export async function handleAdminMembers(
     return json({ member: pub(updated) }, 200, origin);
   }
 
+  // POST /admin/members/renew-batch — mark up to 25 members renewed for their next eligible calendar year.
+  if (method === "POST" && seg.length === 3 && seg[2] === "renew-batch") {
+    const b = (await readJson(request)) ?? {};
+    if (!Array.isArray(b.memberIds)) return json({ error: "members_required" }, 400, origin);
+    const seen = new Set<string>();
+    const ids: string[] = [];
+    for (const raw of b.memberIds) {
+      const id = asStr(raw, 80);
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      ids.push(id);
+    }
+    if (!ids.length) return json({ error: "members_required" }, 400, origin);
+    if (ids.length > 25) return json({ error: "too_many_members", max: 25 }, 400, origin);
+
+    const renewed: Array<{ memberId: string; name: string; memberThroughYear: number }> = [];
+    const skipped: Array<{ memberId: string; reason: "not_found" | "held" | "guest" | "already_renewed" }> = [];
+    for (const memberId of ids) {
+      const target = await getMember(env.ROSTER, memberId);
+      if (!target) { skipped.push({ memberId, reason: "not_found" }); continue; }
+      if (target.held === true) { skipped.push({ memberId, reason: "held" }); continue; }
+      if (target.guest === true && target.isAdmin !== true) { skipped.push({ memberId, reason: "guest" }); continue; }
+      const status = membershipStatus(target);
+      if (status.renewalYear == null) { skipped.push({ memberId, reason: "already_renewed" }); continue; }
+      const updated = await setMemberThroughYear(env.ROSTER, memberId, status.renewalYear);
+      if (!updated) { skipped.push({ memberId, reason: "not_found" }); continue; }
+      renewed.push({ memberId, name: updated.name, memberThroughYear: status.renewalYear });
+    }
+    console.log(JSON.stringify({ evt: "member_renewed_batch", actor: adminId, count: renewed.length, skipped: skipped.length, at: Date.now() }));
+    return json({ renewed, skipped, renewedCount: renewed.length }, 200, origin);
+  }
+
   // POST /admin/members/remove — drop a login. Not yourself, and never the last admin.
   if (method === "POST" && seg.length === 3 && seg[2] === "remove") {
     const b = (await readJson(request)) ?? {};

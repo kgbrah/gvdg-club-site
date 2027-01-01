@@ -693,6 +693,10 @@ export async function handleAdminEvents(
       }
     }
     await db.deleteEvent(env.DB, id);
+    await env.DB.prepare("DELETE FROM member_notices WHERE ref_key = ? OR ref_key LIKE ?")
+      .bind(`event-announce-${id}`, `event-checkin-${id}:%`)
+      .run()
+      .catch(() => {});
     return json({ ok: true }, 200, origin);
   }
   return null;

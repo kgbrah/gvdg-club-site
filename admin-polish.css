@@ -2022,3 +2022,33 @@ body.admin-page .gv-camera button:focus-visible { outline: 3px solid var(--accen
   color: var(--text-primary);
   font: inherit;
 }
+
+/* Batch renewal controls in Members tab. */
+.admin-member-bulk-actions,
+.admin-batch-renew-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+.admin-batch-renew-bar {
+  padding: 0.6rem;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-primary);
+}
+.admin-member-bulk-actions .admin-btn,
+.admin-batch-renew-bar .admin-btn {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+.admin-member-select-check {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}

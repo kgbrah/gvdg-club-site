@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import worker from "../src/index.js";
 import { signSession } from "../src/jwt.js";
 import { retryableD1LossDb } from "./d1-test-utils.js";
+import { easternCalendarYear } from "../src/membership-year.js";
 
 const SECRET = "x".repeat(40);
+const CURRENT_YEAR = easternCalendarYear();
 const members = {
-  "member:m_jane": JSON.stringify({ memberId: "m_jane", name: "Jane", isAdmin: false, pinHash: "x", mustChangePin: false }),
-  "member:m_admin": JSON.stringify({ memberId: "m_admin", name: "Admin", isAdmin: true, pinHash: "x", mustChangePin: false }),
+  "member:m_jane": JSON.stringify({ memberId: "m_jane", name: "Jane", isAdmin: false, pinHash: "x", mustChangePin: false, memberThroughYear: CURRENT_YEAR }),
+  "member:m_admin": JSON.stringify({ memberId: "m_admin", name: "Admin", isAdmin: true, pinHash: "x", mustChangePin: false, memberThroughYear: CURRENT_YEAR }),
 };
 function kv(initial: Record<string, string> = {}) {
   const m = new Map(Object.entries(initial));

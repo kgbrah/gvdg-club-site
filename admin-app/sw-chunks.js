@@ -35,7 +35,7 @@ self.GVDG_ADMIN_CHUNKS = [
   "admin-app/chunks/lost-found-panel-JUiXIZ9F-v2.js",
   "admin-app/chunks/marketplace-panel-D_nnqVuV-v2.js",
   "admin-app/chunks/member-form-BnEmKRg7-v2.js",
-  "admin-app/chunks/members-list-A1H8nykF-v2.js",
+  "admin-app/chunks/members-list-h2OPYxFg-v2.js",
   "admin-app/chunks/more-page-DN7KQPOV-v2.js",
   "admin-app/chunks/orders-list-DjHtMExr-v2.js",
   "admin-app/chunks/pdga-credit-BMI1sbd9-v2.js",

@@ -1,10 +1,13 @@
+const CURRENT_YEAR = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric" }).format(new Date()));
+const PREV_YEAR = CURRENT_YEAR - 1;
+
 // /pdga-stats combines PDGA's official REST API (official rating + date) with documented PDGA Live API
 // round ratings and detailed /api/v1/ throw/putting stats.
 const stats = {
   pdga: "90000001",
   name: "GVDG QA Dashboard",
   official_rating: 935,
-  rating_date: "2026-07-01",
+  rating_date: `${CURRENT_YEAR}-07-01`,
   previous_rating: null,
   previous_rating_date: null,
   live_rating: 941,
@@ -12,7 +15,7 @@ const stats = {
   events_count: 2,
   annual_stats: [
     {
-      year: 2026,
+      year: CURRENT_YEAR,
       divisionCode: "MA1",
       divisionName: "Mixed Amateur 1",
       classification: "A",
@@ -22,10 +25,10 @@ const stats = {
       prize: 240,
       playersDefeated: 185,
       wins: 2,
-      url: "https://www.pdga.com/player/90000001/stats/2026",
+      url: `https://www.pdga.com/player/90000001/stats/${CURRENT_YEAR}`,
     },
     {
-      year: 2025,
+      year: PREV_YEAR,
       divisionCode: "MA1",
       divisionName: "Mixed Amateur 1",
       classification: "A",
@@ -35,13 +38,13 @@ const stats = {
       prize: 190,
       playersDefeated: 210,
       wins: 1,
-      url: "https://www.pdga.com/player/90000001/stats/2025",
+      url: `https://www.pdga.com/player/90000001/stats/${PREV_YEAR}`,
     },
   ],
   events: [
     {
       tournament: "GVDG QA Monthly",
-      date: "2026-06-20",
+      date: `${CURRENT_YEAR}-06-20`,
       epoch: 1781913600,
       division: "MA1",
       eventId: "900001",
@@ -56,7 +59,7 @@ const stats = {
         score: 54,
         round: "1",
         to_par: -3,
-        date: "2026-06-20",
+        date: `${CURRENT_YEAR}-06-20`,
         complete: true,
         holes: 18,
         birdies: 6,
@@ -67,7 +70,7 @@ const stats = {
     },
     {
       tournament: "GVDG QA League",
-      date: "2026-05-12",
+      date: `${CURRENT_YEAR}-05-12`,
       epoch: 1778544000,
       division: "MA1",
       eventId: "900002",
@@ -77,7 +80,7 @@ const stats = {
       average_rating: 924,
       dnf: false,
       live_url: "https://www.pdga.com/live/event/900002/MA1/scores",
-      rounds: [{ rating: 924, score: 57, round: "1", to_par: 0, date: "2026-05-12", complete: true }],
+      rounds: [{ rating: 924, score: 57, round: "1", to_par: 0, date: `${CURRENT_YEAR}-05-12`, complete: true }],
     },
   ],
   play: {
@@ -148,13 +151,13 @@ const stats = {
 const myRatings = {
   competitive: {
     live_rating: 906,
-    rated_rounds: 1,
-    rounds_count: 1,
+    rated_rounds: 3,
+    rounds_count: 3,
     rounds: [
       {
         id: 101,
         label: "GVDG QA Weekly",
-        date: "2026-07-04",
+        date: `${CURRENT_YEAR}-07-04`,
         place: 2,
         total: 56,
         to_par: 2,
@@ -167,6 +170,28 @@ const myRatings = {
           { hole: 3, par: 3, strokes: 3 },
         ]),
       },
+      {
+        id: 92,
+        label: "GVDG Winter Classic",
+        date: `${PREV_YEAR}-11-08`,
+        place: 1,
+        total: 51,
+        to_par: -3,
+        rating: 952,
+        rating_source: "stored",
+        udisc_course_id: "12345678",
+      },
+      {
+        id: 91,
+        label: "GVDG Spring Opener",
+        date: `${PREV_YEAR}-03-15`,
+        place: 3,
+        total: 54,
+        to_par: 0,
+        rating: 918,
+        rating_source: "stored",
+        udisc_course_id: "12345678",
+      },
     ],
   },
   casual: {
@@ -177,7 +202,7 @@ const myRatings = {
       {
         id: 203,
         label: "Ayden Park - Main Layout",
-        date: "2026-07-12T14:00:00Z",
+        date: `${CURRENT_YEAR}-07-12T14:00:00Z`,
         total: 55,
         to_par: -4,
         rating: 948,
@@ -194,7 +219,7 @@ const myRatings = {
       {
         id: 202,
         label: "ECU North Rec Complex - Pee Dee's Treasure Map",
-        date: "2026-07-05T14:00:00Z",
+        date: `${CURRENT_YEAR}-07-05T14:00:00Z`,
         total: 58,
         to_par: 4,
         rating: 890,
@@ -214,7 +239,7 @@ const openEvents = [
   {
     id: "event-qa-doubles",
     name: "GVDG QA Doubles",
-    date: "2026-07-08",
+    date: `${CURRENT_YEAR}-07-08`,
     status: "scheduled",
     course_name: "ECU North Rec Complex",
     layout_name: "Pee Dee's Treasure Map",
@@ -466,11 +491,16 @@ export async function installMemberDashboardApiRoutes(page, apiBase) {
     if (pathName.startsWith("/my-ratings")) return route.fulfill(json(myRatings));
     if (pathName === "/my-results") return route.fulfill(json({
       results: [
-        { id: 1, event_id: 10, event_name: "GVDG QA Weekly", event_date: "2026-07-04", place: 2, total: 56, to_par: 2 },
+        { id: 1, event_id: 10, event_name: "GVDG QA Weekly", event_date: `${CURRENT_YEAR}-07-04`, course_name: "Ayden Park", place: 2, total: 56, to_par: 2 },
+        { id: 2, event_id: 9, event_name: "GVDG Winter Classic", event_date: `${PREV_YEAR}-11-08`, course_name: "Ayden Park", place: 1, total: 51, to_par: -3, rating: 952 },
+        { id: 3, event_id: 8, event_name: "GVDG Spring Opener", event_date: `${PREV_YEAR}-03-15`, course_name: "West Meadowbrook Park", place: 3, total: 54, to_par: 0, rating: 918 },
+      ],
+      casual: [
+        { id: 4, round_code: "QA2026A", course_name: "Ayden Park", finalized_at: `${PREV_YEAR}-08-22T18:00:00Z`, total: 52, to_par: -2 },
       ],
     }));
     if (pathName === "/play-stats") return route.fulfill(json({
-      year: 2026,
+      year: CURRENT_YEAR,
       clubPdgaEventIds: [],
       competitive: {
         mine: { memberId: "member-1", name: "QA Admin", totals: { holes: 18, aces: 0, eagles: 1, birdies: 3, pars: 8, bogeys: 5, doubles_plus: 1, birdie_hit: 3, par_hit: 8 } },

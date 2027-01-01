@@ -6,6 +6,7 @@ import type { Env } from "../src/index.js";
 import { signSession } from "../src/jwt.js";
 import { computeOwed, entryFeeForDivision, parseDivisionEntryFees } from "../src/payments.js";
 import { putMember } from "../src/roster.js";
+import { easternCalendarYear } from "../src/membership-year.js";
 import type { KVListLike } from "../src/roster.js";
 
 const ORIGIN = "https://gvdgclub.com";
@@ -63,13 +64,14 @@ describe("scaled entry fees by division", () => {
 
   it("saves division_entry_fees via admin config, validates inputs, exposes public event fees, charges wallet per division, and blocks paid upgrades", async () => {
     const roster = kv();
+    const currentYear = easternCalendarYear();
     await putMember(roster, {
       memberId: "m_admin", name: "TD Admin", pdgaNo: "", email: "td@example.com", phone: "555-0100",
-      pinHash: "h", mustChangePin: false, pinVer: 1, isAdmin: true,
+      pinHash: "h", mustChangePin: false, pinVer: 1, isAdmin: true, memberThroughYear: currentYear,
     });
     await putMember(roster, {
       memberId: "m_player", name: "Player One", pdgaNo: "", email: "p1@example.com", phone: "555-0101",
-      pinHash: "h", mustChangePin: false, pinVer: 1, isAdmin: false,
+      pinHash: "h", mustChangePin: false, pinVer: 1, isAdmin: false, memberThroughYear: currentYear,
     });
     const db = makeD1();
     await db.prepare("INSERT INTO events (id, name, date, type, format, status) VALUES (501, 'Scaled Open', '2027-02-14', 'tournament', 'stroke', 'scheduled')").run();

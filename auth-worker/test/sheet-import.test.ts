@@ -9,6 +9,10 @@ import type { Env } from "../src/env.js";
 import { signSession } from "../src/jwt.js";
 import { hashPin } from "../src/crypto.js";
 import { heldMemberIdFor, normalizePersonName, putMember, type Member } from "../src/roster.js";
+import { easternCalendarYear } from "../src/membership-year.js";
+
+const THIS_YEAR = easternCalendarYear();
+const NEXT_YEAR = THIS_YEAR + 1;
 
 const SECRET = "x".repeat(40);
 const ORIGIN = "https://gvdgclub.com";
@@ -58,7 +62,7 @@ let db: Awaited<ReturnType<typeof sqliteDb>>;
 let roster: ReturnType<typeof memoryKv>;
 let env: Env;
 
-const base = (memberId: string, name: string, extra: Partial<Member> = {}): Member => ({ memberId, name, pinHash: "h", mustChangePin: false, memberThroughYear: 2026, ...extra });
+const base = (memberId: string, name: string, extra: Partial<Member> = {}): Member => ({ memberId, name, pinHash: "h", mustChangePin: false, memberThroughYear: THIS_YEAR, ...extra });
 
 beforeEach(async () => {
   db = await sqliteDb();
@@ -156,15 +160,15 @@ describe("held accounts carry over when the player sets up their account", () =>
   it("an admin adding Sam Lee picks up the store credit, dues and bag tag held for him", async () => {
     db.raw.exec("INSERT INTO bag_tag_series (id, name, active) VALUES (1, '2026 tags', 1)");
     await importSheet("balances", [{ line: 2, name: "Sam Lee", value: 1250 }]);
-    await importSheet("dues", [{ line: 2, name: "Sam Lee", value: 2027 }]);
+    await importSheet("dues", [{ line: 2, name: "Sam Lee", value: NEXT_YEAR }]);
     await importSheet("tags", [{ line: 2, name: "Sam Lee", value: 7 }], { seriesId: 1 });
     const heldId = heldMemberIdFor({ name: "Sam Lee" });
-    expect(record(heldId)).toMatchObject({ held: true, memberThroughYear: 2027 });
+    expect(record(heldId)).toMatchObject({ held: true, memberThroughYear: NEXT_YEAR });
 
     const added = await call("/admin/members", { name: "Sam Lee", pdgaNo: "12345" });
     expect(added.status).toBe(201);
-    expect(added.data.carriedOver).toBe("Matched Sam Lee from the club's sheets: $12.50 store credit, dues through 2027 and bag tag #7 came over.");
-    expect(added.data.member).toMatchObject({ memberId: "m_12345", tier: "member", held: false, memberThroughYear: 2027 });
+    expect(added.data.carriedOver).toBe(`Matched Sam Lee from the club's sheets: $12.50 store credit, dues through ${NEXT_YEAR} and bag tag #7 came over.`);
+    expect(added.data.member).toMatchObject({ memberId: "m_12345", tier: "member", held: false, memberThroughYear: NEXT_YEAR });
     expect(wallet("m_12345")).toBe(1250);
     expect(wallet(heldId)).toBe(0);
     expect(db.raw.prepare("SELECT tag_number, member_id, member_name FROM bag_tag_holders").all()).toEqual([{ tag_number: 7, member_id: "m_12345", member_name: "Sam Lee" }]);
@@ -203,14 +207,14 @@ describe("held accounts carry over when the player sets up their account", () =>
 
 describe("dues, people and bag tags", () => {
   it("dues: the sheet's year wins, blanks are left alone", async () => {
-    await putMember(roster as never, base("m_42", "Casey Jones", { pdgaNo: "42", memberThroughYear: 2027 }));
+    await putMember(roster as never, base("m_42", "Casey Jones", { pdgaNo: "42", memberThroughYear: NEXT_YEAR }));
     const { planned } = await importSheet("dues", [
-      { line: 2, name: "Casey Jones", value: 2026 }, { line: 3, name: "Jordan Parker", value: null }, { line: 4, name: "Pat Doe", value: 2026 },
+      { line: 2, name: "Casey Jones", value: THIS_YEAR }, { line: 3, name: "Jordan Parker", value: null }, { line: 4, name: "Pat Doe", value: THIS_YEAR },
     ]);
     expect(planned.rows.map((row: { action: string }) => row.action)).toEqual(["update", "same", "new"]);
-    expect(record("m_42")?.memberThroughYear).toBe(2026);
-    expect(record("m_80024")?.memberThroughYear).toBe(2026);
-    expect(record(heldMemberIdFor({ name: "Pat Doe" }))?.memberThroughYear).toBe(2026);
+    expect(record("m_42")?.memberThroughYear).toBe(THIS_YEAR);
+    expect(record("m_80024")?.memberThroughYear).toBe(THIS_YEAR);
+    expect(record(heldMemberIdFor({ name: "Pat Doe" }))?.memberThroughYear).toBe(THIS_YEAR);
   });
 
   it("people: tiers from the sheet (never an admin's), blank sign-in names filled, existing ones kept", async () => {

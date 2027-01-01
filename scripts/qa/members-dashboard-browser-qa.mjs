@@ -8,6 +8,7 @@ import { installMemberDashboardApiRoutes } from "./members-dashboard-api-routes.
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, "../..");
+const CURRENT_YEAR = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric" }).format(new Date()));
 const apiBase = "http://127.0.0.1:8788";
 const evidenceDir = path.join(repoRoot, ".omo/evidence/members-dashboard-react");
 const teeUploadPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p94AAAAASUVORK5CYII=", "base64");
@@ -405,14 +406,14 @@ async function captureState(browser, origin, viewport, slug) {
   await expectReactTab(page, "Stats");
   await expectDashboardPanel(page, "season", "#mySeason", "Season tab");
   await page.locator('[data-react-season-page="ready"]').waitFor({ state: "visible", timeout: 10_000 });
-  await waitForText(page, "[data-react-season-page]", "2026 Season", "season year heading");
+  await waitForText(page, "[data-react-season-page]", `${CURRENT_YEAR} Season`, "season year heading");
   await waitForText(page, "[data-react-season-page]", "GVDG QA Weekly", "season result row");
   await waitForText(page, "[data-react-season-page]", "GVDG QA League", "season league standing");
   await page.waitForSelector('[data-react-pdga-dashboard="ready"]', { timeout: 10_000 });
   await waitForText(page, "#membersReactRatingPanel", "935", "React PDGA official rating");
-  await waitForText(page, "#membersReactRatingPanel", "As of 2026-07-01", "React PDGA rating date");
+  await waitForText(page, "#membersReactRatingPanel", `As of ${CURRENT_YEAR}-07-01`, "React PDGA rating date");
   await waitForText(page, "#membersReactRatingPanel [data-react-live-rating='true']", "941", "React PDGA live rating estimate");
-  await waitForText(page, "#membersReactRatingPanel [data-pdga-annual-row='2026-MA1']", "8 events", "React PDGA official annual stats");
+  await waitForText(page, `#membersReactRatingPanel [data-pdga-annual-row='${CURRENT_YEAR}-MA1']`, "8 events", "React PDGA official annual stats");
   const historyHref = await page.locator("#membersReactRatingPanel").getByRole("link", { name: "Full ratings history" }).getAttribute("href");
   if (historyHref !== "https://www.pdga.com/player/90000001/history") {
     throw new Error(`Unexpected PDGA history link: ${historyHref}`);

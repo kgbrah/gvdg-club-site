@@ -511,7 +511,7 @@ async function verifyDestinations(width, mode) {
         const conditions = view.page.locator("[data-react-course-conditions]");
         await conditions.getByText("Covenant Church").waitFor();
         const text = await conditions.innerText();
-        assert.ok(text.includes("Sep 18, 7:13 PM · may be out of date"), width + " an old report shows its date and time, marked old");
+        assert.match(text, /Sep 18(?:, \d{4})?, 7:13 PM · may be out of date/, width + " an old report shows its date and time, marked old");
         assert.match(text, /Today, \d{1,2}:\d{2} [AP]M/, width + " today's report shows today's time");
         assert.ok(!text.includes("just now"), width + " no report reads 'just now' by mistake");
         if (width === 390) await conditions.screenshot({ path: join(screenshotDir, "course-conditions-stamps-390-" + mode + ".png") });
