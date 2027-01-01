@@ -7,6 +7,8 @@ import { CompletedEventSection, EventRegistrationSections } from "./registration
 import { PdgaEventsSection } from "./pdga-events-panel.js";
 import { ClubmatesAtPdgaSection } from "./pdga-registrations.js";
 import { useRegistrationData } from "./registration-data.js";
+import { CalendarSubscribeButton } from "../shared/calendar-subscribe-button.js";
+import { resolveApiBase } from "../shared/api-base.js";
 
 const h = React.createElement;
 
@@ -29,6 +31,7 @@ export function MemberRegistrationPanel({ eventId } = {}) {
     h("nav", { className: "member-subactions", "aria-label": "Event tools", key: "event-tools" }, [
       h(MoreLink, { tab: "leagues", className: "dashboard-action", key: "league" }),
       h(MoreLink, { tab: "results", className: "dashboard-action", key: "results" }),
+      h(CalendarSubscribeButton, { apiBase: resolveApiBase(), className: "dashboard-action", key: "subscribe", label: "Subscribe" }),
     ]),
     state.status === "loading" && !state.events.length && !state.registrations.length ? h("p", { className: "dash-note", key: "loading" }, "Loading registration options…") : null,
     state.status === "error" ? h("p", { className: "dash-note", key: "error" }, "Registration is temporarily unavailable. Please refresh or try again in a minute.") : null,
