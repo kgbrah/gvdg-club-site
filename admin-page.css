@@ -276,7 +276,7 @@
         .al-est { white-space: nowrap; font-variant-numeric: tabular-nums; }
         .al-est .src { font-size: 0.7rem; color: var(--text-muted); }
         .al-verified { font-size: 0.7rem; font-weight: 700; color: var(--success); background: rgba(46,158,68,0.16); border-radius: 999px; padding: 0.05rem 0.45rem; white-space: nowrap; }
-        .al-drift { display: inline-block; font-size: 0.72rem; font-weight: 700; color: var(--warning, #d97706); background: rgba(214,158,46,0.16); border-radius: 999px; padding: 0.08rem 0.45rem; white-space: nowrap; }
+        .al-drift { display: inline-block; font-size: 0.72rem; font-weight: 700; color: var(--warning); background: rgba(214,158,46,0.16); border-radius: 999px; padding: 0.08rem 0.45rem; white-space: nowrap; }
         .al-audit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem; margin: 0.65rem 0; }
         .pin-calibrator { border: 1px solid var(--primary); border-radius: 10px; padding: 0.8rem; margin: 0.75rem 0; background: var(--bg-secondary); display: grid; gap: 0.6rem; }
         .pin-cal-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; }
@@ -292,7 +292,7 @@
             border: 1px solid var(--border-color); background: var(--bg-primary); color: var(--text-primary);
             font: 700 0.78rem Archivo, sans-serif; cursor: pointer;
         }
-        .pin-cal-hole-btn.is-drift { border-color: var(--warning, #d97706); color: var(--warning, #d97706); }
+        .pin-cal-hole-btn.is-drift { border-color: var(--warning); color: var(--warning); }
         .pin-cal-hole-btn.is-missing { border-style: dashed; color: var(--text-muted); }
         .pin-cal-hole-btn.is-active { background: var(--primary); color: var(--light); border-color: var(--primary); }
         .pin-cal-toolbar .is-active, .pin-cal-nudge .is-active {

@@ -507,13 +507,13 @@
         .hole-range-hud.in-c1 strong { color: var(--under); }
         .hole-range-hud.in-c2 strong { color: var(--accent); }
         .hole-range-hud.is-weak-gps {
-            border-color: color-mix(in srgb, var(--warning, #d97706) 55%, var(--border-color));
+            border-color: color-mix(in srgb, var(--warning) 55%, var(--border-color));
         }
         .hole-range-hud-acc {
             display: block; margin-top: 0.08rem; font-size: 0.56rem; line-height: 1.05;
             font-style: normal; font-weight: 700; color: var(--text-muted); white-space: nowrap;
         }
-        .hole-range-hud-acc.is-weak { color: var(--warning, #d97706); font-weight: 800; }
+        .hole-range-hud-acc.is-weak { color: var(--warning); font-weight: 800; }
         .hole-range-hud-acc.is-map { color: var(--primary); font-weight: 800; }
         .hole-range-hud-gps {
             display: block; margin-top: 0.12rem; font-size: 0.58rem; font-style: normal; font-weight: 800;
@@ -530,10 +530,10 @@
         .pin-survey-metrics dd { margin: 0.15rem 0 0; font-size: 1rem; font-weight: 800; color: var(--text-primary); }
         .pin-survey-bar { height: 8px; border-radius: 999px; background: var(--bg-tertiary); overflow: hidden; border: 1px solid var(--border-color); }
         .pin-survey-fill { height: 100%; background: var(--primary); transition: width 0.25s ease; }
-        .pin-survey-fill.is-locked { background: var(--under, #2e9e44); }
+        .pin-survey-fill.is-locked { background: var(--under); }
         .pin-survey-status { margin: 0; font-size: 0.84rem; font-weight: 700; color: var(--text-primary); }
-        .pin-survey-status.is-locked { color: var(--under, #2e9e44); }
-        .pin-survey-status.is-weak { color: var(--warning, #d97706); }
+        .pin-survey-status.is-locked { color: var(--under); }
+        .pin-survey-status.is-weak { color: var(--warning); }
         .pin-survey-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
         .score-glove-stage .hole-map-caption,
         .score-glove-stage .hole-map-credit { display: none; }
