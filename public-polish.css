@@ -1510,6 +1510,12 @@
   gap: 0.5rem 0.75rem;
 }
 .final-results-head .roster-title { margin-bottom: 0; }
+.final-results-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
 dialog.blog-share-dialog {
   width: min(calc(100% - 1.5rem), 30rem);
   max-width: 30rem;

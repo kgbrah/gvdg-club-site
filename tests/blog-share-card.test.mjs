@@ -109,10 +109,13 @@ test("share card modules obey repo safety, token, and glyph invariants", () => {
     "src/shared/share-card-dialog.js",
     "src/public-app/blog-app.js",
     "src/public-app/events-detail-app.js",
+    "src/home-app/blog-strip.js",
   ]) {
     const src = readFileSync(file, "utf8");
     assert.doesNotMatch(src, /dangerouslySetInnerHTML|innerHTML|appendChild|[☰✕🔒🌙☀️🏆⚠⏱🥏📅📍✅]/, `${file} failed invariant`);
   }
   const css = readFileSync("public-polish.css", "utf8");
   assert.doesNotMatch(css.slice(css.indexOf("dialog.blog-share-dialog")), /#[0-9a-fA-F]{3,8}\b/, "share dialog CSS must use tokens only");
+  const homeCss = readFileSync("home-polish-sections.css", "utf8");
+  assert.doesNotMatch(homeCss.slice(homeCss.indexOf("#latest-stories")), /#[0-9a-fA-F]{3,8}\b/, "home blog strip CSS must use tokens only");
 });
