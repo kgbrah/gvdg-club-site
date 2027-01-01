@@ -47,3 +47,18 @@ test("league bag-tag ladders get their own challenges, the UDisc note, the no-ta
   assert.match(adminPanel, /\/admin\/bag-tags\/challenges\/\$\{challenge\.id\}\/cancel/);
   assert.match(adminPanel, /Filter by series/);
 });
+
+test("member home bag tag section is collapsible by default and keeps styles token-only", () => {
+  const panel = readFileSync("src/members-app/bag-tag-panel.js", "utf8");
+  const css = readFileSync("members-sections.css", "utf8");
+  assert.match(panel, /data-bag-tag-home-toggle/);
+  assert.match(panel, /"aria-expanded": open \? "true" : "false"/);
+  assert.match(panel, /"aria-controls": bodyId/);
+  assert.match(panel, /bag-tag-home-body/);
+  assert.match(panel, /Full ladder & history/);
+  assert.doesNotMatch(panel, /dangerouslySetInnerHTML|innerHTML|appendChild|[☰✕🔒🌙☀️🏆⚠⏱🥏📅📍✅]/);
+  const start = css.indexOf(".bag-tag-home-heading");
+  const end = css.indexOf(".member-tag-detail", start);
+  assert.ok(start >= 0 && end > start);
+  assert.doesNotMatch(css.slice(start, end), /#[0-9a-fA-F]{3,8}\b/, "bag tag disclosure CSS must use tokens only");
+});

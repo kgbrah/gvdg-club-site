@@ -253,6 +253,11 @@ try {
   await page.getByText("Request sent", { exact: true }).waitFor();
   await page.goto(origin + pageName + "?mode=holder#home");
   await page.getByRole("heading", { name: "Bag tag #12" }).waitFor();
+  const homeTagToggle = page.locator("[data-bag-tag-home-toggle='true']");
+  assert.equal(await homeTagToggle.getAttribute("aria-expanded"), "false");
+  assert.equal(await page.locator(".tag-challenge-form").count(), 0);
+  await homeTagToggle.click();
+  assert.equal(await homeTagToggle.getAttribute("aria-expanded"), "true");
   await page.getByRole("button", { name: "Confirm", exact: true }).click();
   await page.getByText("Tags updated.", { exact: true }).waitFor();
   await page.getByRole("combobox", { name: "Challenge" }).selectOption("tagmate");
@@ -260,6 +265,9 @@ try {
   await page.getByLabel("Their score").fill("55");
   await page.getByRole("button", { name: "Send challenge" }).click();
   await page.getByText("Challenge sent. They confirm the scores.").waitFor();
+  await homeTagToggle.click();
+  assert.equal(await homeTagToggle.getAttribute("aria-expanded"), "false");
+  assert.equal(await page.locator(".tag-challenge-form").count(), 0);
   assert.equal(tagState.challengeSent, true);
   console.log("Request, answer and create bag tag challenge verified");
 
@@ -273,7 +281,13 @@ try {
       bag.on("pageerror", (error) => bagErrors.push(error.message));
       // Home: club row, league row, and the incoming league challenge names the league.
       await bag.goto(origin + pageName + "?mode=" + theme + "&tags=league#home", { waitUntil: "commit" });
-      await bag.getByRole("heading", { name: "Sunday Baggers" }).waitFor();
+      const leagueToggle = bag.locator("[data-bag-tag-home-toggle='true']");
+      await leagueToggle.waitFor();
+      assert.equal(await leagueToggle.getAttribute("aria-expanded"), "false");
+      await leagueToggle.getByText("1 incoming challenge").waitFor();
+      assert.equal(await leagueToggle.locator(".bag-tag-home-badge").textContent(), "1");
+      await leagueToggle.click();
+      await bag.getByRole("heading", { name: "Sunday Baggers", exact: true }).waitFor();
       const incoming = bag.locator(".tag-incoming");
       await incoming.getByText("Sunday Baggers: Riley Park called out your #9. They shot 51, you shot 53.").waitFor();
       await bag.screenshot({ path: join(leagueShots, "home-incoming-league-" + theme + ".png"), animations: "disabled" });
@@ -313,6 +327,9 @@ try {
   await expiredNote.waitFor();
   await expired.screenshot({ path: join(leagueShots, "league-challenge-expired-dark.png"), fullPage: true, animations: "disabled" });
   await expired.goto(origin + pageName + "?mode=dark&tags=expired#home", { waitUntil: "commit" });
+  const expiredToggle = expired.locator("[data-bag-tag-home-toggle='true']");
+  await expiredToggle.waitFor();
+  await expiredToggle.click();
   await expired.locator("p.tag-closed:visible", { hasText: "Sunday Baggers: Your challenge to Jordan Ellis (#5) ended (expired: ladder refreshed from UDisc)." }).waitFor();
   await expired.close();
   const noTag = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
