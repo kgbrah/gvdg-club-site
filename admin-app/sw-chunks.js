@@ -53,6 +53,7 @@ self.GVDG_ADMIN_CHUNKS = [
   "admin-app/chunks/sheet-import-panel-g_3Q79CR-v2.js",
   "admin-app/chunks/shop-controls-Be2ndGYL-v2.js",
   "admin-app/chunks/tee-sign-review-BgCfAtYS-v2.js",
+  "admin-app/chunks/today-inbox-triage-DRP1OHmJ-v2.js",
   "admin-app/chunks/tournament-panel-CDRcHAjM-v2.js",
   "admin-app/chunks/voice-fill-gDVIYvSd-v2.js",
   "admin-app/chunks/wallet-balances-D6tblNBC-v2.js",

@@ -1,6 +1,8 @@
 import React from "react";
 
-import { counterHandoff, deskSummary, handoffLabel, holdDeskOrder } from "./desk-model.js";
+import { adminRequest } from "./admin-api.js";
+import { publishAdminMessageState } from "./admin-shell-state.js";
+import { counterHandoffs, deskSummary, handoffLabel, holdDeskOrder } from "./desk-model.js";
 import { useSettledWhileLoading } from "../shared/settled-state.js";
 import { repeatSavePayload } from "./event-form-model.js";
 import {
@@ -21,6 +23,7 @@ import { CourseConditionAlert } from "../shared/course-condition-alert.js";
 import { matchEventCourseCondition, useRecentCourseConditions } from "../shared/course-conditions-model.js";
 
 const h = React.createElement;
+const AdminTodayQuickTriage = React.lazy(() => import("./today-inbox-triage.js").then((m) => ({ default: m.AdminTodayQuickTriage })));
 const EMPTY_STATE = { status: "loading", events: [] };
 const EMPTY_DESK = { eventId: "", players: [], order: [], status: "idle" };
 
@@ -52,6 +55,11 @@ function DeskLine({ onTap, player }) {
 
 export function MorningDesk({ event }) {
   const [desk, setDesk] = React.useState(EMPTY_DESK);
+  const [filterText, setFilterText] = React.useState("");
+  const [walkupOpen, setWalkupOpen] = React.useState(false);
+  const [walkupName, setWalkupName] = React.useState("");
+  const [walkupDivision, setWalkupDivision] = React.useState("");
+  const [walkupBusy, setWalkupBusy] = React.useState(false);
   const deskPaidIds = React.useRef(new Set());
   const eventId = event && event.id ? String(event.id) : "";
 
@@ -89,8 +97,38 @@ export function MorningDesk({ event }) {
   }
   const byId = new Map(desk.players.map((player) => [String(player.id != null ? player.id : player.name), player]));
   const line = desk.order.map((id) => byId.get(id)).filter(Boolean);
+  const needle = filterText.trim().toLowerCase();
+  const visibleLine = needle
+    ? line.filter((player) => String(player?.name || "").toLowerCase().includes(needle))
+    : line;
   const summary = deskSummary(desk.players);
   const canStart = summary.ready || !summary.line.length;
+
+  async function submitWalkup(submitEvent) {
+    submitEvent.preventDefault();
+    const name = walkupName.trim();
+    if (!name || walkupBusy || !eventId) return;
+    setWalkupBusy(true);
+    try {
+      const response = await adminRequest(`/admin/events/${encodeURIComponent(eventId)}/players`, {
+        method: "POST",
+        body: { name, division: walkupDivision.trim() || undefined },
+      });
+      if (response.ok) {
+        setWalkupName("");
+        setWalkupDivision("");
+        setWalkupOpen(false);
+        publishAdminMessageState({ text: `Added walk-up ${name}`, ok: true });
+        dispatchRequest("gvdg:admin-desk-request", { eventId });
+      } else {
+        publishAdminMessageState({ text: "Couldn't add walk-up player.", ok: false });
+      }
+    } catch {
+      publishAdminMessageState({ text: "Couldn't add walk-up player.", ok: false });
+    } finally {
+      setWalkupBusy(false);
+    }
+  }
   function tap(player, settle) {
     const key = String(player.id);
     const prevCheckedIn = Boolean(player.checkedIn);
@@ -128,8 +166,51 @@ export function MorningDesk({ event }) {
     });
   }
   return h("div", { className: "admin-desk", key: "desk" }, [
-    h("p", { className: "admin-pane-kicker", key: "count" }, !summary.line.length ? "No one on the list yet." : summary.ready ? "Everyone is here." : `${summary.here} here${summary.owe ? ` · ${summary.owe} still owe` : ""}`),
-    ...line.map((player) => h(DeskLine, { key: player.id || player.name, onTap: tap, player })),
+    h("div", { className: "admin-desk-head", key: "head" }, [
+      h("p", { className: "admin-pane-kicker", key: "count" }, !summary.line.length ? "No one on the list yet." : summary.ready ? "Everyone is here." : `${summary.here} here${summary.owe ? ` · ${summary.owe} still owe` : ""}`),
+      h("button", {
+        className: "admin-chip",
+        "data-desk-walkup-toggle": "true",
+        key: "walkup-btn",
+        onClick: () => setWalkupOpen((open) => !open),
+        type: "button",
+      }, walkupOpen ? "Close" : "+ Walk-up"),
+    ]),
+    walkupOpen ? h("form", { className: "admin-desk-walkup", key: "walkup-form", onSubmit: (e) => { void submitWalkup(e); } }, [
+      h("input", {
+        "aria-label": "Walk-up player name",
+        autoFocus: true,
+        key: "name",
+        maxLength: 60,
+        onChange: (e) => setWalkupName(e.target.value),
+        placeholder: "Player name",
+        required: true,
+        type: "text",
+        value: walkupName,
+      }),
+      h("input", {
+        "aria-label": "Walk-up division (optional)",
+        key: "div",
+        maxLength: 20,
+        onChange: (e) => setWalkupDivision(e.target.value),
+        placeholder: "Division (opt)",
+        type: "text",
+        value: walkupDivision,
+      }),
+      h("button", { className: "admin-btn", disabled: walkupBusy || !walkupName.trim(), key: "save", type: "submit" }, walkupBusy ? "Adding…" : "Add walk-up"),
+    ]) : null,
+    line.length >= 6 ? h("div", { className: "admin-desk-tools", key: "filter" }, [
+      h("input", {
+        "aria-label": "Filter check-in line",
+        key: "input",
+        onChange: (e) => setFilterText(e.target.value),
+        placeholder: "Filter players…",
+        type: "search",
+        value: filterText,
+      }),
+    ]) : null,
+    ...visibleLine.map((player) => h(DeskLine, { key: player.id || player.name, onTap: tap, player })),
+    needle && !visibleLine.length ? h("p", { className: "dash-note", key: "no-match", role: "status" }, "No players match that filter.") : null,
     canStart && event.status !== "live" ? h("button", {
       className: "admin-btn",
       key: "score",
@@ -272,6 +353,9 @@ export function AdminTodayDashboard() {
   }, []);
 
   const view = useSettledWhileLoading(state);
+  const { items: needItems } = useAdminNeeds();
+  const appNeedCount = needItems.find((item) => item.id === "applications")?.count || 0;
+  const donationNeedCount = needItems.find((item) => item.id === "donations")?.count || 0;
   const next = view.status === "loading" ? null : pickTodayEvent(view.events);
   const conditions = useRecentCourseConditions(resolveApiBase(), { enabled: Boolean(next) });
   const conditionAlert = next ? matchEventCourseCondition(next, conditions) : null;
@@ -289,7 +373,7 @@ export function AdminTodayDashboard() {
   const rest = [...live, ...upcoming].filter((event) => event.id !== next?.id).slice(0, 4);
   const deskEvent = next && (next.status === "live" || next.status === "scheduled") ? next : null;
   const offer = next && next.status === "live" ? null : nextWeekOffer(view.events.map((event) => event.source), clubToday());
-  const handoff = counterHandoff(orderRows);
+  const handoffs = counterHandoffs(orderRows, 3);
   const when = next ? formatAdminEventWhen(next) : "";
   const place = next ? formatAdminEventPlace(next) : "";
 
@@ -315,11 +399,17 @@ export function AdminTodayDashboard() {
             type: "button",
           }, "Check-in"),
         ]),
-        deskEvent ? h(MorningDesk, { event: next, key: "morning" }) : null,
+        deskEvent ? h(MorningDesk, { event: next, key: `morning-${next.id}` }) : null,
       ].filter(Boolean))
       : h("div", { className: "admin-surface", key: "empty", role: view.status === "error" ? "alert" : "status" },
         view.status === "error" ? "Couldn’t load today’s events." : "No active or scheduled events."),
     h(NeedsYou, { key: "needs" }),
+    (appNeedCount > 0 || donationNeedCount > 0)
+      ? h(React.Suspense, { fallback: null, key: "quick-triage" }, h(AdminTodayQuickTriage, {
+        applicationCount: appNeedCount,
+        donationCount: donationNeedCount,
+      }))
+      : null,
     h(QueueLinks, { key: "queues" }),
     h(AdminPushCard, { key: "alerts" }),
     offer ? h("button", {
@@ -336,7 +426,8 @@ export function AdminTodayDashboard() {
       },
       type: "button",
     }, repeatBusy ? "Creating…" : offer.label) : null,
-    h(HandoffCard, { key: "handoff", order: handoff }),
+    handoffs.length ? h("div", { className: "admin-handoff-stack", key: "handoffs" },
+      handoffs.map((item) => h(HandoffCard, { key: item.id, order: item }))) : null,
     rest.length ? h("h3", { className: "admin-pane-kicker", key: "week-title" }, "Up next") : null,
     ...rest.map((event) => h("button", {
       className: "admin-evrow admin-event-card",

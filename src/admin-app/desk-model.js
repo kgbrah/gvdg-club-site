@@ -34,7 +34,9 @@ function orderItems(order) {
   }));
 }
 
-export function counterHandoff(orders) {
+export function counterHandoffs(orders, limit = 3) {
+  const cap = Math.max(0, Math.round(Number(limit) || 0));
+  if (!cap) return [];
   const open = (Array.isArray(orders) ? orders : []).map((order) => {
     const source = order && order.source ? order.source : order;
     if (!source) return null;
@@ -47,7 +49,13 @@ export function counterHandoff(orders) {
       status: source.status || order.status || "",
     };
   }).filter((order) => order && ["ready", "submitted", "processing"].includes(order.status));
-  return open.find((order) => order.status === "ready") || open[0] || null;
+  const ready = open.filter((order) => order.status === "ready");
+  const waiting = open.filter((order) => order.status !== "ready");
+  return ready.concat(waiting).slice(0, cap);
+}
+
+export function counterHandoff(orders) {
+  return counterHandoffs(orders, 1)[0] || null;
 }
 
 export function handoffLabel(order) {

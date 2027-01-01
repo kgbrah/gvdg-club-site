@@ -209,6 +209,9 @@ function fixture(path, method, query, authorization, body) {
     checkedIn = body.checked_in;
     return { ok: true };
   }
+  if (path === "/admin/events/42/players" && method === "POST") {
+    return { ok: true, player: { id: 99, name: body.name, division: body.division || null } };
+  }
   if (path === "/admin/events/42/store-credit" && method === "GET") return { payouts: eventPayouts };
   if (path === "/admin/events/42/store-credit" && method === "POST") {
     const tx = {
@@ -654,6 +657,8 @@ async function verifyRoutes(variant) {
       donationPending = true;
       await route(page, "today");
       await page.locator(".admin-needs-row, [data-admin-needs-item], button, a").filter({ hasText: "Donation to confirm" }).first().waitFor();
+      await page.locator("[data-admin-quick-triage='ready']").waitFor();
+      await fit(page, "390 quick triage");
       const donations = await route(page, "donations");
       const row = donations.locator("[data-admin-donation='4']");
       await row.waitFor();
@@ -706,6 +711,15 @@ async function verifyRoutes(variant) {
     await checkIn.getByRole("button", { name: /Jordan Reyes/ }).click();
     assert.equal((await checkInSaved).status(), 200);
     await checkIn.getByText("Here", { exact: true }).waitFor();
+    await checkIn.locator("[data-desk-walkup-toggle='true']").click();
+    const walkupInput = checkIn.getByLabel("Walk-up player name");
+    await walkupInput.waitFor();
+    await fit(page, variant.name + " walk-up drawer");
+    await walkupInput.fill("Sam Walkup");
+    const walkupPosted = page.waitForResponse((response) => response.url().endsWith("/admin/events/42/players") && response.request().method() === "POST");
+    await checkIn.getByRole("button", { name: "Add walk-up" }).click();
+    assert.equal((await walkupPosted).status(), 200);
+    await walkupInput.waitFor({ state: "detached" });
 
     pane = await route(page, "registration");
     const fees = pane.getByLabel("Default entry fee ($)", { exact: true });
