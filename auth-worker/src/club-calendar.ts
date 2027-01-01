@@ -8,6 +8,11 @@ const LOOKBACK_DAYS = 30;
 const DEFAULT_SITE_ORIGIN = "https://gvdgclub.com";
 const UTF8_ENCODER = new TextEncoder();
 
+export interface CalendarEventCourseRow {
+  course_name?: string | null;
+  layout_name?: string | null;
+}
+
 export interface CalendarEventRow {
   id?: number | string | null;
   name?: string | null;
@@ -17,6 +22,7 @@ export interface CalendarEventRow {
   starts_at?: string | null;
   course_name?: string | null;
   layout_name?: string | null;
+  event_courses?: readonly CalendarEventCourseRow[] | null;
   notes?: string | null;
 }
 
@@ -138,6 +144,31 @@ function pushEventLines(
   lines.push("END:VEVENT");
 }
 
+function eventLocation(ev: CalendarEventRow): string {
+  const directCourse = String(ev.course_name ?? "").trim();
+  const directLayout = String(ev.layout_name ?? "").trim();
+  if (directCourse || directLayout) {
+    return [directCourse, directLayout].filter(Boolean).join(" - ");
+  }
+  const rows = Array.isArray(ev.event_courses) ? ev.event_courses : [];
+  const populated = rows
+    .map((row) => ({
+      course: String(row?.course_name ?? "").trim(),
+      layout: String(row?.layout_name ?? "").trim(),
+    }))
+    .filter((row) => row.course || row.layout);
+  if (!populated.length) return "";
+  if (populated.length === 1) {
+    return [populated[0]!.course, populated[0]!.layout].filter(Boolean).join(" - ");
+  }
+  const uniqueCourses: string[] = [];
+  for (const row of populated) {
+    if (row.course && !uniqueCourses.includes(row.course)) uniqueCourses.push(row.course);
+  }
+  if (uniqueCourses.length > 1) return uniqueCourses.join(" / ");
+  return [populated[0]!.course, populated[0]!.layout].filter(Boolean).join(" - ");
+}
+
 function eventTypeLabel(raw: unknown): string {
   const text = String(raw ?? "").trim().toLowerCase();
   if (text === "tournament") return "Tournament";
@@ -185,7 +216,7 @@ export function buildClubCalendarIcs({
     const day = validIsoDay(ev.date) ?? validIsoDay(ev.starts_at);
     if (!day || day < cutoff) continue;
     const timed = parseTimedInstant(ev.starts_at);
-    const location = [String(ev.course_name ?? "").trim(), String(ev.layout_name ?? "").trim()].filter(Boolean).join(" - ");
+    const location = eventLocation(ev);
     const url = `${origin}/events.html#event/${encodeURIComponent(String(ev.id))}`;
     const note = String(ev.notes ?? "").trim().slice(0, 300);
     const description = [eventTypeLabel(ev.type), note, url].filter(Boolean).join("\n");

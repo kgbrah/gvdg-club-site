@@ -176,11 +176,17 @@ function readToken(name, fallback) {
   return val || fallback;
 }
 
-function formatShareDate(raw) {
-  if (!raw) return "";
-  const dt = new Date(raw);
-  if (Number.isNaN(dt.getTime())) return String(raw).slice(0, 10);
-  return dt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+export function formatShareDate(raw) {
+  const text = String(raw || "").trim();
+  if (!text) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    const dt = new Date(`${text}T12:00:00Z`);
+    if (Number.isNaN(dt.getTime())) return text;
+    return dt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  }
+  const dt = new Date(text);
+  if (Number.isNaN(dt.getTime())) return text.slice(0, 10);
+  return dt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" });
 }
 
 export function renderBlogShareCanvas(post, { siteLabel = "gvdgclub.com", canvas = null } = {}) {

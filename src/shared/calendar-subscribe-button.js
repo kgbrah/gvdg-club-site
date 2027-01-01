@@ -26,8 +26,13 @@ export function CalendarSubscribeButton({
   const button = React.useRef(null);
   const menu = React.useRef(null);
   const focused = React.useRef(false);
+  const copiedTimerRef = React.useRef(0);
   const id = React.useId();
   const urls = calendarFeedUrls(apiBase);
+
+  React.useEffect(() => () => {
+    window.clearTimeout(copiedTimerRef.current);
+  }, []);
 
   const close = React.useCallback((refocus) => {
     setOpen(false);
@@ -89,7 +94,8 @@ export function CalendarSubscribeButton({
     } catch {
       setCopied("Clipboard blocked");
     }
-    window.setTimeout(() => setCopied(""), 2500);
+    window.clearTimeout(copiedTimerRef.current);
+    copiedTimerRef.current = window.setTimeout(() => setCopied(""), 2500);
     close(true);
   }
 

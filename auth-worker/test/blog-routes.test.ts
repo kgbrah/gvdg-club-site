@@ -468,4 +468,53 @@ describe("Club blog & member scouting Worker routes", () => {
     const afterPurge = await db.prepare("SELECT COUNT(*) AS n FROM club_member_scouting_cache").first<{ n: number }>();
     expect(Number(afterPurge?.n)).toBe(0);
   });
+
+  it("supports targeted single-event recap generation via POST /admin/blog/backfill?event_id=", async () => {
+    const roster = kv();
+    await putMember(roster, {
+      memberId: "m_admin",
+      name: "Chief TD",
+      pdgaNo: "99999",
+      email: "td@example.com",
+      phone: "555-0100",
+      pinHash: "h",
+      mustChangePin: false,
+      pinVer: 1,
+      isAdmin: true,
+    });
+    const db = makeD1();
+    await db.prepare("INSERT INTO courses (id, name) VALUES (902, 'Ayden Test Park')").run();
+    await db.prepare("INSERT INTO leagues (id, name, season, format) VALUES (8, 'Test League', '2027', 'stroke')").run();
+    await db.prepare("INSERT INTO events (id, name, date, type, format, status, course_id) VALUES (201, 'Old Event', '2026-10-01', 'tournament', 'stroke', 'final', 902)").run();
+    await db.prepare("INSERT INTO events (id, name, date, type, format, status, course_id) VALUES (202, 'Target Final', '2027-01-01', 'tournament', 'stroke', 'final', 902)").run();
+    await db.prepare("INSERT INTO events (id, name, date, type, format, status, course_id) VALUES (203, 'Scheduled Only', '2027-01-08', 'tournament', 'stroke', 'scheduled', 902)").run();
+    await db.prepare("INSERT INTO results (event_id, member_id, name, place, total, to_par) VALUES (201, NULL, 'Old Winner', 1, 54, 0)").run();
+    await db.prepare("INSERT INTO results (event_id, member_id, name, place, total, to_par) VALUES (202, NULL, 'Target Winner', 1, 49, -5)").run();
+
+    const env = {
+      ROSTER: roster as unknown as Env["ROSTER"],
+      RATELIMIT: kv() as unknown as Env["RATELIMIT"],
+      DB: db,
+      JWT_SECRET: "unit-test-secret-at-least-32-bytes-long!!",
+      ALLOWED_ORIGINS: ORIGIN,
+    } as unknown as Env;
+
+    const adminTok = await signSession({ sub: "m_admin", mustChangePin: false, pinVer: 1 }, env.JWT_SECRET, 3600);
+    const adminHeaders = { Origin: ORIGIN, Authorization: `Bearer ${adminTok}` };
+
+    const badId = await worker.fetch(new Request("https://auth.example/admin/blog/backfill?event_id=abc", { method: "POST", headers: adminHeaders }), env);
+    expect(badId.status).toBe(400);
+
+    const notFinal = await worker.fetch(new Request("https://auth.example/admin/blog/backfill?event_id=203", { method: "POST", headers: adminHeaders }), env);
+    expect(notFinal.status).toBe(404);
+
+    const targeted = await worker.fetch(new Request("https://auth.example/admin/blog/backfill?event_id=202", { method: "POST", headers: adminHeaders }), env);
+    expect(targeted.status).toBe(200);
+    const payload = (await targeted.json()) as { generated: number; total: number; slug: string; slugs: string[] };
+    expect(payload).toMatchObject({ generated: 1, total: 1, slug: "event-202", slugs: ["event-202"] });
+
+    // Confirm ONLY event-202 was generated (league-8 and event-201 were not touched)
+    const rows = await db.prepare("SELECT slug FROM club_blog_posts").all<{ slug: string }>();
+    expect((rows.results || []).map((r) => r.slug)).toEqual(["event-202"]);
+  });
 });

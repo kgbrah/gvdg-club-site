@@ -137,7 +137,7 @@ export function startAdminController() {
             const pane = destination('admin', route.tab).pane || route.tab;
             if (pane !== 'scoring') scCloseWs();
             if (pane === 'create') {
-                if (!detail || !detail.eventId) aeResetForm();
+                if (!detail || (!detail.eventId && !detail.preserveForm)) aeResetForm();
                 adminLoadCourses();
                 adminLoadLeagues();
             }

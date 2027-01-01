@@ -34,9 +34,19 @@ export function AdminEventWrapUpCard({ event, eventId }) {
     setRecapBusy(true);
     setStatus("Publishing sports-desk recap…");
     try {
-      const response = await adminRequest("/admin/blog/backfill?batch=5", { method: "POST" });
+      const response = await adminRequest(`/admin/blog/backfill?event_id=${encodeURIComponent(String(eventId))}`, { method: "POST" });
+      if (response.status === 404) {
+        setStatus("Event needs final results before generating a recap.");
+        return;
+      }
       if (!response.ok) {
         setStatus("Couldn't generate recap right now.");
+        return;
+      }
+      const body = await response.json().catch(() => ({}));
+      if (body?.slug) {
+        setRecapSlug(String(body.slug));
+        setStatus("Sports-desk recap is live.");
         return;
       }
       const base = resolveApiBase({ datasetKeys: ["authBase"] });
@@ -65,11 +75,11 @@ export function AdminEventWrapUpCard({ event, eventId }) {
 
   function cloneEvent() {
     if (!eventId) return;
+    window.dispatchEvent(new CustomEvent("gvdg:admin-tab-request", {
+      detail: { tab: "create", preserveForm: true },
+    }));
     window.dispatchEvent(new CustomEvent("gvdg:admin-event-clone-request", {
       detail: { eventId: String(eventId), event: event || null },
-    }));
-    window.dispatchEvent(new CustomEvent("gvdg:admin-tab-request", {
-      detail: { tab: "create" },
     }));
   }
 

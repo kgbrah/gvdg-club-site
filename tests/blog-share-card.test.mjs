@@ -6,6 +6,7 @@ import {
   blogShareUrl,
   buildBlogShareText,
   eventResultsSharePost,
+  formatShareDate,
   scoutingSharePost,
   shareCardFilename,
   wrapCanvasLines,
@@ -93,6 +94,13 @@ test("eventResultsSharePost formats stroke, putting, matchplay, and small-field 
     [{ place: 1, name: "Fin", matchLabel: "3 & 2" }],
   );
   assert.equal(match.highlights[0].value, "Fin (3 & 2)");
+});
+
+test("formatShareDate keeps date-only strings on the exact calendar day across timezones", () => {
+  assert.equal(formatShareDate("2026-12-31"), "Dec 31, 2026");
+  assert.equal(formatShareDate("2027-01-01"), "Jan 1, 2027");
+  assert.equal(formatShareDate("2027-01-01T15:00:00Z"), "Jan 1, 2027");
+  assert.equal(formatShareDate(""), "");
 });
 
 test("wrapCanvasLines wraps words cleanly and ellipsizes overflow at maxLines", () => {

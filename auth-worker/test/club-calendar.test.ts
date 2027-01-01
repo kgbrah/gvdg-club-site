@@ -108,4 +108,33 @@ describe("club calendar RFC 5545 ICS feed", () => {
     expect(text).not.toContain("35.61234");
     expect(text).not.toContain("secret_admin_id");
   });
+
+  it("populates LOCATION from attached event_courses (single and multi-course)", () => {
+    const ics = buildClubCalendarIcs({
+      now: new Date("2027-01-01T15:00:00Z"),
+      events: [
+        {
+          id: 1049,
+          name: "Sunday Baggers Dec 27th",
+          type: "league_round",
+          status: "final",
+          date: "2026-12-27",
+          event_courses: [{ course_name: "West Meadowbrook Park", layout_name: "Gold Layout" }],
+        },
+        {
+          id: 1070,
+          name: "Two-Course Classic",
+          type: "tournament",
+          status: "scheduled",
+          date: "2027-02-14",
+          event_courses: [
+            { course_name: "Course A", layout_name: "Blue" },
+            { course_name: "Course B", layout_name: "White" },
+          ],
+        },
+      ],
+    });
+    expect(ics).toContain("LOCATION:West Meadowbrook Park - Gold Layout\r\n");
+    expect(ics).toContain("LOCATION:Course A / Course B\r\n");
+  });
 });
