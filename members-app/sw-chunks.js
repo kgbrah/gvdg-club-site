@@ -39,7 +39,7 @@ self.GVDG_MEMBER_CHUNKS = [
   "members-app/chunks/megaphone-B4F6-AGs-v2.js",
   "members-app/chunks/messages-panel-mxYEQUDv-v2.js",
   "members-app/chunks/more-link-CKeElAJ3-v2.js",
-  "members-app/chunks/more-page-Br2hqXDC-v2.js",
+  "members-app/chunks/more-page-NxD0LFHs-v2.js",
   "members-app/chunks/package-search-CgA-RHL7-v2.js",
   "members-app/chunks/pdga-dashboard-DZABUmBP-v2.js",
   "members-app/chunks/pdga-live-panel-CUvIDH-R-v2.js",

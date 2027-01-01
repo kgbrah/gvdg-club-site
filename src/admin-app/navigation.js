@@ -4,6 +4,8 @@ import { CalendarDays, House, Settings, Users, Wallet } from "lucide-react";
 
 import { ADMIN_DESTINATIONS, ADMIN_PRIMARY, destination } from "../shared/app-navigation.js";
 import { ToolFinder } from "../shared/tool-finder.js";
+import { adminRequest } from "./admin-api.js";
+import { searchAdminEntities } from "./admin-omnibox.js";
 import { currentAdminRoute } from "./admin-shell-state.js";
 import { AdminNeedsBadge } from "./admin-needs.js";
 import { AdminOrdersBadge } from "./orders-badge.js";
@@ -134,25 +136,77 @@ export function AdminNavigation() {
   const [route, setRoute] = React.useState(currentAdminRoute);
   const [events, setEvents] = React.useState([]);
   const [courses, setCourses] = React.useState([]);
+  const [members, setMembers] = React.useState([]);
+  const [orders, setOrders] = React.useState([]);
+  const membersFetchedRef = React.useRef(false);
+
   React.useEffect(() => {
     const update = (event) => setRoute(event.detail || currentAdminRoute());
     const eventList = (event) => { if (event.detail?.status === "ready") setEvents(event.detail.events || []); };
     const courseList = (event) => { if (event.detail?.status === "ready") setCourses(event.detail.courses || []); };
+    const memberList = (event) => { if (event.detail?.status === "ready") setMembers(event.detail.members || []); };
+    const orderList = (event) => { if (event.detail?.status === "ready") setOrders(event.detail.orders || []); };
     window.addEventListener("gvdg:admin-active-tab", update);
     window.addEventListener("gvdg:admin-events-list", eventList);
     window.addEventListener("gvdg:admin-courses-list", courseList);
+    window.addEventListener("gvdg:admin-members-list", memberList);
+    window.addEventListener("gvdg:admin-orders-list", orderList);
     setRoute(currentAdminRoute());
     return () => {
       window.removeEventListener("gvdg:admin-active-tab", update);
       window.removeEventListener("gvdg:admin-events-list", eventList);
       window.removeEventListener("gvdg:admin-courses-list", courseList);
+      window.removeEventListener("gvdg:admin-members-list", memberList);
+      window.removeEventListener("gvdg:admin-orders-list", orderList);
     };
+  }, []);
+
+  const ensureOmniboxMembers = React.useCallback(() => {
+    if (membersFetchedRef.current || members.length) return;
+    membersFetchedRef.current = true;
+    adminRequest("/admin/members")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.members)) setMembers(data.members);
+      })
+      .catch(() => { membersFetchedRef.current = false; });
+  }, [members.length]);
+
+  const extraResults = React.useCallback((q) => (
+    searchAdminEntities(q, { events, members, orders, isAdmin: true })
+  ), [events, members, orders]);
+
+  const onSelectExtra = React.useCallback((item) => {
+    if (!item) return;
+    if (item.kind === "member") {
+      requestAdminTab(item.targetTab || "members");
+      window.dispatchEvent(new CustomEvent("gvdg:admin-members-search-request", {
+        detail: { query: item.name, memberId: item.memberId },
+      }));
+      return;
+    }
+    if (item.kind === "event") {
+      requestAdminTab(item.targetTab || "check-in", { eventId: item.eventId });
+      return;
+    }
+    if (item.kind === "order") {
+      requestAdminTab("orders");
+    }
   }, []);
 
   const active = destination("admin", route.tab);
   const contextMount = document.getElementById("adminContextReactApp");
   return h(React.Fragment, null, [
-    h(ToolFinder, { role: "admin", isAdmin: true, onNavigate: requestAdminTab, key: "search" }),
+    h(ToolFinder, {
+      enableShortcut: true,
+      extraResults,
+      isAdmin: true,
+      key: "search",
+      onNavigate: requestAdminTab,
+      onOpenSearch: ensureOmniboxMembers,
+      onSelectExtra,
+      role: "admin",
+    }),
     h(PrimaryNav, { group: active.group, key: "sidebar" }),
     createPortal(h(PrimaryNav, { group: active.group, dock: true }), document.body, "dock"),
     contextMount ? createPortal(h(Workspace, { title: active.label, group: active.group, route, events, courses }), contextMount, "context") : null,

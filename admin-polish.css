@@ -1855,3 +1855,67 @@ body.admin-page .gv-camera button:focus-visible { outline: 3px solid var(--accen
   min-height: 44px;
   text-decoration: none;
 }
+
+/* Omnibox entity rows and desktop shortcut hint. */
+.app-tool-kbd {
+  display: none;
+}
+@media (min-width: 901px) {
+  .app-tool-kbd {
+    position: absolute;
+    inset-inline-end: 0.65rem;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    padding: 0.12rem 0.38rem;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    font: 700 0.72rem/1.2 Archivo, system-ui, sans-serif;
+    pointer-events: none;
+  }
+  .admin-page #adminNavigationReactApp .app-tool-finder .app-tool-field > input { padding-inline-end: 2.8rem; }
+}
+.app-tool-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-width: 0;
+}
+.app-tool-row-main {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.app-tool-row-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 650;
+}
+.app-tool-meta {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-tool-badge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.app-tool-results li > [aria-current="true"] {
+  background: var(--bg-tertiary);
+}

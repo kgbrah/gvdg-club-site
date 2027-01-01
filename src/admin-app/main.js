@@ -250,6 +250,7 @@ mountLazyTab("members", [
     "gvdg:admin-membership-action-result",
     "gvdg:admin-membership-applications",
     "gvdg:admin-members-list",
+    "gvdg:admin-members-search-request",
     "gvdg:admin-member-create-result",
   ],
 });
