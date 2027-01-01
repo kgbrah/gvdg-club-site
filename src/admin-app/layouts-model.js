@@ -92,6 +92,63 @@ function haversineFt(a, b) {
   return Math.round(2 * radiusMeters * Math.asin(Math.min(1, Math.sqrt(h))) * 3.28084);
 }
 
+export const PIN_DRIFT_WARN_FT = 15;
+
+export function holeGeoFt(row) {
+  if (row?.tee?.lat != null && row?.tee?.lng != null && row?.target?.lat != null && row?.target?.lng != null) {
+    return haversineFt(row.tee, row.target);
+  }
+  return null;
+}
+
+export function holePinAudit(row) {
+  const source = objectOrEmpty(row);
+  const geoFt = holeGeoFt(source);
+  const verifiedFt = finiteNumber(source.verified?.distance_ft);
+  const manualFt = parseNumber(source.manualDistance);
+  const refFt = verifiedFt != null && verifiedFt > 0
+    ? Math.round(verifiedFt)
+    : (manualFt != null && manualFt > 0 ? Math.round(manualFt) : null);
+  const refSource = verifiedFt != null && verifiedFt > 0
+    ? "tee sign"
+    : (manualFt != null && manualFt > 0 ? "manual" : null);
+  const hasTee = source.tee?.lat != null && source.tee?.lng != null;
+  const hasTarget = source.target?.lat != null && source.target?.lng != null;
+  const driftFt = geoFt != null && refFt != null ? Math.round(geoFt - refFt) : null;
+  let status = "ok";
+  if (!hasTee || !hasTarget) status = "missing";
+  else if (driftFt != null && Math.abs(driftFt) > PIN_DRIFT_WARN_FT) status = "drift";
+  return { geoFt, refFt, refSource, driftFt, hasTee, hasTarget, status };
+}
+
+export function layoutPinAuditSummary(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  let mapped = 0;
+  let missing = 0;
+  let drifted = 0;
+  for (const row of list) {
+    const audit = holePinAudit(row);
+    if (audit.hasTee && audit.hasTarget) mapped += 1;
+    else missing += 1;
+    if (audit.status === "drift") drifted += 1;
+  }
+  return { total: list.length, mapped, missing, drifted };
+}
+
+export function nudgeLatLng(point, northFt = 0, eastFt = 0) {
+  const lat = finiteNumber(point?.lat);
+  const lng = finiteNumber(point?.lng);
+  if (lat == null || lng == null) return null;
+  const metersPerDegLat = 111320;
+  const metersPerDegLng = metersPerDegLat * Math.max(Math.cos(lat * Math.PI / 180), 0.2);
+  const dLat = (northFt / 3.28084) / metersPerDegLat;
+  const dLng = (eastFt / 3.28084) / metersPerDegLng;
+  return {
+    lat: Number((lat + dLat).toFixed(6)),
+    lng: Number((lng + dLng).toFixed(6)),
+  };
+}
+
 export function estimateHole(row) {
   if (row.verified) {
     return { ft: finiteNumber(row.verified.distance_ft), source: "verified" };

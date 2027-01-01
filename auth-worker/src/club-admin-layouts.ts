@@ -4,6 +4,24 @@ import { enrichHoles, verifiedOf, type LayoutHole } from "./layouts.js";
 import { json, readJson } from "./http.js";
 import { asInt, asStr, sanitizeHoles } from "./input.js";
 
+function coordPair(point: { lat?: number | null; lng?: number | null } | null | undefined): [number, number] | null {
+  const lat = Number(point?.lat);
+  const lng = Number(point?.lng);
+  if (!point || point.lat == null || point.lng == null || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return [lat, lng];
+}
+
+function pinChanged(
+  prev: { lat?: number | null; lng?: number | null } | null | undefined,
+  next: { lat?: number | null; lng?: number | null } | null | undefined,
+): boolean {
+  const a = coordPair(prev);
+  const b = coordPair(next);
+  if (!a && !b) return false;
+  if (!a || !b) return true;
+  return Math.abs(a[0] - b[0]) > 1e-7 || Math.abs(a[1] - b[1]) > 1e-7;
+}
+
 export async function handleAdminLayouts(
   request: Request,
   env: Env,
@@ -25,17 +43,20 @@ export async function handleAdminLayouts(
     const b = (await readJson(request)) ?? {};
     let holes: LayoutHole[] | undefined;
     let total_par: number | undefined;
+    const changedPins: { hole: number; kind: "tee" | "target" }[] = [];
     if (Array.isArray(b.holes)) {
       const clean = sanitizeHoles(b.holes);
       if (!clean || clean.length === 0) return json({ error: "invalid_layout" }, 400, origin);
       const existing = (await db.getLayout(env.DB, id)) as { holes?: string } | null;
       const verifiedByHole = new Map<number, ReturnType<typeof verifiedOf>>();
       const udiscDistByHole = new Map<number, number>();
+      const prevHolesByNum = new Map<number, LayoutHole>();
       const storedHoleNums = new Set<number>();
       try {
         for (const h of JSON.parse(existing?.holes ?? "[]") as LayoutHole[]) {
           const holeNum = Number(h.hole);
           storedHoleNums.add(holeNum);
+          prevHolesByNum.set(holeNum, h);
           const v = verifiedOf(h);
           if (v) verifiedByHole.set(holeNum, v);
           if (typeof h.udisc_distance_ft === "number" && Number.isFinite(h.udisc_distance_ft) && h.udisc_distance_ft > 0) {
@@ -44,6 +65,7 @@ export async function handleAdminLayouts(
         }
       } catch {
         storedHoleNums.clear();
+        prevHolesByNum.clear();
         verifiedByHole.clear();
         udiscDistByHole.clear();
       }
@@ -59,10 +81,16 @@ export async function handleAdminLayouts(
         if (h.udisc_distance_ft == null && udiscDistByHole.has(holeNum)) {
           h.udisc_distance_ft = udiscDistByHole.get(holeNum);
         }
+        const prevHole = prevHolesByNum.get(holeNum);
+        if (pinChanged(prevHole?.tee, h.tee)) changedPins.push({ hole: holeNum, kind: "tee" });
+        if (pinChanged(prevHole?.target, h.target)) changedPins.push({ hole: holeNum, kind: "target" });
       }
       ({ holes, total_par } = enrichHoles(clean));
     }
     const row = await db.updateLayout(env.DB, id, { name: asStr(b.name, 60), holes, total_par });
+    if (row && changedPins.length > 0) {
+      await db.clearLayoutMapConsensusForHoles(env.DB, id, changedPins);
+    }
     return row ? json({ layout: row }, 200, origin) : json({ error: "not_found" }, 404, origin);
   }
   if (method === "DELETE" && seg.length === 3 && id != null) {

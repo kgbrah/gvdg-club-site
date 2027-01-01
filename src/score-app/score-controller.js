@@ -231,7 +231,7 @@ export function startScoreApp(options) {
         else row.target = marker;
     }
     function postMapMark(kind, hole, fix, reason) {
-        if (reason === 'gps_inaccurate') { toast('GPS is too fuzzy — wait for a better fix'); return; }
+        if (reason === 'gps_inaccurate') { toast('GPS needs ±49 ft or better — hold steady or step into clearer sky'); return; }
         if (!memberToken()) { toast('Sign in to help map this course'); return; }
         if (S.status === 'final') { toast('This round is already final'); return; }
         const lat = fix && fix.lat;
@@ -248,7 +248,7 @@ export function startScoreApp(options) {
                 return;
             }
             if (r.status === 401 || r.status === 403) toast('Sign in to help map this course');
-            else if (r.data && r.data.error === 'gps_inaccurate') toast('GPS is too fuzzy — wait for a better fix');
+            else if (r.data && r.data.error === 'gps_inaccurate') toast('GPS needs ±49 ft or better — hold steady or step into clearer sky');
             else if (r.data && r.data.error === 'too_far') toast('That mark is too far from this hole');
             else if (r.data && r.data.error === 'off_course') toast('That GPS point is off this course');
             else if (r.data && r.data.error === 'rate_limited') toast('Slow down a second');

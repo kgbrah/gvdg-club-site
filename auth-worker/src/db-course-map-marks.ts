@@ -139,3 +139,31 @@ export async function layoutHolesWithCrowdMap(db: D1Like, layoutId: number | nul
   const consensus = await listPublishedConsensus(db, Number(layoutId));
   return applyMapConsensus(holes, consensus);
 }
+
+export async function clearLayoutMapConsensusForHoles(
+  db: D1Like,
+  layoutId: number,
+  targets: readonly { hole: number; kind: MapMarkKind }[],
+): Promise<number> {
+  if (!targets.length) return 0;
+  let cleared = 0;
+  for (const target of targets) {
+    try {
+      await db
+        .prepare("DELETE FROM course_map_consensus WHERE layout_id = ? AND hole = ? AND kind = ?")
+        .bind(layoutId, target.hole, target.kind)
+        .run();
+      await db
+        .prepare("DELETE FROM course_map_marks WHERE layout_id = ? AND hole = ? AND kind = ?")
+        .bind(layoutId, target.hole, target.kind)
+        .run();
+      cleared += 1;
+    } catch {
+      /* partial schemas in unit tests may omit map-mark tables */
+    }
+  }
+  if (cleared > 0) {
+    try { await bustCourseCatalogCache(); } catch { /* bounded by catalog freshness */ }
+  }
+  return cleared;
+}

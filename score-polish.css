@@ -734,6 +734,7 @@ body.score-glove.player-theme-page:has(.score-bottom-layout) #scoreRoot .topbar 
 .score-bottom-layout .hole-map-actions .hole-range-hud-btn { min-height: 44px; min-inline-size: 44px; }
 .score-bottom-layout .hole-map-actions .hole-range-hud strong { font-size: 1.1rem; white-space: nowrap; }
 .score-bottom-layout .hole-map-actions .hole-range-hud :is(span, em) { margin: 0; font-size: .59rem; }
+.score-bottom-layout .hole-map-actions .hole-range-hud .hole-range-hud-acc { font-size: .55rem; line-height: 1.05; }
 .score-bottom-layout .score-glove-stage .hole-map-credit-overlay {
   display: block;
   position: absolute;

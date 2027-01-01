@@ -7,6 +7,8 @@ import { FieldTestToolSwitch } from "./field-test-chip.js";
 import { ScorecardOwner } from "./scorecard-pad.js";
 import { ShotLedgerPanel } from "./shot-ledger-view.js";
 
+const PinSurveyPanel = React.lazy(() => import("./pin-survey-panel.js").then((m) => ({ default: m.PinSurveyPanel })));
+
 const ThrowFilm = React.lazy(() => import("./throw-film.js").then((m) => ({ default: m.ThrowFilm })));
 const RoundTalk = React.lazy(() => import("./round-talk.js").then((m) => ({ default: m.RoundTalk })));
 const RoundSharing = React.lazy(() => import("./round-sharing.js").then((m) => ({ default: m.RoundSharing })));
@@ -179,6 +181,8 @@ const PANEL_TITLES = {
   sharing: "Share watch link",
   details: "Round details",
   condition: "Report course condition",
+  "survey-tee": "Calibrate tee pad",
+  "survey-pin": "Calibrate basket",
   main: "Round tools",
 };
 
@@ -202,7 +206,7 @@ function RoundToolsQuickBar({ props, openSharing, openTools }) {
   );
 }
 
-function RoundToolsMainMenu({ props, detailsButton, ledgerButton, conditionButton, showPanel, closeThen, openLedger }) {
+function RoundToolsMainMenu({ props, detailsButton, ledgerButton, conditionButton, teeButton, pinButton, showPanel, closeThen, openLedger }) {
   return h(React.Fragment, null,
     props.roundSharingApi && h(WatchSharingDetails, { api: props.roundSharingApi, onCopyWatch: props.onCopyWatch }),
     h("div", { className: "round-tools-direct" },
@@ -219,8 +223,14 @@ function RoundToolsMainMenu({ props, detailsButton, ledgerButton, conditionButto
     h(ScorecardOwner, props),
     h(LostFoundTools, props),
     (props.onMarkTee || props.onMarkPin) && h("div", { className: "round-tools-direct", role: "group", "aria-label": "Survey this hole" },
-      props.onMarkTee && h("button", { type: "button", className: "btn secondary", onClick: closeThen(props.onMarkTee) }, "Mark tee"),
-      props.onMarkPin && h("button", { type: "button", className: "btn secondary", onClick: closeThen(props.onMarkPin) }, "Mark pin")),
+      props.onMarkTee && h("button", {
+        type: "button", ref: teeButton, className: "btn secondary",
+        onClick: () => (props.onSubmitMapMark ? showPanel("survey-tee") : closeThen(props.onMarkTee)()),
+      }, "Mark tee"),
+      props.onMarkPin && h("button", {
+        type: "button", ref: pinButton, className: "btn secondary",
+        onClick: () => (props.onSubmitMapMark ? showPanel("survey-pin") : closeThen(props.onMarkPin)()),
+      }, "Mark pin")),
     props.teeOrderHint && h("details", { className: "round-tools-tee-order" },
       h("summary", null, "Tee order"), h("p", null, props.teeOrderHint)),
     h(RoundToolActions, {
@@ -237,8 +247,25 @@ function RoundToolsMainMenu({ props, detailsButton, ledgerButton, conditionButto
   );
 }
 
-function RoundToolsPanelBody({ panel, props, detailsButton, ledgerButton, conditionButton, showPanel, backToMain, closeThen, openLedger }) {
+function RoundToolsPanelBody({ panel, props, detailsButton, ledgerButton, conditionButton, teeButton, pinButton, showPanel, backToMain, close, closeThen, openLedger }) {
   if (panel === "sharing") return h(RoundSharing, { api: props.roundSharingApi, onCopyWatch: props.onCopyWatch });
+  if (panel === "survey-tee" || panel === "survey-pin") {
+    const kind = panel === "survey-tee" ? "tee" : "target";
+    const backRef = kind === "tee" ? teeButton : pinButton;
+    return h(PinSurveyPanel, {
+      key: `${panel}:${props.hole?.hole}`,
+      kind,
+      holeNumber: props.hole?.hole,
+      subscribeFixes: props.subscribeFixes,
+      getShotFix: props.getShotFix,
+      enableGps: props.enableGps,
+      onBack: () => backToMain(backRef),
+      onSave: (averagedFix) => {
+        close();
+        props.onSubmitMapMark?.(kind, averagedFix);
+      },
+    });
+  }
   if (panel === "condition") {
     return h(CourseConditionReportPanel, {
       api: props.courseConditionApi,
@@ -261,7 +288,7 @@ function RoundToolsPanelBody({ panel, props, detailsButton, ledgerButton, condit
       props.roundDetails,
       h("button", { type: "button", className: "btn secondary", onClick: () => backToMain(detailsButton) }, "Back to round tools"));
   }
-  return h(RoundToolsMainMenu, { props, detailsButton, ledgerButton, conditionButton, showPanel, closeThen, openLedger });
+  return h(RoundToolsMainMenu, { props, detailsButton, ledgerButton, conditionButton, teeButton, pinButton, showPanel, closeThen, openLedger });
 }
 
 export function RoundTools(props) {
@@ -272,6 +299,8 @@ export function RoundTools(props) {
   const ledgerButton = React.useRef(null);
   const detailsButton = React.useRef(null);
   const conditionButton = React.useRef(null);
+  const teeButton = React.useRef(null);
+  const pinButton = React.useRef(null);
   function close() { setPanel("main"); setOpen(false); }
   function openSharing() {
     if (props.roundSharingApi) { setPanel("sharing"); setOpen(true); }
@@ -302,7 +331,7 @@ export function RoundTools(props) {
       h("div", { className: "grab" }),
       h("h2", { id: titleId, className: "section", ref: titleRef, tabIndex: -1 }, heading),
       h(React.Suspense, { fallback: null },
-        h(RoundToolsPanelBody, { panel, props, detailsButton, ledgerButton, conditionButton, showPanel, backToMain, closeThen, openLedger })),
+        h(RoundToolsPanelBody, { panel, props, detailsButton, ledgerButton, conditionButton, teeButton, pinButton, showPanel, backToMain, close, closeThen, openLedger })),
       h("button", { type: "button", className: "btn secondary sheet-close", onClick: close }, "Back to round"),
     ), document.body),
   );

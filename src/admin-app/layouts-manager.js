@@ -137,6 +137,12 @@ export function AdminLayoutsManager() {
   }
 
   const selected = Boolean(selectedCourseId);
+  const selectedCourse = courses.find((course) => course.id === selectedCourseId) || null;
+  const rawLat = selectedCourse?.source?.lat;
+  const rawLng = selectedCourse?.source?.lng;
+  const courseAnchor = rawLat != null && rawLng != null && Number.isFinite(Number(rawLat)) && Number.isFinite(Number(rawLng)) && !(Number(rawLat) === 0 && Number(rawLng) === 0)
+    ? { lat: Number(rawLat), lng: Number(rawLng) }
+    : null;
   const loading = layoutsState.status === "loading";
   const coursesOptions = courses.map((course) => h("option", { key: course.id || course.label, value: course.id }, course.label));
 
@@ -159,6 +165,7 @@ export function AdminLayoutsManager() {
       h(AdminLayoutUdiscImport, { courseId: selectedCourseId, key: "udisc", onApply: applyUdiscLayout }),
       h(AdminLayoutPositionPool, { courseId: selectedCourseId, key: "pool", pool: layoutsState.positions }),
       h(AdminLayoutBuilder, {
+        courseAnchor,
         editingId,
         key: "builder",
         name: layoutName,

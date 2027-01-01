@@ -4,10 +4,10 @@ import { holeMarker, type ScorableHole } from "./db-courses.js";
 export const MAP_MARK_KINDS = ["tee", "target"] as const;
 export type MapMarkKind = (typeof MAP_MARK_KINDS)[number];
 
-export const MAP_MARK_ACCURACY_MAX_M = 25;
+export const MAP_MARK_ACCURACY_MAX_M = 15;
 export const MAP_MARK_ANCHOR_MAX_M = 80;
-export const MAP_MARK_OUTLIER_M = 15;
-export const MAP_MARK_SPREAD_MAX_M = 12;
+export const MAP_MARK_OUTLIER_M = 10;
+export const MAP_MARK_SPREAD_MAX_M = 8;
 export const MAP_MARK_PUBLISH_MEMBERS = 3;
 
 const EARTH_RADIUS_M = 6371000;
@@ -134,15 +134,25 @@ export function computeMapConsensus(
   if (clustered.length < minMembers) {
     return unpublished(clustered.length, firstMedian);
   }
-  const lat = median(clustered.map((row) => row.lat))!;
-  const lng = median(clustered.map((row) => row.lng))!;
+  let sumW = 0;
+  let sumLat = 0;
+  let sumLng = 0;
+  for (const row of clustered) {
+    const sigma = Math.max(2, Number.isFinite(row.accuracy_m) ? Number(row.accuracy_m) : 10);
+    const w = 1 / (sigma * sigma);
+    sumW += w;
+    sumLat += row.lat * w;
+    sumLng += row.lng * w;
+  }
+  const lat = sumLat / sumW;
+  const lng = sumLng / sumW;
   const center = { lat, lng };
   const spread = Math.max(...clustered.map((row) => haversineMeters(row, center)));
   return {
     hole,
     kind,
-    lat: Number(lat.toFixed(5)),
-    lng: Number(lng.toFixed(5)),
+    lat: Number(lat.toFixed(6)),
+    lng: Number(lng.toFixed(6)),
     samples: unique.length,
     members: clustered.length,
     spread_m: Math.round(spread * 10) / 10,

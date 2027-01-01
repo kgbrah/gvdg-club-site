@@ -90,7 +90,7 @@ export function rangeHud({ from, to, mode, holeFt } = {}) {
 export const GPS_REMAINING_MAX_FT = 2500;
 export const GPS_WATCH_OPTIONS = {
   enableHighAccuracy: true,
-  maximumAge: 15000,
+  maximumAge: 0,
   timeout: 60000,
 };
 
@@ -261,6 +261,7 @@ export function withSelfLocation(players, gps, self) {
   if (!gps || !Number.isFinite(gps.lat) || !Number.isFinite(gps.lng)) return rows;
   const selfIndex = self && Number.isInteger(self.index) ? self.index : null;
   const selfInitials = playerMapInitials(self && (self.initials || self.name));
+  const hasAcc = Number.isFinite(gps.accuracyM) && gps.accuracyM >= 0;
   const idx = rows.findIndex((row) => {
     if (!row) return false;
     if (selfIndex != null && row.index === selfIndex) return true;
@@ -269,13 +270,15 @@ export function withSelfLocation(players, gps, self) {
   });
   if (idx >= 0) {
     const current = rows[idx];
-    rows[idx] = {
+    const next = {
       ...current,
       initials: playerMapInitials(current.initials) || selfInitials || "ME",
       lat: gps.lat,
       lng: gps.lng,
       relClass: "self",
     };
+    if (hasAcc) next.accuracyM = gps.accuracyM;
+    rows[idx] = next;
     return rows;
   }
   const row = {
@@ -285,6 +288,7 @@ export function withSelfLocation(players, gps, self) {
     lng: gps.lng,
     relClass: "self",
   };
+  if (hasAcc) row.accuracyM = gps.accuracyM;
   if (self && self.photo) row.photo = self.photo;
   return rows.concat([row]);
 }
@@ -300,9 +304,10 @@ function playerMapInitials(value) {
   return (first + last).toUpperCase();
 }
 
-export function currentRangeHud(hole, gps, measure, lastLie) {
+export function currentRangeHud(hole, gps, measure, lastLie, options) {
   const holeFt = finite(hole && hole.distance_ft);
   const holeHud = rangeHud({ holeFt, mode: "hole" });
+  const mapTap = options && options.mapTap;
   let primary = null;
   if (measure && measure.a && measure.b) {
     primary = rangeHud({ from: measure.a, mode: "throw", to: measure.b });
@@ -310,8 +315,14 @@ export function currentRangeHud(hole, gps, measure, lastLie) {
     primary = rangeHud({ from: measure.a, mode: "throw", to: gps });
   } else if (measure && measure.a && hole && hole.target) {
     primary = rangeHud({ from: measure.a, to: hole.target });
+  } else if (mapTap && hole && hole.target) {
+    const tapped = rangeHud({ from: mapTap, to: hole.target });
+    if (tapped) primary = { ...tapped, source: "map" };
   } else if (gps && hole && hole.target) {
     primary = rangeHud({ from: gps, to: hole.target });
+    if (primary && Number.isFinite(gps.accuracyM) && gps.accuracyM >= 0) {
+      primary = { ...primary, accuracyM: Math.round(gps.accuracyM * 10) / 10 };
+    }
   } else if (lastLie && hole && hole.target) {
     primary = rangeHud({ from: lastLie, to: hole.target });
   }
@@ -728,7 +739,7 @@ export function playerMarksOnMap(map, players) {
     if (!pt) return;
     const initials = String((player && player.initials) || "").trim().slice(0, 3).toUpperCase();
     if (!initials) return;
-    marks.push({
+    const mark = {
       key: player.index != null ? String(player.index) : `${initials}:${pt.x}:${pt.y}`,
       initials,
       x: pt.x,
@@ -738,7 +749,15 @@ export function playerMarksOnMap(map, players) {
       relClass: player.relClass,
       stale: player.fresh === false,
       photo: playerPhotoSrc(player.photo),
-    });
+    };
+    if (Number.isFinite(player.accuracyM) && player.accuracyM > 0) {
+      const ring = circleEllipse(
+        { bounds: map.bounds, width: map.width, height: map.height, basket: { ...pt, lat: Number(player.lat), lng: Number(player.lng) } },
+        Math.min(player.accuracyM, 40),
+      );
+      if (ring) mark.accuracyRing = ring;
+    }
+    marks.push(mark);
   });
   marks.sort((a, b) => a.x - b.x || a.y - b.y);
   for (let i = 1; i < marks.length; i += 1) {
