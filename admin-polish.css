@@ -2052,3 +2052,116 @@ body.admin-page .gv-camera button:focus-visible { outline: 3px solid var(--accen
   accent-color: var(--primary);
   cursor: pointer;
 }
+
+/* Event-day check-in QR dialog, nudge controls, and roster/payout CSV toolbar (token-only). */
+.admin-desk-head-actions,
+.admin-roster-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+.admin-roster-tools { margin: 0.35rem 0 0.6rem; }
+.admin-roster-tools .admin-btn {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+dialog.admin-checkin-qr-dialog {
+  width: min(calc(100% - 1.5rem), 26rem);
+  max-width: 26rem;
+  margin: auto;
+  padding: 1rem;
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  box-shadow: 0 18px 48px var(--card-shadow);
+  display: grid;
+  gap: 0.7rem;
+}
+dialog.admin-checkin-qr-dialog:not([open]) { display: none; }
+dialog.admin-checkin-qr-dialog::backdrop { background: color-mix(in srgb, var(--dark) 68%, transparent); }
+.admin-checkin-qr-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.admin-checkin-qr-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.admin-checkin-close {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 44px;
+}
+.admin-qr-frame {
+  width: min(100%, 15rem);
+  margin: 0 auto;
+  padding: 0.6rem;
+  border-radius: 12px;
+  background: var(--light);
+  color: var(--dark);
+  border: 1px solid var(--border-color);
+  box-sizing: border-box;
+}
+.admin-qr-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.admin-checkin-url {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.admin-checkin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.45rem;
+}
+.admin-checkin-actions .admin-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 44px;
+}
+.admin-checkin-nudge-section {
+  display: grid;
+  gap: 0.45rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border-color);
+}
+.admin-checkin-nudge-section input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font: inherit;
+  box-sizing: border-box;
+}
+.admin-checkin-nudge-section .admin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+}

@@ -2,6 +2,8 @@ import React from "react";
 
 import { adminConfirm } from "./admin-dialogs.js";
 import { useSettledWhileLoading } from "../shared/settled-state.js";
+import { useAdminRegistrationControlsState } from "./registration-controls.js";
+import { downloadCsvFile, sentPayoutsToCsv, slugifyFilename } from "./event-exports.js";
 
 const h = React.createElement;
 
@@ -63,6 +65,7 @@ function normalizeTransaction(transaction) {
   return {
     amountCents: normalizeNumber(source.amount_cents, 0),
     createdAt: normalizeText(source.created_at),
+    idempotencyKey: normalizeText(source.idempotency_key),
     memberId: normalizeText(source.member_id),
     memberName: normalizeText(source.member_name),
     note: normalizeText(source.note),
@@ -292,6 +295,7 @@ export function AdminRegistrationCtpsList() {
 
 export function AdminRegistrationCreditsList() {
   const [state, setState] = React.useState(() => normalizeCreditsState(EMPTY_CREDITS_STATE));
+  const controls = useAdminRegistrationControlsState();
 
   React.useEffect(() => {
     function update(event) {
@@ -315,13 +319,32 @@ export function AdminRegistrationCreditsList() {
     return h("p", { className: "al-note", "data-react-admin-registration-credits": "empty", role: "status" }, "No store credit payouts yet.");
   }
 
-  return h("div", { className: "wallet-ledger", "data-react-admin-registration-credits": "ready" }, view.payouts.map((transaction, index) => (
-    h(WalletTransactionRow, {
-      index,
-      key: `${transaction.memberId || transaction.memberName || "member"}-${transaction.createdAt || index}-${transaction.amountCents}`,
-      transaction,
-    })
-  )));
+  const selectedEvent = controls.events.find((item) => item.id === controls.selectedEventId);
+  const eventName = selectedEvent?.source?.name || selectedEvent?.label || "Event";
+
+  function exportLedger() {
+    const csv = sentPayoutsToCsv({ eventName, payouts: view.payouts });
+    downloadCsvFile(`${slugifyFilename(eventName)}-sent-payouts.csv`, csv);
+  }
+
+  return h(React.Fragment, null, [
+    h("div", { className: "admin-roster-tools", key: "tools" }, [
+      h("button", {
+        className: "admin-btn secondary",
+        "data-admin-export-payouts-csv": "true",
+        key: "csv",
+        onClick: exportLedger,
+        type: "button",
+      }, "Export Ledger CSV"),
+    ]),
+    h("div", { className: "wallet-ledger", "data-react-admin-registration-credits": "ready", key: "list" }, view.payouts.map((transaction, index) => (
+      h(WalletTransactionRow, {
+        index,
+        key: `${transaction.memberId || transaction.memberName || "member"}-${transaction.createdAt || index}-${transaction.amountCents}`,
+        transaction,
+      })
+    ))),
+  ]);
 }
 
 export function AdminRegistrationAcePot() {

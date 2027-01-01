@@ -1,8 +1,10 @@
 import React from "react";
 import { ManualPlayerRow, RegistrationRow } from "./registration-roster-rows.js";
 import { configuredNames, useAdminRegistrationControlsState } from "./registration-controls.js";
+import { downloadCsvFile, rosterToCsv, slugifyFilename } from "./event-exports.js";
 
 const h = React.createElement;
+const CheckinToolsDialog = React.lazy(() => import("./checkin-tools-dialog.js").then((m) => ({ default: m.CheckinToolsDialog })));
 
 const EMPTY_ROSTER_STATE = { status: "loading", registrations: [], manualPlayers: [] };
 
@@ -76,6 +78,7 @@ function RosterList({ divisions, state, teams }) {
 
 export function AdminRegistrationRoster() {
   const [state, setState] = React.useState(() => normalizeRosterState(EMPTY_ROSTER_STATE));
+  const [qrOpen, setQrOpen] = React.useState(false);
   const controls = useAdminRegistrationControlsState();
   const divisions = configuredNames(controls.config && controls.config.divisions);
   const teams = configuredNames(controls.config && controls.config.teams);
@@ -89,6 +92,20 @@ export function AdminRegistrationRoster() {
   }, []);
 
   const count = state.registrations.length + state.manualPlayers.length;
+  const selectedEvent = controls.events.find((item) => item.id === controls.selectedEventId);
+  const eventName = selectedEvent?.source?.name || selectedEvent?.label || "Event";
+  const uncheckedCount = state.registrations.filter((reg) => !reg.checkedIn && Number(reg.source?.waitlisted) !== 1).length;
+
+  function exportRoster() {
+    const csv = rosterToCsv({
+      eventName,
+      registrations: state.registrations.map((r) => r.source),
+      manualPlayers: state.manualPlayers.map((p) => p.source),
+      config: controls.config || {},
+    });
+    downloadCsvFile(`${slugifyFilename(eventName)}-roster.csv`, csv);
+  }
+
   const title = h("h4", { className: "al-h", key: "title" }, [
     "Registered players (",
     h("span", { key: "count" }, String(count)),
@@ -96,22 +113,55 @@ export function AdminRegistrationRoster() {
     h("span", { className: "al-note", key: "note" }, "- tap Check in on the tee; open Details to edit division, team, hole, or paid"),
   ]);
 
+  const tools = h("div", { className: "admin-roster-tools", key: "tools" }, [
+    controls.selectedEventId ? h("button", {
+      className: "admin-btn secondary",
+      "data-admin-roster-checkin-qr": "true",
+      key: "qr",
+      onClick: () => setQrOpen(true),
+      type: "button",
+    }, "Check-in QR & Nudge") : null,
+    h("button", {
+      className: "admin-btn secondary",
+      "data-admin-export-roster-csv": "true",
+      disabled: count === 0,
+      key: "csv",
+      onClick: exportRoster,
+      type: "button",
+    }, "Export Roster CSV"),
+  ]);
+
+  const dialog = qrOpen && controls.selectedEventId ? h(React.Suspense, { fallback: null, key: `qr-dialog-${controls.selectedEventId}` }, h(CheckinToolsDialog, {
+    eventId: controls.selectedEventId,
+    eventName,
+    key: `qr-${controls.selectedEventId}`,
+    onClose: () => setQrOpen(false),
+    open: qrOpen,
+    uncheckedCount,
+  })) : null;
+
   if (state.status === "loading") {
     return h(React.Fragment, null, [
       title,
+      tools,
       h("p", { className: "al-note", "data-react-admin-registration-roster": "loading", key: "state", role: "status" }, "Loading registered players…"),
+      dialog,
     ]);
   }
 
   if (state.status === "error") {
     return h(React.Fragment, null, [
       title,
+      tools,
       h("p", { className: "al-note err", "data-react-admin-registration-roster": "error", key: "state", role: "alert" }, "Unable to load registered players."),
+      dialog,
     ]);
   }
 
   return h(React.Fragment, null, [
     title,
+    tools,
     h(RosterList, { divisions, key: "list", state, teams }),
+    dialog,
   ]);
 }
