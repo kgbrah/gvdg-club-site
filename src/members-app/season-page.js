@@ -22,6 +22,7 @@ import { lazyPanel } from "./lazy-panel.js";
 
 const h = React.createElement;
 const ScoutingReportCard = lazyPanel(() => import("./scouting-report-card.js"), "ScoutingReportCard");
+const SeasonWrappedCard = lazyPanel(() => import("./season-wrapped-card.js"), "SeasonWrappedCard");
 
 const JUMPS = [
   ["stats-tiles", "Overview"], ["stats-trend", "Trend"], ["stats-history", "History"], ["stats-scoring", "Scoring"],
@@ -223,6 +224,13 @@ function SeasonPageBody({ resultsOnly = false } = {}) {
     state.status === "loading" ? h("p", { className: "dash-note", key: "loading" }, "Loading your season…") : null,
     state.status === "loading" ? h(SkeletonBlocks, { heights: [72, 72], label: "Loading season numbers", key: "tile-skel" }) : null,
     page ? h(JumpBar, { sections: JUMPS, key: "jump" }) : null,
+    state.status === "ready" && !resultsOnly ? h(React.Suspense, { fallback: null, key: "wrapped" }, h(SeasonWrappedCard, {
+      casual: state.allCasual,
+      memberName: context.name,
+      pdgaNo: context.pdgaNo,
+      ratings: state.ratings,
+      results: state.allResults,
+    })) : null,
     state.status === "error" ? h("p", { className: "dash-note", key: "error" }, "Could not load every season number. Showing what we have.") : null,
     page ? h("div", { className: "doubles-quick-stats", id: "stats-tiles", key: "stats" }, [
       h(StatTile, { label: "Event rounds", value: String(page.rounds), key: "rounds" }),
