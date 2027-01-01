@@ -1919,3 +1919,73 @@ body.admin-page .gv-camera button:focus-visible { outline: 3px solid var(--accen
 .app-tool-results li > [aria-current="true"] {
   background: var(--bg-tertiary);
 }
+
+/* MorningDesk walk-up drawer, filter input, stacked handoffs, and inline Today quick-triage. */
+.admin-desk-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+.admin-desk-head .admin-pane-kicker { margin: 0; }
+.admin-desk-head .admin-chip { min-height: 44px; }
+.admin-desk-walkup,
+.admin-desk-tools {
+  display: grid;
+  gap: 0.4rem;
+}
+.admin-desk-walkup {
+  padding: 0.6rem;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-primary);
+}
+.admin-desk-walkup input,
+.admin-desk-tools input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font: inherit;
+}
+.admin-handoff-stack {
+  display: grid;
+  gap: 0.55rem;
+}
+.admin-quick-triage {
+  display: grid;
+  gap: 0.55rem;
+}
+.admin-quick-triage .admin-pane-kicker { margin: 0; }
+.admin-quick-triage-list {
+  display: grid;
+  gap: 0.45rem;
+}
+.admin-quick-triage-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 0.65rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-primary);
+}
+.admin-quick-triage-copy {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+  flex: 1 1 9rem;
+}
+.admin-quick-triage-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 44px;
+  white-space: nowrap;
+}
