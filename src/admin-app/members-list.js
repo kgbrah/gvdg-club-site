@@ -595,8 +595,16 @@ export function AdminMembersList() {
     function update(event) {
       setState(normalizeState(event.detail && typeof event.detail === "object" ? event.detail : EMPTY_STATE));
     }
+    function onSearchRequest(event) {
+      const next = event.detail && typeof event.detail.query === "string" ? event.detail.query : "";
+      setQuery(next);
+    }
     window.addEventListener("gvdg:admin-members-list", update);
-    return () => window.removeEventListener("gvdg:admin-members-list", update);
+    window.addEventListener("gvdg:admin-members-search-request", onSearchRequest);
+    return () => {
+      window.removeEventListener("gvdg:admin-members-list", update);
+      window.removeEventListener("gvdg:admin-members-search-request", onSearchRequest);
+    };
   }, []);
 
   const view = useSettledWhileLoading(state);

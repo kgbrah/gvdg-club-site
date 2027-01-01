@@ -962,6 +962,13 @@ async function verifyRoutes(variant) {
     await tools.getByText("Light or dark mode").waitFor();
     await focusSettled(page);
     const finder = page.getByRole("searchbox", { name: "Find a tool" });
+    await finder.fill("Jordan");
+    await page.locator(".app-tool-results [data-tool-kind='member']").filter({ hasText: "Jordan Reyes" }).first().click();
+    await page.getByRole("heading", { name: "Members", level: 1 }).waitFor();
+    assert.equal(await page.locator("#adminMembersSearch").inputValue(), "Jordan Reyes");
+    await page.locator("#adminMembersSearch").fill("");
+    await nav.getByRole("button", { name: "Tools", exact: true }).click();
+    await page.getByRole("heading", { name: "Tools", level: 1 }).waitFor();
     await finder.fill("course health");
     await finder.press("Enter");
     await page.getByRole("heading", { name: "Course health", level: 1 }).waitFor();
