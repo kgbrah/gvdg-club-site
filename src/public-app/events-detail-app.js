@@ -1,6 +1,6 @@
 import React from "react";
 import { KarmaChip } from "../shared/karma.js";
-import { ChevronLeft, Share2 } from "lucide-react";
+import { ChevronLeft, FileText, Share2 } from "lucide-react";
 
 import {
   formatClubDateTime,
@@ -247,9 +247,28 @@ function fmtBreakdown(raw) {
 
 function FinalResults({ course, data, event }) {
   const [shareOpen, setShareOpen] = React.useState(false);
+  const [recapSlug, setRecapSlug] = React.useState("");
   const rawResults = data.finalResults;
   const results = Array.isArray(rawResults) ? rawResults : [];
   const loaded = data.finalResultsLoaded === true;
+  const eventId = event && event.id != null ? event.id : null;
+  const apiBase = data?.apiBase || publicApiBase();
+
+  React.useEffect(() => {
+    setRecapSlug("");
+    if (!loaded || !results.length || eventId == null || !apiBase) return undefined;
+    const controller = new AbortController();
+    fetch(`${apiBase}/blog/posts?event_id=${encodeURIComponent(String(eventId))}&limit=1`, { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => {
+        if (controller.signal.aborted) return;
+        const first = Array.isArray(body?.posts) ? body.posts[0] : null;
+        if (first && first.slug && first.visibility !== "card") setRecapSlug(String(first.slug));
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [apiBase, eventId, loaded, results.length]);
+
   const matchplay = results.some((result) => parseMatchResult(result && result.match_result));
   const putting = event && event.format === "putting";
   const weighted = putting && scorecardUsesPoints(results);
@@ -273,15 +292,26 @@ function FinalResults({ course, data, event }) {
   return h("section", { "data-react-events-final-results": "true" }, [
     h("div", { className: "final-results-head", key: "head" }, [
       h("h3", { className: "roster-title", key: "title" }, "Final results"),
-      sharePost ? h("button", {
-        className: "event-action-btn",
-        "data-results-share-open": "true",
-        key: "share",
-        onClick: () => setShareOpen(true),
-        type: "button",
-      }, [
-        h(Share2, { "aria-hidden": "true", key: "i", size: 15 }),
-        " Share results",
+      recapSlug || sharePost ? h("div", { className: "final-results-actions", key: "actions" }, [
+        recapSlug ? h("a", {
+          className: "event-action-btn",
+          "data-results-recap-link": recapSlug,
+          href: `gvdg-blog.html#story/${encodeURIComponent(recapSlug)}`,
+          key: "recap",
+        }, [
+          h(FileText, { "aria-hidden": "true", key: "i", size: 15 }),
+          " Read recap",
+        ]) : null,
+        sharePost ? h("button", {
+          className: "event-action-btn",
+          "data-results-share-open": "true",
+          key: "share",
+          onClick: () => setShareOpen(true),
+          type: "button",
+        }, [
+          h(Share2, { "aria-hidden": "true", key: "i", size: 15 }),
+          " Share results",
+        ]) : null,
       ]) : null,
     ]),
     !loaded

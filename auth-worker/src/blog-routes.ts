@@ -28,7 +28,7 @@ import {
 import * as db from "./db.js";
 import type { D1Like } from "./db-types.js";
 import type { Env } from "./env.js";
-import { json } from "./http.js";
+import { corsHeaders, json } from "./http.js";
 import { asInt } from "./input.js";
 import { kvRateLimited } from "./kv-rate-limit.js";
 import { recordMemberNotices } from "./member-messages.js";
@@ -61,6 +61,54 @@ import { getMember, listMembers, normalizePersonName, type Member } from "./rost
 import { computeLeagueStandings, computeTeamStandings } from "./scoring.js";
 
 const PUBLIC_CACHE = { "Cache-Control": "public, max-age=60, stale-while-revalidate=300" } as const;
+const RSS_CACHE = { "Cache-Control": "public, max-age=300, stale-while-revalidate=600" } as const;
+const DEFAULT_PUBLIC_SITE = "https://gvdgclub.com";
+
+function escapeXml(raw: unknown): string {
+  return String(raw ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function toRssDate(raw: unknown): string {
+  const s = String(raw ?? "").trim();
+  const dt = new Date(/^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s}T12:00:00Z` : s);
+  return Number.isNaN(dt.getTime()) ? new Date().toUTCString() : dt.toUTCString();
+}
+
+function buildBlogRssXml(rows: readonly BlogPostRow[], feedUrl: string, siteOrigin = DEFAULT_PUBLIC_SITE): string {
+  const base = siteOrigin.replace(/\/+$/, "");
+  const items = rows.map((row) => {
+    const link = `${base}/gvdg-blog.html#story/${encodeURIComponent(row.slug)}`;
+    return [
+      "    <item>",
+      `      <title>${escapeXml(row.headline)}</title>`,
+      `      <link>${escapeXml(link)}</link>`,
+      `      <guid isPermaLink="true">${escapeXml(link)}</guid>`,
+      `      <pubDate>${escapeXml(toRssDate(row.published_at))}</pubDate>`,
+      `      <category>${escapeXml(row.category)}</category>`,
+      `      <description>${escapeXml(row.dek || "")}</description>`,
+      "    </item>",
+    ].join("\n");
+  }).join("\n");
+
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
+    "  <channel>",
+    "    <title>Greenville Disc Golf Club — Sports Desk</title>",
+    `    <link>${escapeXml(`${base}/gvdg-blog.html`)}</link>`,
+    "    <description>Tournament, league, Ryder Cup, and casual round recaps from Greenville Disc Golf Club.</description>",
+    "    <language>en-us</language>",
+    `    <atom:link href="${escapeXml(feedUrl)}" rel="self" type="application/rss+xml" />`,
+    ...(items ? [items] : []),
+    "  </channel>",
+    "</rss>",
+  ].join("\n");
+}
 const PRIVATE_CACHE = { "Cache-Control": "private, no-store" } as const;
 const SCOUTING_NO_PDGA_TTL_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_BACKFILL_BATCH = 5;
@@ -1118,6 +1166,32 @@ export async function handleBlogRoute(
   const seg = pathname.split("/").filter(Boolean);
   const url = new URL(request.url);
 
+  // GET /blog/rss.xml (public RSS 2.0 feed — strictly public posts, never card-only casual rounds)
+  if (seg.length === 2 && seg[1] === "rss.xml") {
+    const feedUrl = `${url.origin}/blog/rss.xml`;
+    let rows: BlogPostRow[] = [];
+    try {
+      const res = await env.DB.prepare(
+        `SELECT * FROM club_blog_posts
+         WHERE COALESCE(visibility, 'public') = 'public'
+         ORDER BY published_at DESC, id DESC LIMIT 40`,
+      ).all<BlogPostRow>();
+      rows = res.results || [];
+    } catch (error) {
+      if (!isMissingTable(error)) throw error;
+    }
+    const xml = buildBlogRssXml(rows, feedUrl, DEFAULT_PUBLIC_SITE);
+    return new Response(xml, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/rss+xml; charset=utf-8",
+        "X-Content-Type-Options": "nosniff",
+        ...RSS_CACHE,
+        ...corsHeaders(origin),
+      },
+    });
+  }
+
   // GET /blog/posts (guests see public posts; signed-in members also see their own card-only casual round writeups)
   if (seg.length === 2 && seg[1] === "posts") {
     const claims = await requireAuth(request, env);
@@ -1144,6 +1218,16 @@ export async function handleBlogRoute(
     if (category) {
       where.push("category = ?");
       binds.push(category);
+    }
+    const rawEventId = url.searchParams.get("event_id");
+    if (rawEventId != null && rawEventId.trim() !== "") {
+      const eventId = asInt(rawEventId);
+      if (eventId != null && eventId > 0) {
+        where.push("event_id = ?");
+        binds.push(eventId);
+      } else {
+        where.push("1 = 0");
+      }
     }
     if (q) {
       const like = `%${q.toLowerCase()}%`;

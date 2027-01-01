@@ -450,3 +450,99 @@ header .logo:hover .logo-image { transform: none; }
   #returned-discs { width: calc(100% - 24px); margin: 16px auto; padding: 16px; }
   #returned-discs .section-title { font-size: 2rem; }
 }
+
+/* Latest from the Sports Desk (Club Blog strip): matches #returned-discs and #area-tournaments. */
+#latest-stories {
+  width: calc(100% - 48px);
+  max-width: 1200px;
+  margin: 32px auto;
+  padding: 32px;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  background: var(--bg-secondary);
+}
+#latest-stories .section-title {
+  margin-bottom: 8px;
+  text-align: left;
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  font-weight: 400;
+  letter-spacing: 0.035em;
+  color: var(--text-primary);
+}
+#latest-stories .section-subtitle { margin: 0 0 24px; color: var(--text-secondary); font-size: 0.95rem; line-height: 1.5; }
+#latest-stories .home-blog-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#latest-stories .home-blog-card {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-primary);
+  min-width: 0;
+}
+#latest-stories .home-blog-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+#latest-stories .home-blog-cat {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-weight: 700;
+}
+#latest-stories .home-blog-title {
+  margin: 0;
+  font: 700 1.02rem/1.3 'Archivo', system-ui, sans-serif;
+  color: var(--text-primary);
+}
+#latest-stories .home-blog-title a { color: inherit; text-decoration: none; }
+#latest-stories .home-blog-title a:hover { text-decoration: underline; text-underline-offset: 3px; }
+#latest-stories .home-blog-dek {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+#latest-stories .home-blog-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+  margin-top: 20px;
+}
+#latest-stories .view-all-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--secondary-text);
+  font-weight: 700;
+  text-underline-offset: 4px;
+}
+#latest-stories .home-blog-rss {
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+.blog-strip-sentinel { height: 1px; }
+@media (max-width: 768px) {
+  #latest-stories { width: calc(100% - 24px); margin: 16px auto; padding: 16px; }
+  #latest-stories .section-title { font-size: 2rem; }
+}

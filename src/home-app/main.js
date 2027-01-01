@@ -10,6 +10,7 @@ import { HomePageChrome } from "./page-chrome.js";
 import { HomeBackToTop } from "./page-controls.js";
 import { HomeScoringTeaser } from "./scoring-teaser.js";
 import { HomeReturnedStrip } from "./returned-strip.js";
+import { HomeBlogStrip } from "./blog-strip.js";
 import { CrottsWidget } from "../shared/crotts-widget.js";
 import { installOutsideLinkHandoff } from "../shared/outside-link.js";
 import { renewMemberSession } from "../shared/member-session.js";
@@ -63,6 +64,11 @@ if (tournamentsMount) {
 const returnedMount = document.getElementById("homeReactReturnedApp");
 if (returnedMount) {
   createRoot(returnedMount).render(h(HomeReturnedStrip));
+}
+
+const blogStripMount = document.getElementById("homeReactBlogApp");
+if (blogStripMount) {
+  createRoot(blogStripMount).render(h(HomeBlogStrip));
 }
 
 const coursesMount = document.getElementById("homeReactCoursesApp");

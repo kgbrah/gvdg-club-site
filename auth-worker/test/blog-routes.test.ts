@@ -403,6 +403,38 @@ describe("Club blog & member scouting Worker routes", () => {
     expect(list.posts.find((p) => p.slug === "event-102")?.publishedAt).toBe("2026-07-11");
     expect(list.posts.find((p) => p.slug === "event-101")?.publishedAt).toBe("2026-11-08");
 
+    // Event cross-link filter returns only the matching public post
+    const byEvent = await worker.fetch(new Request("https://auth.example/blog/posts?event_id=101&limit=1", { headers: { Origin: ORIGIN } }), env);
+    expect(byEvent.status).toBe(200);
+    const byEventData = (await byEvent.json()) as { posts: Array<{ slug: string }> };
+    expect(byEventData.posts.map((p) => p.slug)).toEqual(["event-101"]);
+
+    // Invalid event_id returns empty instead of ignoring the filter
+    const badEvent = await worker.fetch(new Request("https://auth.example/blog/posts?event_id=abc", { headers: { Origin: ORIGIN } }), env);
+    expect(badEvent.status).toBe(200);
+    expect(((await badEvent.json()) as { posts: unknown[] }).posts).toHaveLength(0);
+
+    // Public RSS feed excludes card-only private posts and escapes XML safely
+    await db.prepare(
+      `INSERT INTO club_blog_posts (slug, kind, category, headline, dek, body, highlights_json, dateline, published_at, source_hash, generator, visibility)
+       VALUES (?, 'casual', ?, ?, ?, ?, '[]', 'GREENVILLE, NC', '2026-12-30', 'hash-card', 'ai', ?)`,
+    ).bind("private-casual-card", "casual_round", "Secret <Card> Round", "Should never appear in RSS", "Private body", "card").run();
+    await db.prepare(
+      `INSERT INTO club_blog_posts (slug, kind, category, headline, dek, body, highlights_json, dateline, published_at, source_hash, generator, visibility)
+       VALUES (?, 'event', ?, ?, ?, ?, '[]', 'GREENVILLE, NC', '2026-12-29', 'hash-esc', 'ai', ?)`,
+    ).bind("escape-test", "tournament", "Chips & Putts <Pro>", "A \"tight\" battle", "Body", "public").run();
+
+    const rssRes = await worker.fetch(new Request("https://auth.example/blog/rss.xml", { headers: { Origin: ORIGIN } }), env);
+    expect(rssRes.status).toBe(200);
+    expect(rssRes.headers.get("Content-Type")).toContain("application/rss+xml");
+    const rss = await rssRes.text();
+    expect(rss).toContain("<rss version=\"2.0\"");
+    expect(rss).toContain("https://gvdgclub.com/gvdg-blog.html#story/event-101");
+    expect(rss).toContain("Chips &amp; Putts &lt;Pro&gt;");
+    expect(rss).toContain("A &quot;tight&quot; battle");
+    expect(rss).not.toContain("private-casual-card");
+    expect(rss).not.toContain("Secret <Card> Round");
+
     // Single article reader
     const artRes = await worker.fetch(new Request("https://auth.example/blog/posts/event-102", { headers: { Origin: ORIGIN } }), env);
     expect(artRes.status).toBe(200);
