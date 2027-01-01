@@ -239,6 +239,7 @@ test("gpsErrorPolicy keeps the last fix and retries timeouts", () => {
   assert.deepEqual(gpsErrorPolicy(3, true), { keepFix: true, restart: true, retryMs: 2000, status: "ready" });
   assert.deepEqual(gpsErrorPolicy(2, false), { keepFix: true, restart: true, retryMs: 2000, status: "watching" });
   assert.equal(GPS_WATCH_OPTIONS.timeout, 60000);
+  assert.equal(GPS_WATCH_OPTIONS.maximumAge, 0);
   assert.equal(GPS_WATCH_OPTIONS.enableHighAccuracy, true);
 });
 
@@ -409,4 +410,30 @@ test("projectLooseHoleMap falls back to courseAnchor area map without letting GP
     holeMapCredit({ tee: { lat: 1, lng: 2 }, target: { lat: 3, lng: 4, source: "osm" } }),
     `${SATELLITE_CREDIT} · ${OSM_CREDIT}`,
   );
+});
+
+test("withSelfLocation, playerMarksOnMap, and currentRangeHud carry accuracyM and mapTap overrides", () => {
+  const selfWithAcc = withSelfLocation([], { lat: 35.6005, lng: -77.37, accuracyM: 6 }, { index: 0, initials: "KG" });
+  assert.equal(selfWithAcc[0].accuracyM, 6);
+
+  const map = projectHoleMap({
+    hole: 1,
+    distance_ft: 300,
+    tee: { lat: 35.6, lng: -77.37 },
+    target: { lat: 35.601, lng: -77.37 },
+  });
+  const marks = playerMarksOnMap(map, selfWithAcc);
+  assert.ok(marks[0].accuracyRing);
+  assert.ok(marks[0].accuracyRing.rx > 0 && marks[0].accuracyRing.ry > 0);
+
+  const hole = { distance_ft: 308, target: { lat: 35.6, lng: -77.37 } };
+  const gps = { ...northOf(hole.target, 25), accuracyM: 4.2 };
+  const tapped = northOf(hole.target, 15);
+  const liveHud = currentRangeHud(hole, gps, null, null);
+  assert.equal(liveHud.accuracyM, 4.2);
+  assert.equal(liveHud.ft, 82);
+
+  const mapHud = currentRangeHud(hole, gps, null, null, { mapTap: tapped });
+  assert.equal(mapHud.source, "map");
+  assert.equal(mapHud.ft, 49);
 });

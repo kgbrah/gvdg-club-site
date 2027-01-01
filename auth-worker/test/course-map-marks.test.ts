@@ -36,7 +36,8 @@ describe("parseMapMarkBody", () => {
 describe("map mark quality", () => {
   it("rejects fuzzy GPS and far-from-anchor marks", () => {
     expect(mapMarkAccuracyOk(12)).toBe(true);
-    expect(mapMarkAccuracyOk(40)).toBe(false);
+    expect(mapMarkAccuracyOk(15)).toBe(true);
+    expect(mapMarkAccuracyOk(20)).toBe(false);
     expect(mapMarkAccuracyOk(null)).toBe(true);
     expect(mapMarkNearAnchor({ lat: 35.6121, lng: -77.366 }, TEE)).toBe(true);
     expect(mapMarkNearAnchor({ lat: 35.62, lng: -77.35 }, TEE)).toBe(false);
@@ -76,6 +77,27 @@ describe("computeMapConsensus", () => {
     const result = computeMapConsensus(4, "tee", clustered);
     expect(result.published).toBe(false);
     expect(result.members).toBe(2);
+  });
+
+  it("weights consensus by inverse variance and stores 6 decimal places", () => {
+    const result = computeMapConsensus(5, "target", [
+      { member_id: "m_a", lat: 35.612000, lng: -77.366000, accuracy_m: 2 },
+      { member_id: "m_b", lat: 35.612001, lng: -77.366001, accuracy_m: 2 },
+      { member_id: "m_c", lat: 35.612050, lng: -77.366040, accuracy_m: 14 },
+    ]);
+    expect(result.published).toBe(true);
+    expect(result.lat).toBeLessThan(35.612005);
+    expect(result.lat).toBe(Number(result.lat.toFixed(6)));
+    expect(result.lng).toBe(Number(result.lng.toFixed(6)));
+  });
+
+  it("keeps spread wider than 8 m unpublished", () => {
+    const result = computeMapConsensus(6, "target", [
+      { member_id: "m_a", lat: 35.612000, lng: -77.366000, accuracy_m: 5 },
+      { member_id: "m_b", lat: 35.612080, lng: -77.366000, accuracy_m: 5 },
+      { member_id: "m_c", lat: 35.612160, lng: -77.366000, accuracy_m: 5 },
+    ]);
+    expect(result.published).toBe(false);
   });
 });
 

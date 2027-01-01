@@ -1,6 +1,7 @@
 import React from "react";
 
-import { estimateHole, layoutPayload, newHoleRow, normalizePosition } from "./layouts-model.js";
+import { estimateHole, holePinAudit, layoutPayload, layoutPinAuditSummary, newHoleRow, normalizePosition } from "./layouts-model.js";
+import { AdminPinCalibrator } from "./pin-calibrator.js";
 
 const h = React.createElement;
 
@@ -43,8 +44,9 @@ function PositionSelect({ "aria-label": ariaLabel, current, kind, onChange, pool
   ]);
 }
 
-function BuilderRow({ index, onRemove, onUpdate, pool, row }) {
+function BuilderRow({ index, onCalibrate, onRemove, onUpdate, pool, row }) {
   const estimate = estimateHole(row);
+  const audit = holePinAudit(row);
   const rowClass = row.verified ? "al-row-verified" : undefined;
   const update = (patch) => onUpdate({ ...row, ...patch });
 
@@ -88,13 +90,21 @@ function BuilderRow({ index, onRemove, onUpdate, pool, row }) {
       row.verified ? h("span", { className: "al-verified", key: "verified" }, "verified") : null,
       h("span", { key: "feet" }, estimate.ft == null ? "none" : `${estimate.ft} ft`),
       estimate.source ? h("span", { className: "src", key: "source" }, ` ${estimate.source}`) : null,
+      audit.status === "drift"
+        ? h("span", { className: "al-drift", key: "drift" }, ` ${audit.driftFt > 0 ? "+" : ""}${audit.driftFt} ft vs ${audit.refSource}`)
+        : null,
     ]),
-    h("td", { key: "remove" }, h("button", { "aria-label": `Remove hole ${index + 1}`, className: "al-poolitem", onClick: onRemove, type: "button" }, "Remove")),
+    h("td", { key: "remove" }, [
+      h("button", { "aria-label": `Calibrate hole ${index + 1} pins`, className: "al-poolitem", key: "pin", onClick: onCalibrate, type: "button" }, "Pin"),
+      h("button", { "aria-label": `Remove hole ${index + 1}`, className: "al-poolitem", key: "rm", onClick: onRemove, type: "button" }, "Remove"),
+    ]),
   ]);
 }
 
-export function AdminLayoutBuilder({ editingId, name, onNameChange, onReset, onRowsChange, onSave, pending, pool, rows }) {
+export function AdminLayoutBuilder({ courseAnchor, editingId, name, onNameChange, onReset, onRowsChange, onSave, pending, pool, rows }) {
   const normalizedPool = pool.map(normalizePosition);
+  const [calibratingHole, setCalibratingHole] = React.useState(null);
+  const auditSummary = layoutPinAuditSummary(rows);
 
   function updateRow(index, row) {
     onRowsChange(rows.map((candidate, i) => i === index ? row : candidate));
@@ -102,6 +112,14 @@ export function AdminLayoutBuilder({ editingId, name, onNameChange, onReset, onR
 
   function save() {
     onSave({ id: editingId, name, holes: layoutPayload(rows) });
+  }
+
+  function openCalibrator() {
+    const firstFlagged = rows.findIndex((row) => {
+      const status = holePinAudit(row).status;
+      return status === "drift" || status === "missing";
+    });
+    setCalibratingHole(firstFlagged >= 0 ? firstFlagged : 0);
   }
 
   return h("div", { className: "al-section", "data-react-admin-layout-builder": "" }, [
@@ -119,12 +137,32 @@ export function AdminLayoutBuilder({ editingId, name, onNameChange, onReset, onR
         value: name,
       }),
     }),
+    h("div", { className: "al-audit-bar", key: "audit" }, [
+      h("span", { className: "al-note", key: "mapped" }, `${auditSummary.mapped}/${auditSummary.total} holes mapped`),
+      auditSummary.drifted > 0 ? h("span", { className: "al-drift", key: "drifted" }, `${auditSummary.drifted} off by >15 ft`) : null,
+      rows.length > 0 ? h("button", { className: "admin-btn secondary", key: "cal", onClick: openCalibrator, type: "button" }, "Calibrate pins on map") : null,
+    ]),
+    calibratingHole != null && rows.length > 0 ? h(AdminPinCalibrator, {
+      courseAnchor,
+      holeIndex: calibratingHole,
+      key: "calibrator",
+      onClose: () => setCalibratingHole(null),
+      onSave: save,
+      onSelectHole: setCalibratingHole,
+      onUpdateRow: updateRow,
+      pending,
+      rows,
+    }) : null,
     h("div", { className: "admin-table-scroll", key: "table", role: "region", "aria-label": "Layout hole table", tabIndex: 0 }, h("table", { className: "al-holes" }, [
       h("thead", { key: "head" }, h("tr", null, ["#", "Par", "Tee", "Target", "Manual ft", "Est.", ""].map((label) => h("th", { key: label }, label)))),
       h("tbody", { id: "alHoles", key: "body" }, rows.map((row, index) => h(BuilderRow, {
         index,
         key: row.key,
-        onRemove: () => onRowsChange(rows.filter((_, i) => i !== index)),
+        onCalibrate: () => setCalibratingHole(index),
+        onRemove: () => {
+          setCalibratingHole((cur) => (cur === index ? null : (cur != null && cur > index ? cur - 1 : cur)));
+          onRowsChange(rows.filter((_, i) => i !== index));
+        },
         onUpdate: (next) => updateRow(index, next),
         pool: normalizedPool,
         row,

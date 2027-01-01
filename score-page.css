@@ -338,6 +338,12 @@
         .hole-map-lie-dot { fill: var(--primary-strong); stroke: var(--light); stroke-width: 1.6; }
         .hole-map-north { fill: white; font: 700 13px Archivo, sans-serif; paint-order: stroke; stroke: black; stroke-width: 3; }
         .hole-map-player { pointer-events: none; }
+        .hole-map-gps-ring {
+            fill: color-mix(in srgb, var(--primary) 14%, transparent);
+            stroke: color-mix(in srgb, var(--primary) 50%, transparent);
+            stroke-width: 1.2;
+            pointer-events: none;
+        }
         .hole-map-player-dot { fill: var(--primary-strong); stroke: white; stroke-width: 2; }
         .hole-map-player.self .hole-map-player-dot { fill: var(--primary); stroke: white; }
         .hole-map-player-ring { fill: none; stroke: white; stroke-width: 2.2; }
@@ -500,10 +506,35 @@
         }
         .hole-range-hud.in-c1 strong { color: var(--under); }
         .hole-range-hud.in-c2 strong { color: var(--accent); }
+        .hole-range-hud.is-weak-gps {
+            border-color: color-mix(in srgb, var(--warning, #d97706) 55%, var(--border-color));
+        }
+        .hole-range-hud-acc {
+            display: block; margin-top: 0.08rem; font-size: 0.56rem; line-height: 1.05;
+            font-style: normal; font-weight: 700; color: var(--text-muted); white-space: nowrap;
+        }
+        .hole-range-hud-acc.is-weak { color: var(--warning, #d97706); font-weight: 800; }
+        .hole-range-hud-acc.is-map { color: var(--primary); font-weight: 800; }
         .hole-range-hud-gps {
             display: block; margin-top: 0.12rem; font-size: 0.58rem; font-style: normal; font-weight: 800;
             text-transform: uppercase; letter-spacing: 0.04em; color: var(--primary);
         }
+        .pin-survey-panel { display: grid; gap: 0.75rem; }
+        .pin-survey-copy { margin: 0; font-size: 0.9rem; color: var(--text-muted); }
+        .pin-survey-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: 0.5rem; margin: 0; }
+        .pin-survey-metrics > div {
+            padding: 0.5rem 0.65rem; border: 1px solid var(--border-color); border-radius: 10px;
+            background: var(--bg-tertiary);
+        }
+        .pin-survey-metrics dt { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); }
+        .pin-survey-metrics dd { margin: 0.15rem 0 0; font-size: 1rem; font-weight: 800; color: var(--text-primary); }
+        .pin-survey-bar { height: 8px; border-radius: 999px; background: var(--bg-tertiary); overflow: hidden; border: 1px solid var(--border-color); }
+        .pin-survey-fill { height: 100%; background: var(--primary); transition: width 0.25s ease; }
+        .pin-survey-fill.is-locked { background: var(--under, #2e9e44); }
+        .pin-survey-status { margin: 0; font-size: 0.84rem; font-weight: 700; color: var(--text-primary); }
+        .pin-survey-status.is-locked { color: var(--under, #2e9e44); }
+        .pin-survey-status.is-weak { color: var(--warning, #d97706); }
+        .pin-survey-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
         .score-glove-stage .hole-map-caption,
         .score-glove-stage .hole-map-credit { display: none; }
         .score-glove-stage .hole-media-empty {

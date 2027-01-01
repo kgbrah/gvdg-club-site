@@ -108,18 +108,24 @@ export function ScorecardView(props) {
   const clearUndoRef = React.useRef(null);
   const [padRowState, setPadRowState] = React.useState({ scope: "", value: null });
   const [measureState, setMeasureState] = React.useState({ scope: "", value: null });
+  const [mapRangeState, setMapRangeState] = React.useState({ scope: "", value: null });
   const holeNumber = props.hole && props.hole.hole;
   const uiScope = `${holeNumber}:${props.scorerIndex}:${props.clipRecovery?.scopeKey || ""}`;
   const throws = props.throwsByHole?.[holeNumber] || [];
   const [pinnedFocusState, setPinnedFocusState] = React.useState({ scope: "", value: null });
   const padRow = padRowState.scope === uiScope ? padRowState.value : null;
   const measure = measureState.scope === uiScope ? measureState.value : null;
+  const mapRange = mapRangeState.scope === uiScope ? mapRangeState.value : null;
   const pinnedFocus = pinnedFocusState.scope === uiScope ? pinnedFocusState.value : null;
   const setPadRow = (next) => setPadRowState((prev) => ({
     scope: uiScope,
     value: typeof next === "function" ? next(prev.scope === uiScope ? prev.value : null) : next,
   }));
   const setMeasure = (next) => setMeasureState((prev) => ({
+    scope: uiScope,
+    value: typeof next === "function" ? next(prev.scope === uiScope ? prev.value : null) : next,
+  }));
+  const setMapRange = (next) => setMapRangeState((prev) => ({
     scope: uiScope,
     value: typeof next === "function" ? next(prev.scope === uiScope ? prev.value : null) : next,
   }));
@@ -133,7 +139,7 @@ export function ScorecardView(props) {
   const [rangeLockOn, setRangeLockOn] = React.useState(() => readRangeLockEnabled(typeof localStorage === "undefined" ? null : localStorage));
   const rangePosted = React.useRef(null);
   const lie = lastThrow(throws);
-  const hud = currentRangeHud(props.hole, gps.fix, measure, lie);
+  const hud = currentRangeHud(props.hole, gps.fix, measure, lie, mapRange ? { mapTap: mapRange } : undefined);
   const remaining = hud && hud.mode === "remaining" ? hud.ft : null;
   const mapFocus = resolveMapFocus(pinnedFocus, remaining);
   const measuring = Boolean(measure);
@@ -234,11 +240,13 @@ export function ScorecardView(props) {
       return;
     }
     persistThrows((rows) => addThrow(rows, point, 0));
+    setMapRange(point);
   }
   function onMapFocus(id) {
     setPinnedFocus((current) => (current === id ? null : id));
   }
   function onMarkLie() {
+    setMapRange(null);
     const currentFix = gps.getShotFix() || gps.fix;
     if (currentFix) {
       persistThrows((rows) => addThrow(rows, currentFix, 0));
@@ -247,6 +255,7 @@ export function ScorecardView(props) {
     gps.enableGps();
   }
   function onUndoThrow() {
+    setMapRange(null);
     if (!throws.length) return;
     const dropped = throws[throws.length - 1];
     const droppedNumber = dropped?.n || throws.length;
@@ -263,13 +272,13 @@ export function ScorecardView(props) {
       });
     }
   }
-  function onMapMark(kind) {
-    const currentFix = gps.getShotFix() || gps.fix;
+  function onMapMark(kind, overrideFix) {
+    const currentFix = overrideFix || gps.getShotFix() || gps.fix;
     if (!currentFix) {
       gps.enableGps();
       return;
     }
-    if (Number.isFinite(currentFix.accuracyM) && currentFix.accuracyM > 25) {
+    if (Number.isFinite(currentFix.accuracyM) && currentFix.accuracyM > 15) {
       if (typeof props.onMapMark === "function") props.onMapMark(kind, holeNumber, currentFix, "gps_inaccurate");
       return;
     }
@@ -327,6 +336,7 @@ export function ScorecardView(props) {
   const map = props.putting ? null : h(HoleMedia, {
     ...props, activeHoleIndex, key: "hole-media", gpsFix: gps.fix, gpsStatus: gps.status, lastThrow: lastThrowLine, lie, mapFocus,
     measureFrom: measure && measure.a, measureTo, nextTee, rangeHud: hud, scoreFlight, throws,
+    onClearMapRange: mapRange ? () => setMapRange(null) : null,
     onEnableGps: gps.enableGps, onMapFocus, onMapPoint, onMarkLie,
     onMarkPin, onMarkTee,
     onUndoThrow,
@@ -347,6 +357,8 @@ export function ScorecardView(props) {
   ];
   const tools = h(RoundTools, {
     ...props, onMarkPin, onMarkTee, key: "round-tools", clipDrafts, measureLabel, measuring, rangeLockOn, getShotFix: gps.getShotFix,
+    subscribeFixes: gps.subscribeFixes,
+    onSubmitMapMark: typeof props.onMapMark === "function" ? onMapMark : null,
     enableGps: gps.enableGps, shotMeasurement: measure?.b ? remainingFt(measure.a, measure.b) : null, wrist, roundDetails,
     onMeasure, onToggleLock, onWrist: () => setWrist(true),
   });

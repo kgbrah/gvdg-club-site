@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { useAccessibleDialog } from "../shared/a11y.js";
 import { HoleMap } from "../shared/hole-map.js";
+import { gpsAccuracyLabel, stepGpsFilter } from "../shared/gps-filter.js";
 import { GPS_WATCH_OPTIONS, gpsErrorPolicy, gpsHudPrompt, withSelfLocation } from "../shared/hole-map-model.js";
 import { preloadRoundMaps } from "../shared/satellite-preload.js";
 
@@ -79,7 +80,17 @@ export function useDeviceFix() {
   const retryTimer = React.useRef(null);
   const fixRef = React.useRef(null);
   const shotFixRef = React.useRef(null);
+  const filterStateRef = React.useRef(null);
+  const rawListenersRef = React.useRef(new Set());
+  const lastKickAtRef = React.useRef(0);
+  const onFixRef = React.useRef(null);
   const alive = React.useRef(true);
+
+  const subscribeFixes = React.useCallback((listener) => {
+    if (typeof listener !== "function") return () => {};
+    rawListenersRef.current.add(listener);
+    return () => { rawListenersRef.current.delete(listener); };
+  }, []);
 
   const enableGps = React.useCallback(() => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
@@ -101,25 +112,27 @@ export function useDeviceFix() {
       const lat = pos.coords && pos.coords.latitude;
       const lng = pos.coords && pos.coords.longitude;
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-      const next = { lat, lng };
-      if (Number.isFinite(pos.coords && pos.coords.accuracy)) next.accuracyM = pos.coords.accuracy;
-      if (Number.isSafeInteger(pos.timestamp)) next.observedAt = pos.timestamp;
-      shotFixRef.current = next;
-      const prev = fixRef.current;
-      // Phone GPS jitters a few meters. Repainting on every tick reloads the
-      // hole picture. Keep the last fix until the phone moves or accuracy meaningfully improves.
-      const prevAcc = Number.isFinite(prev?.accuracyM) ? prev.accuracyM : Infinity;
-      const nextAcc = Number.isFinite(next.accuracyM) ? next.accuracyM : Infinity;
-      const improvedAccuracy = nextAcc < prevAcc - 1 || (prevAcc > 15 && nextAcc <= 15);
-      if (prev && !improvedAccuracy && Math.abs(prev.lat - lat) < 0.00008 && Math.abs(prev.lng - lng) < 0.00008) return;
-      fixRef.current = next;
-      setFix(next);
+      const raw = { lat, lng };
+      if (Number.isFinite(pos.coords && pos.coords.accuracy)) raw.accuracyM = pos.coords.accuracy;
+      if (Number.isSafeInteger(pos.timestamp)) raw.observedAt = pos.timestamp;
+      rawListenersRef.current.forEach((listener) => {
+        try { listener(raw); } catch { /* survey listener errors must not break GPS */ }
+      });
+      const step = stepGpsFilter(filterStateRef.current, raw, Date.now());
+      filterStateRef.current = step.state;
+      if (!step.accepted || !step.fix) return;
+      shotFixRef.current = step.fix;
+      if (!step.emit) return;
+      fixRef.current = step.fix;
+      setFix(step.fix);
       setStatus("ready");
     }
+    onFixRef.current = onFix;
     try {
+      lastKickAtRef.current = Date.now();
       navigator.geolocation.getCurrentPosition(onFix, () => {}, {
         enableHighAccuracy: true,
-        maximumAge: GPS_WATCH_OPTIONS.maximumAge,
+        maximumAge: 0,
         timeout: 8000,
       });
     } catch {
@@ -132,6 +145,7 @@ export function useDeviceFix() {
         if (!policy.keepFix) {
           fixRef.current = null;
           shotFixRef.current = null;
+          filterStateRef.current = null;
           setFix(null);
         }
         setStatus(policy.status);
@@ -150,9 +164,22 @@ export function useDeviceFix() {
     enableGps();
     function onResume() {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
-      // A live watch already delivers the next fix. Restarting it on every
-      // focus (Android picture-in-picture does this constantly) flashes the map.
-      if (watchId.current != null) return;
+      // A live watch already delivers ticks; nudge a single fresh fix on wake
+      // without restarting the watch (restarting flashes on Android PiP focus events).
+      if (watchId.current != null) {
+        const now = Date.now();
+        if (onFixRef.current && navigator.geolocation && now - lastKickAtRef.current >= 3000) {
+          lastKickAtRef.current = now;
+          try {
+            navigator.geolocation.getCurrentPosition(onFixRef.current, () => {}, {
+              enableHighAccuracy: true,
+              maximumAge: 0,
+              timeout: 8000,
+            });
+          } catch { /* live watch remains active */ }
+        }
+        return;
+      }
       enableGps();
     }
     document.addEventListener("visibilitychange", onResume);
@@ -184,25 +211,30 @@ export function useDeviceFix() {
       }
     };
   }, [enableGps]);
-  return { enableGps, fix, status, getShotFix: () => shotFixRef.current };
+  return { enableGps, fix, status, getShotFix: () => shotFixRef.current, subscribeFixes };
 }
 
 function RangeHud(props) {
   if (!props.hud) return null;
   const circleClass = props.hud.circle === "C1" ? " in-c1" : props.hud.circle === "C2" ? " in-c2" : "";
   const hasReading = props.hud.mode !== "hole";
-  const prompt = gpsHudPrompt(props.gpsStatus, props.hud && props.hud.mode);
-  const clickable = Boolean(prompt && props.onEnableGps);
+  const isMapTap = props.hud.source === "map";
+  const acc = !isMapTap && hasReading && Number.isFinite(props.hud.accuracyM) ? gpsAccuracyLabel(props.hud.accuracyM) : null;
+  const prompt = isMapTap ? "" : gpsHudPrompt(props.gpsStatus, props.hud && props.hud.mode);
+  const clearableMap = isMapTap && typeof props.onClearMapRange === "function";
+  const enableClickable = Boolean(prompt && props.onEnableGps);
+  const clickable = clearableMap || enableClickable;
   const nextTee = props.nextTee;
   const lastThrowLine = props.lastThrow;
+  const showAcc = Boolean(acc && (acc.weak || !(nextTee && lastThrowLine)));
   return h(clickable ? "button" : "div", {
-    "aria-label": clickable ? prompt : undefined,
+    "aria-label": clearableMap ? "Return to live GPS distance" : (enableClickable ? prompt : undefined),
     "aria-live": "polite",
-    className: "hole-range-hud" + circleClass + (clickable ? " hole-range-hud-btn" : ""),
+    className: "hole-range-hud" + circleClass + (acc?.weak ? " is-weak-gps" : "") + (clickable ? " hole-range-hud-btn" : ""),
     key: "range",
     role: clickable ? undefined : "status",
     type: clickable ? "button" : undefined,
-    onClick: clickable ? props.onEnableGps : undefined,
+    onClick: clearableMap ? props.onClearMapRange : (enableClickable ? props.onEnableGps : undefined),
   }, [
     hasReading ? h("strong", { key: "ft" }, props.hud.ft + " ft") : null,
     hasReading ? h("span", { key: "cap" }, props.hud.caption) : null,
@@ -212,6 +244,11 @@ function RangeHud(props) {
     lastThrowLine
       ? h("em", { className: "hole-range-hud-throw", key: "throw" }, lastThrowLine.ft + " ft " + lastThrowLine.caption)
       : null,
+    isMapTap
+      ? h("em", { className: "hole-range-hud-acc is-map", key: "acc" }, "From map · tap for GPS")
+      : (showAcc
+        ? h("em", { className: "hole-range-hud-acc" + (acc.weak ? " is-weak" : ""), key: "acc" }, acc.label)
+        : null),
     prompt ? h("em", { className: "hole-range-hud-gps", key: "gps" }, prompt) : null,
   ]);
 }
@@ -292,7 +329,7 @@ export function HoleMedia(props) {
           hole: props.hole, layoutId: props.layoutId, schematic: props.offline,
           hud: h(RangeHud, {
             gpsStatus: props.gpsStatus, hud: props.rangeHud, lastThrow: props.lastThrow,
-            nextTee: props.nextTee, onEnableGps: props.onEnableGps,
+            nextTee: props.nextTee, onClearMapRange: props.onClearMapRange, onEnableGps: props.onEnableGps,
           }),
           key: "map-card", lie: props.lie, measureFrom: props.measureFrom, measureTo: props.measureTo,
           players: withSelfLocation(props.playerLocations, props.gpsFix, props.selfMark),

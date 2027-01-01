@@ -787,6 +787,16 @@ export function HoleMap(props) {
             })
             : null,
           map.windBlowToDeg == null ? null : h(WindMark, { deg: map.windBlowToDeg, key: "wind", x: map.width - 24, y: props.fitted ? 54 : 24 }),
+          ...players.map((player) => (player.relClass === "self" && player.accuracyRing
+            ? h("ellipse", {
+              className: "hole-map-gps-ring",
+              cx: player.accuracyRing.cx,
+              cy: player.accuracyRing.cy,
+              key: `gps-ring-${player.key}`,
+              rx: player.accuracyRing.rx,
+              ry: player.accuracyRing.ry,
+            })
+            : null)),
           ...players.map((player) => h(PlayerMark, {
             compact,
             initials: player.initials,
