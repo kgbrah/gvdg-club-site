@@ -8,6 +8,7 @@ export const BLOG_CATEGORY_LABELS = {
   league_recap: "League Recap",
   scouting: "Player Scouting",
   event_results: "Final Results",
+  season_wrapped: "Season Wrapped",
 };
 
 const DEFAULT_ORIGIN = "https://gvdgclub.com";

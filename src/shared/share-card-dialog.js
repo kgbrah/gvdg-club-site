@@ -19,7 +19,8 @@ export function ShareCardDialog({
   dialogTitle = "Share recap card",
   imageAltPrefix = "Share card for",
 }) {
-  const { dialogRef, titleId } = useAccessibleDialog({ open, onClose, label: dialogTitle });
+  const titleId = React.useId();
+  const { panelRef } = useAccessibleDialog({ open, onClose, labelledBy: titleId, label: dialogTitle });
   const [preview, setPreview] = React.useState({ url: "", blob: null, error: "" });
   const [status, setStatus] = React.useState("");
 
@@ -92,7 +93,7 @@ export function ShareCardDialog({
     className: "blog-share-dialog",
     "data-a11y-lock-scroll": "true",
     "data-blog-share-dialog": open ? "open" : "closed",
-    ref: dialogRef,
+    ref: panelRef,
   }, [
     h("div", { className: "blog-share-head", key: "head" }, [
       h("h3", { className: "blog-share-title", id: titleId, key: "t" }, dialogTitle),

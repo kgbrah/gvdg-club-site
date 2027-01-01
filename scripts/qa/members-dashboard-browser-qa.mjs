@@ -407,6 +407,11 @@ async function captureState(browser, origin, viewport, slug) {
   await expectDashboardPanel(page, "season", "#mySeason", "Season tab");
   await page.locator('[data-react-season-page="ready"]').waitFor({ state: "visible", timeout: 10_000 });
   await waitForText(page, "[data-react-season-page]", `${CURRENT_YEAR} Season`, "season year heading");
+  await page.locator('[data-season-wrapped-card="ready"]').waitFor({ state: "visible", timeout: 10_000 });
+  await waitForText(page, '[data-season-wrapped-card="ready"]', `${CURRENT_YEAR - 1} Season Wrapped`, "season wrapped heading");
+  await page.locator('[data-season-wrapped-share="true"]').click();
+  await page.locator('[data-blog-share-dialog="open"] .blog-share-preview').waitFor({ state: "visible", timeout: 10_000 });
+  await page.locator('[data-blog-share-dialog="open"] button[aria-label="Close share dialog"]').click();
   await waitForText(page, "[data-react-season-page]", "GVDG QA Weekly", "season result row");
   await waitForText(page, "[data-react-season-page]", "GVDG QA League", "season league standing");
   await page.waitForSelector('[data-react-pdga-dashboard="ready"]', { timeout: 10_000 });

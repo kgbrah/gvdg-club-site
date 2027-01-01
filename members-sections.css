@@ -1607,3 +1607,169 @@
 .blog-mentions-list{display:grid;gap:.35rem;}
 .blog-mentions-row{display:flex;align-items:center;justify-content:space-between;gap:.6rem;}
 .blog-mentions-chevron{flex-shrink:0;color:var(--text-muted);}
+
+/* Season Wrapped Year-in-Review card + share card dialog (token-only). */
+.season-wrapped-card {
+  display: grid;
+  gap: 0.75rem;
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--border-color));
+  background: linear-gradient(155deg, color-mix(in srgb, var(--primary) 12%, var(--bg-secondary)), var(--bg-secondary) 65%);
+}
+.season-wrapped-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.season-wrapped-kicker {
+  margin: 0 0 0.15rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--primary);
+}
+.season-wrapped-title { margin: 0; }
+.season-wrapped-years {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.season-wrapped-year-pill {
+  min-height: 36px;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font: 700 0.8rem/1 'Archivo', sans-serif;
+  cursor: pointer;
+}
+.season-wrapped-year-pill.on {
+  border-color: var(--primary-strong);
+  background: var(--primary-strong);
+  color: var(--light);
+}
+.season-wrapped-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.season-wrapped-stat {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.65rem 0.7rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-primary);
+  min-width: 0;
+}
+.season-wrapped-stat-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+.season-wrapped-stat-val {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.season-wrapped-stat-sub {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.season-wrapped-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.season-wrapped-share-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+@media (max-width: 340px) {
+  .season-wrapped-grid { grid-template-columns: 1fr; }
+}
+dialog.blog-share-dialog {
+  width: min(calc(100% - 1.5rem), 30rem);
+  max-width: 30rem;
+  margin: auto;
+  padding: 1.1rem;
+  border: 1px solid var(--border-color);
+  border-radius: 18px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  box-shadow: 0 18px 48px var(--card-shadow);
+  display: grid;
+  gap: 0.85rem;
+}
+dialog.blog-share-dialog:not([open]) { display: none; }
+dialog.blog-share-dialog::backdrop { background: color-mix(in srgb, var(--dark) 68%, transparent); }
+.blog-share-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.blog-share-title {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+.blog-share-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.blog-share-preview {
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  display: block;
+}
+.blog-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.blog-share-primary,
+.blog-share-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  padding: 0.45rem 0.95rem;
+  border-radius: 10px;
+  font: 700 0.86rem/1.2 'Archivo', sans-serif;
+  cursor: pointer;
+  text-decoration: none;
+}
+.blog-share-primary {
+  border: 1px solid var(--primary-strong);
+  background: var(--primary-strong);
+  color: var(--light);
+}
+.blog-share-btn {
+  border: 1px solid var(--border-color);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+.blog-share-status {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+}
+.blog-share-status.err { color: var(--site-error, var(--over)); }
