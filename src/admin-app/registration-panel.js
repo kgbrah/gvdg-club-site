@@ -21,24 +21,39 @@ function RegistrationBody({ eventId, eventStatus }) {
     h(AdminTournamentPanel, { eventId, key: "tournament-" + eventId }),
     h(AdminRegistrationRoster, { key: "roster" }),
     h(AdminPayoutCalculatorPanel, { key: "payouts-" + eventId }),
-    h(AdminRegistrationMemberPicker, { eventStatus, key: "picker-" + eventId }),
-    h(AdminRegistrationAssignControls, { key: "assign" }),
-    h(AdminRegistrationManualPlayerForm, { key: "manual" }),
-    h("div", { className: "al-section", key: "ctps", style: { marginTop: "1rem" } }, [
-      h("h4", { className: "al-h", key: "title" }, "CTPs (closest to pin)"),
-      h(AdminRegistrationMemberOptions, { key: "members" }),
-      h(AdminRegistrationCtpAddForm, { key: "form" }),
-      h("div", { key: "list", style: { marginTop: "0.5rem" } }, h(AdminRegistrationCtpsList)),
+    h("details", { className: "al-section admin-reg-drawer", "data-reg-drawer": "members", key: "picker-drawer" }, [
+      h("summary", { className: "al-h admin-payout-summary", key: "sum" }, "Add club members"),
+      h("div", { className: "admin-reg-drawer-body", key: "body" }, h(AdminRegistrationMemberPicker, { eventStatus, key: "picker-" + eventId })),
     ]),
-    h("div", { className: "al-section", key: "credits" }, [
-      h("h4", { className: "al-h", key: "title" }, "Store credit payouts"),
-      h("p", { className: "al-note", key: "note" }, "Award credit from registered-player rows or CTP rows, then review the payout ledger here."),
-      h("div", { key: "list", style: { marginTop: "0.5rem" } }, h(AdminRegistrationCreditsList)),
+    h("details", { className: "al-section admin-reg-drawer", "data-reg-drawer": "assign", key: "assign-drawer" }, [
+      h("summary", { className: "al-h admin-payout-summary", key: "sum" }, "Assign starting holes"),
+      h("div", { className: "admin-reg-drawer-body", key: "body" }, h(AdminRegistrationAssignControls, { key: "assign" })),
     ]),
-    h("div", { className: "al-section", key: "ace" }, [
-      h("h4", { className: "al-h", key: "title" }, "Ace pot"),
-      h(AdminRegistrationAcePot, { key: "summary" }),
-      h(AdminRegistrationAcePotControls, { key: "controls" }),
+    h("details", { className: "al-section admin-reg-drawer", "data-reg-drawer": "manual", key: "manual-drawer" }, [
+      h("summary", { className: "al-h admin-payout-summary", key: "sum" }, "Add manual player"),
+      h("div", { className: "admin-reg-drawer-body", key: "body" }, h(AdminRegistrationManualPlayerForm, { key: "manual" })),
+    ]),
+    h("details", { className: "al-section admin-reg-drawer", "data-reg-drawer": "ctps", key: "ctps" }, [
+      h("summary", { className: "al-h admin-payout-summary", key: "title" }, "CTPs (closest to pin)"),
+      h("div", { className: "admin-reg-drawer-body", key: "body" }, [
+        h(AdminRegistrationMemberOptions, { key: "members" }),
+        h(AdminRegistrationCtpAddForm, { key: "form" }),
+        h("div", { key: "list", style: { marginTop: "0.5rem" } }, h(AdminRegistrationCtpsList)),
+      ]),
+    ]),
+    h("details", { className: "al-section admin-reg-drawer", "data-reg-drawer": "credits", key: "credits" }, [
+      h("summary", { className: "al-h admin-payout-summary", key: "title" }, "Store credit payouts"),
+      h("div", { className: "admin-reg-drawer-body", key: "body" }, [
+        h("p", { className: "al-note", key: "note" }, "Award credit from registered-player rows or CTP rows, then review the payout ledger here."),
+        h("div", { key: "list", style: { marginTop: "0.5rem" } }, h(AdminRegistrationCreditsList)),
+      ]),
+    ]),
+    h("details", { className: "al-section admin-reg-drawer", "data-reg-drawer": "ace", key: "ace" }, [
+      h("summary", { className: "al-h admin-payout-summary", key: "title" }, "Ace pot"),
+      h("div", { className: "admin-reg-drawer-body", key: "body" }, [
+        h(AdminRegistrationAcePot, { key: "summary" }),
+        h(AdminRegistrationAcePotControls, { key: "controls" }),
+      ]),
     ]),
   ]);
 }

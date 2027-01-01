@@ -8,6 +8,7 @@ import {
   parseDivisionCaps,
 } from "../src/members-app/registration-utils.js";
 import {
+  collectPendingPayouts,
   computeDivisionPayout,
   eligiblePayoutMembers,
   formatPayoutText,
@@ -144,10 +145,42 @@ test("suggestPayoutWinners maps ordered event results strictly to eligible divis
   });
 });
 
+test("collectPendingPayouts gathers only unsent, positive, eligible division/place payouts", () => {
+  const sentMap = new Map([["payout:42:mpo:place-1", { memberId: "m_alice", memberName: "Alice", amountCents: 4500 }]]);
+  const localSent = { "payout:42:ma3:place-1": { memberName: "Cara", amountCents: 2000 } };
+  const winners = {
+    "payout:42:mpo:place-1": "m_alice",
+    "payout:42:mpo:place-2": "m_bob",
+    "payout:42:mpo:place-3": "g_guest",
+    "payout:42:ma3:place-1": "m_cara",
+    "payout:42:ma3:place-2": "m_dan",
+  };
+  const batch = collectPendingPayouts({
+    eventId: 42,
+    rows: [
+      { division: "MPO", places: [{ place: 1, cents: 4500 }, { place: 2, cents: 2500 }, { place: 3, cents: 1500 }] },
+      { division: "MA3", places: [{ place: 1, cents: 2000 }, { place: 2, cents: 1000 }] },
+    ],
+    registrations: [
+      { member_id: "m_alice", name: "Alice", division: "MPO", waitlisted: 0 },
+      { member_id: "m_bob", name: "Bob", division: "MPO", waitlisted: 0 },
+      { member_id: "g_guest", name: "Guest", division: "MPO", waitlisted: 0 },
+      { member_id: "m_cara", name: "Cara", division: "MA3", waitlisted: 0 },
+      { member_id: "m_dan", name: "Dan", division: "MA3", waitlisted: 0 },
+    ],
+    sentMap,
+    localSent,
+    getWinnerId: (key) => winners[key] || "",
+  });
+  assert.equal(batch.totalCents, 3500);
+  assert.deepEqual(batch.items.map((i) => i.idemKey), ["payout:42:mpo:place-2", "payout:42:ma3:place-2"]);
+});
+
 test("payout calculator and division cap controls contain no unsafe DOM or forbidden glyphs", () => {
   for (const file of [
     "src/admin-app/payout-calculator.js",
     "src/admin-app/payout-calculator-panel.js",
+    "src/admin-app/event-wrapup-card.js",
     "src/admin-app/registration-controls.js",
     "src/admin-app/registration-panel.js",
   ]) {

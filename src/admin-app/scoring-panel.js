@@ -14,6 +14,7 @@ const AdminScoringScorecard = React.lazy(() => import("./scoring-scorecard.js").
 const AdminScoringTeeSigns = React.lazy(() => import("./scoring-tee-signs.js").then((m) => ({ default: m.AdminScoringTeeSigns })));
 const AdminLiveTdControls = React.lazy(() => import("./scoring-td-controls.js").then((m) => ({ default: m.AdminLiveTdControls })));
 const AdminEventResultsTable = React.lazy(() => import("./scoring-results-editor.js").then((m) => ({ default: m.AdminEventResultsTable })));
+const AdminEventWrapUpCard = React.lazy(() => import("./event-wrapup-card.js").then((m) => ({ default: m.AdminEventWrapUpCard })));
 
 const h = React.createElement;
 const EMPTY_EVENTS_STATE = { events: [], status: "loading" };
@@ -433,6 +434,9 @@ export function AdminScoringPanel() {
     state.status === "start" ? h("div", { className: "admin-scoring-card-block", key: `start-${state.eventId}` }, h(StartControls, { key: JSON.stringify([state.eventId, state.layoutId ?? "", state.config ?? null]), state })) : null,
     (state.status === "live" || state.status === "final") && state.snap
       ? h(React.Suspense, { fallback: h("p", { className: "al-note", role: "status" }, "Loading live scorecard…"), key: `live-${state.eventId}` }, h(LiveControls, { state }))
+      : null,
+    isFinal
+      ? h(React.Suspense, { fallback: null, key: `wrapup-${state.eventId}` }, h(AdminEventWrapUpCard, { event: selected, eventId: state.eventId }))
       : null,
     isFinal
       ? h(React.Suspense, { fallback: null, key: `d1-results-${state.eventId}` }, h(AdminEventResultsTable, { event: selected, eventId: state.eventId }))

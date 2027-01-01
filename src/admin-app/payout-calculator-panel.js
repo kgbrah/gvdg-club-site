@@ -5,6 +5,7 @@ import { resolveApiBase } from "../shared/api-base.js";
 import { adminConfirm } from "./admin-dialogs.js";
 import { useAdminRegistrationControlsState } from "./registration-controls.js";
 import {
+  collectPendingPayouts,
   computeDivisionPayout,
   eligiblePayoutMembers,
   formatPayoutText,
@@ -65,6 +66,8 @@ export function AdminPayoutCalculatorPanel() {
   const [panelOpen, setPanelOpen] = React.useState(false);
   const [localSent, setLocalSent] = React.useState({});
   const [busyKey, setBusyKey] = React.useState("");
+  const [batchStatus, setBatchStatus] = React.useState("");
+  const [batchBusy, setBatchBusy] = React.useState(false);
   const pendingRef = React.useRef(new Map());
 
   React.useEffect(() => {
@@ -91,6 +94,7 @@ export function AdminPayoutCalculatorPanel() {
           [pending.idemKey]: { memberName: pending.memberName, amountCents: pending.amountCents },
         }));
       }
+      if (typeof pending.resolve === "function") pending.resolve(Boolean(detail.ok));
     }
     window.addEventListener("gvdg:admin-registration-roster", onRoster);
     window.addEventListener("gvdg:admin-registration-credits-list", onCredits);
@@ -108,6 +112,11 @@ export function AdminPayoutCalculatorPanel() {
     setEventResults([]);
     setLocalSent({});
     setBusyKey("");
+    setBatchBusy(false);
+    setBatchStatus("");
+    pendingRef.current.forEach((entry) => {
+      if (typeof entry?.resolve === "function") entry.resolve(false);
+    });
     pendingRef.current.clear();
   }, [controls.selectedEventId]);
 
@@ -192,6 +201,15 @@ export function AdminPayoutCalculatorPanel() {
     return suggestions.winners[idemKey] || "";
   }
 
+  const pendingBatch = collectPendingPayouts({
+    eventId: rawEventId,
+    rows,
+    registrations: roster.registrations,
+    sentMap,
+    localSent,
+    getWinnerId: effectiveWinnerId,
+  });
+
   const totalGross = rows.reduce((sum, r) => sum + r.grossCents, 0);
   const totalNet = rows.reduce((sum, r) => sum + r.netPotCents, 0);
 
@@ -213,11 +231,33 @@ export function AdminPayoutCalculatorPanel() {
     safeDownloadCsv(`${slug}-payouts.csv`, csv);
   }
 
+  function dispatchOneCredit(item) {
+    return new Promise((resolve) => {
+      const requestId = `payout-credit-${nextPayoutReqId++}`;
+      pendingRef.current.set(requestId, {
+        idemKey: item.idemKey,
+        memberName: item.memberName,
+        amountCents: item.cents,
+        resolve,
+      });
+      setBusyKey(item.idemKey);
+      window.dispatchEvent(new CustomEvent("gvdg:admin-registration-roster-credit-request", {
+        detail: {
+          memberId: item.memberId,
+          memberName: item.memberName,
+          amountValue: (item.cents / 100).toFixed(2),
+          idempotencyKey: item.idemKey,
+          requestId,
+        },
+      }));
+    });
+  }
+
   async function sendPayoutCredit(division, place, cents, members) {
     const idemKey = payoutPlaceIdempotencyKey(controls.selectedEventId, division, place);
     const memberId = effectiveWinnerId(idemKey);
     const member = members.find((item) => item.memberId === memberId);
-    if (!member || cents <= 0 || busyKey || sentMap.has(idemKey) || localSent[idemKey]) return;
+    if (!member || cents <= 0 || busyKey || batchBusy || sentMap.has(idemKey) || localSent[idemKey]) return;
     const confirmed = await adminConfirm({
       title: `Send ${money(cents)} store credit?`,
       message: `Award ${money(cents)} to ${member.name} for ${division} ${ordinal(place)} place in ${eventName}. Each division place can only be paid once.`,
@@ -225,18 +265,44 @@ export function AdminPayoutCalculatorPanel() {
       cancelText: "Cancel",
     });
     if (!confirmed) return;
-    const requestId = `payout-credit-${nextPayoutReqId++}`;
-    pendingRef.current.set(requestId, { idemKey, memberName: member.name, amountCents: cents });
-    setBusyKey(idemKey);
-    window.dispatchEvent(new CustomEvent("gvdg:admin-registration-roster-credit-request", {
-      detail: {
-        memberId: member.memberId,
-        memberName: member.name,
-        amountValue: (cents / 100).toFixed(2),
-        idempotencyKey: idemKey,
-        requestId,
-      },
-    }));
+    await dispatchOneCredit({
+      idemKey,
+      division,
+      place,
+      cents,
+      memberId: member.memberId,
+      memberName: member.name,
+    });
+  }
+
+  async function sendAllPayoutCredits() {
+    const items = pendingBatch.items;
+    if (!items.length || busyKey || batchBusy) return;
+    const receipt = items
+      .map((item) => `${item.division} ${ordinal(item.place)}: ${item.memberName} (${money(item.cents)})`)
+      .join(", ");
+    const confirmed = await adminConfirm({
+      title: `Send all ${items.length} payout${items.length === 1 ? "" : "s"} (${money(pendingBatch.totalCents)})?`,
+      message: `Itemized payouts for ${eventName}: ${receipt}. Each division place is idempotent and can only be paid once.`,
+      confirmText: `Send ${money(pendingBatch.totalCents)}`,
+      cancelText: "Cancel",
+    });
+    if (!confirmed) return;
+    setBatchBusy(true);
+    let sentCount = 0;
+    for (let i = 0; i < items.length; i += 1) {
+      const item = items[i];
+      setBatchStatus(`Sending ${i + 1} of ${items.length} (${item.memberName})…`);
+      const ok = await dispatchOneCredit(item);
+      if (!ok) {
+        setBatchStatus(`Stopped after ${sentCount} of ${items.length} — fix error and retry remaining.`);
+        setBatchBusy(false);
+        return;
+      }
+      sentCount += 1;
+    }
+    setBatchStatus(`Sent all ${sentCount} payout${sentCount === 1 ? "" : "s"} (${money(pendingBatch.totalCents)}).`);
+    setBatchBusy(false);
   }
 
   return h("details", {
@@ -364,6 +430,17 @@ export function AdminPayoutCalculatorPanel() {
         ? "No paid registrations yet. Uncheck 'Paid entries only' to preview unpaid signups."
         : "No players on the roster yet."),
       rows.length ? h("div", { className: "admin-payout-actions", key: "actions" }, [
+        pendingBatch.items.length >= 2 ? h("button", {
+          className: "admin-btn admin-payout-send-btn",
+          "data-payout-send-all": "true",
+          disabled: Boolean(busyKey) || batchBusy,
+          key: "send-all",
+          onClick: () => { void sendAllPayoutCredits(); },
+          type: "button",
+        }, [
+          h(Send, { "aria-hidden": "true", key: "i", size: 15 }),
+          batchBusy ? " Sending…" : ` Send all ${pendingBatch.items.length} payouts (${money(pendingBatch.totalCents)})`,
+        ]) : null,
         h("button", { className: "admin-btn secondary", key: "copy", onClick: () => { void copySummary(); }, type: "button" }, [
           h(Copy, { "aria-hidden": "true", key: "i", size: 15 }),
           " Copy breakdown",
@@ -372,6 +449,7 @@ export function AdminPayoutCalculatorPanel() {
           h(Download, { "aria-hidden": "true", key: "i", size: 15 }),
           " Download CSV",
         ]),
+        batchStatus ? h("span", { className: "al-note", "data-payout-batch-status": "true", key: "batch-status", role: "status" }, batchStatus) : null,
         copied ? h("span", { className: "al-note", key: "status", role: "status" }, copied) : null,
       ]) : null,
     ]),

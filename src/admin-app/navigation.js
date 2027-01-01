@@ -44,7 +44,11 @@ function PrimaryNav({ group, dock = false }) {
 }
 
 function SectionLinks({ items, route, label, layout }) {
-  return h("nav", { className: "admin-section-links" + (layout ? " " + layout : ""), "aria-label": label }, items.map((item) => {
+  const isEventWorkspace = label === "Event workspace";
+  return h("nav", {
+    className: "admin-section-links" + (layout ? " " + layout : "") + (isEventWorkspace ? " admin-lifecycle-rail" : ""),
+    "aria-label": label,
+  }, items.map((item, index) => {
     const selected = route.tab === item.key;
     return h("button", {
       "aria-current": selected ? "page" : undefined,
@@ -52,7 +56,11 @@ function SectionLinks({ items, route, label, layout }) {
       type: "button", key: item.key, "data-atab": item.key,
       onClick: () => requestAdminTab(item.key, item.key === "orders" ? { filter: "new" }
         : item.key === "tee-signs" ? { filter: "candidate" } : {}),
-    }, [item.label, itemBadge(item.key)]);
+    }, [
+      isEventWorkspace ? h("span", { "aria-hidden": "true", className: "admin-step-num", key: "step" }, String(index + 1)) : null,
+      item.label,
+      itemBadge(item.key),
+    ]);
   }));
 }
 

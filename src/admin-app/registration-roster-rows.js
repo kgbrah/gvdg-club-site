@@ -264,8 +264,17 @@ export function RegistrationRow({ divisions = [], registration, teams = [] }) {
             key: "input",
             checked: paidEntry,
             onChange: (event) => {
-              setPaidEntry(event.target.checked);
-              patchFlag("paid_entry", event.target.checked);
+              const prev = paidEntry;
+              const next = event.target.checked;
+              setPaidEntry(next);
+              patchFlag("paid_entry", next);
+              showUndoToast({
+                message: next ? `Marked ${registration.name} paid` : `Marked ${registration.name} unpaid`,
+                onUndo: () => {
+                  setPaidEntry(prev);
+                  patchFlag("paid_entry", prev);
+                },
+              });
             },
             type: "checkbox",
           }),
