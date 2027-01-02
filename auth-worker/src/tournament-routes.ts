@@ -19,6 +19,7 @@ import {
   eligibilityProblem, nonMemberFeeFor, parseTournamentRules, paypalFeeRates, pdgaCheckMatters, pdgaPlayersUpload, pdgaResultsUpload, tournamentQuote, tournamentRulesInput, zelleCode,
   type PaymentMethod, type PdgaNames, type TournamentRules, type UploadPlayer, type UploadRegistration, type UploadResult, type UploadRound,
 } from "./tournament.js";
+import { syncPdgaEventResults } from "./pdga-results-sync.js";
 
 type Row = Record<string, unknown>;
 type Claims = { sub: string } | null;
@@ -386,6 +387,11 @@ export async function handleTournamentAdmin(request: Request, env: Env, origin: 
     const names = await storedPdgaNames(env, (registrations.results ?? []).map((row) => row.pdga_number));
     const upload = pdgaResultsUpload(rounds, results.results ?? [], registrations.results ?? [], names);
     return json({ pdgaEventId: link.pdga_event_id, rounds: rounds.slice(0, 4), ...upload }, 200, origin);
+  }
+  if (seg[3] === "pdga-sync-results" && method === "POST") {
+    const outcome = await syncPdgaEventResults(env, eventId);
+    if (!outcome.ok) return json({ error: outcome.error }, outcome.status, origin);
+    return json(outcome, 200, origin);
   }
   // The event form's "PDGA-sanctioned event": link (or unlink) only the PDGA event; the rest of the settings stay.
   if (seg[3] === "pdga" && method === "PATCH") {

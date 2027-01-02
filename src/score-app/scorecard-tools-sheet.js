@@ -1,13 +1,16 @@
 import React from "react";
 import { createPortal } from "react-dom";
-import { ClipboardList, Eye, Flag, HandHeart, Link2, ListChecks, Lock, Ruler, Search, Settings2, Share2, UserPlus, Watch } from "lucide-react";
+import { BookOpen, ClipboardList, Disc3, Eye, Flag, HandHeart, Link2, ListChecks, Lock, Ruler, Search, Settings2, Share2, UserPlus, Watch } from "lucide-react";
 
 import { useAccessibleDialog } from "../shared/a11y.js";
+import { caddieTagLabel, holeHasCaddieInfo, sanitizeCaddieTags } from "../shared/caddie-book.js";
+import { formatElevationSummary } from "../shared/hole-elevation.js";
 import { FieldTestToolSwitch } from "./field-test-chip.js";
 import { ScorecardOwner } from "./scorecard-pad.js";
 import { ShotLedgerPanel } from "./shot-ledger-view.js";
 
 const PinSurveyPanel = React.lazy(() => import("./pin-survey-panel.js").then((m) => ({ default: m.PinSurveyPanel })));
+const BagCaddiePanel = React.lazy(() => import("./bag-caddie-panel.js").then((m) => ({ default: m.BagCaddiePanel })));
 
 const ThrowFilm = React.lazy(() => import("./throw-film.js").then((m) => ({ default: m.ThrowFilm })));
 const RoundTalk = React.lazy(() => import("./round-talk.js").then((m) => ({ default: m.RoundTalk })));
@@ -181,19 +184,64 @@ const PANEL_TITLES = {
   sharing: "Share watch link",
   details: "Round details",
   condition: "Report course condition",
+  "bag-caddie": "Bag caddie",
+  "caddie-book": "Caddie book",
   "survey-tee": "Calibrate tee pad",
   "survey-pin": "Calibrate basket",
   main: "Round tools",
 };
 
-function RoundToolsQuickBar({ props, openSharing, openTools }) {
+function holeHasElevation(hole) {
+  return formatElevationSummary(hole?.elevation_delta_ft, hole?.distance_ft) != null;
+}
+
+function CaddieBookPanel({ holes, currentHole, onBack }) {
+  const rows = (Array.isArray(holes) ? holes : []).filter((hole) => holeHasCaddieInfo(hole) || holeHasElevation(hole));
+  const sorted = rows.slice().sort((a, b) => {
+    const aCur = Number(a.hole) === Number(currentHole) ? 0 : 1;
+    const bCur = Number(b.hole) === Number(currentHole) ? 0 : 1;
+    return aCur - bCur || Number(a.hole) - Number(b.hole);
+  });
+  return h("div", { className: "caddie-book-panel", "data-caddie-book": "" }, [
+    sorted.length
+      ? sorted.map((hole) => {
+        const tags = sanitizeCaddieTags(hole.caddie_tags);
+        const elev = formatElevationSummary(hole.elevation_delta_ft, hole.distance_ft);
+        const isCurrent = Number(hole.hole) === Number(currentHole);
+        return h("article", { className: "caddie-book-hole" + (isCurrent ? " is-current" : ""), key: hole.hole }, [
+          h("div", { className: "caddie-book-head", key: "head" }, [
+            h("strong", { key: "h" }, `Hole ${hole.hole}`),
+            h("span", { className: "muted", key: "m" }, [
+              hole.par != null ? `Par ${hole.par}` : "",
+              hole.distance_ft ? `${hole.distance_ft} ft` : "",
+              elev ? `${elev.shortText}${elev.playsLikeText ? ` (${elev.playsLikeText})` : ""}` : "",
+            ].filter(Boolean).join(" · ")),
+          ]),
+          tags.length ? h("div", { className: "hole-caddie-tags", key: "tags" }, tags.map((tag) => h("span", {
+            className: "caddie-tag" + (tag === "ob" || tag === "mando" || tag === "hazard" ? " is-ob" : ""),
+            key: tag,
+          }, caddieTagLabel(tag)))) : null,
+          hole.caddie_note ? h("p", { className: "hole-caddie-note", key: "note" }, hole.caddie_note) : null,
+        ]);
+      })
+      : h("p", { className: "muted", key: "empty" }, "No hole OB notes or elevation data on this layout yet."),
+    h("button", { className: "btn secondary", key: "back", onClick: onBack, type: "button" }, "Back to round tools"),
+  ]);
+}
+
+function RoundToolsQuickBar({ props, openSharing, openBagCaddie, openTools }) {
   const rows = Array.isArray(props.rows) ? props.rows : [];
   const players = rows.map((row) => row && row.label).filter(Boolean);
   const karmaKeys = Object.fromEntries(rows.filter((row) => row && row.label).map((row) => [row.label, row.karmaKey || ""]));
   const viewerName = (rows.find((row) => row && row.isMe) || {}).label || "";
   const live = props.status !== "final" && !(props.finish && props.finish.status === "final");
+  const hasBag = !props.putting && Array.isArray(props.bagDiscs) && props.bagDiscs.length > 0;
   return h("div", { className: "score-glove-tools round-quick-tools" },
     h(OptionalToolBoundary, { key: "film" }, h(React.Suspense, { fallback: null }, h(ThrowFilm, { hole: props.hole, offline: props.offline, putting: props.putting, recovery: props.clipDrafts, rows: props.rows, offlineRows: props.clipRows }))),
+    hasBag && h("button", {
+      type: "button", className: "score-glove-tool", "aria-label": "Bag caddie", "aria-haspopup": "dialog",
+      onClick: openBagCaddie,
+    }, icon(Disc3), h("span", null, "Caddie")),
     (props.roundSharingApi || props.onWatchShare) && h("button", {
       type: "button", className: "score-glove-tool", "aria-label": "Share watch link",
       "aria-haspopup": props.roundSharingApi ? "dialog" : undefined, onClick: openSharing,
@@ -206,12 +254,17 @@ function RoundToolsQuickBar({ props, openSharing, openTools }) {
   );
 }
 
-function RoundToolsMainMenu({ props, detailsButton, ledgerButton, conditionButton, teeButton, pinButton, showPanel, closeThen, openLedger }) {
+function RoundToolsMainMenu({ props, detailsButton, ledgerButton, conditionButton, bagButton, caddieButton, teeButton, pinButton, showPanel, closeThen, openLedger }) {
+  const hasCaddieBook = !props.putting && Array.isArray(props.holes) && props.holes.some((hole) => holeHasCaddieInfo(hole) || holeHasElevation(hole));
   return h(React.Fragment, null,
     props.roundSharingApi && h(WatchSharingDetails, { api: props.roundSharingApi, onCopyWatch: props.onCopyWatch }),
     h("div", { className: "round-tools-direct" },
       h("button", { type: "button", ref: detailsButton, className: "btn secondary", onClick: () => showPanel("details") },
         icon(ListChecks), "Round details"),
+      !props.putting && h("button", { type: "button", ref: bagButton, className: "btn secondary", onClick: () => showPanel("bag-caddie") },
+        icon(Disc3), "Bag caddie"),
+      hasCaddieBook && h("button", { type: "button", ref: caddieButton, className: "btn secondary", onClick: () => showPanel("caddie-book") },
+        icon(BookOpen), "Caddie book"),
       props.onFullScorecard && h("button", { type: "button", className: "btn secondary", onClick: closeThen(props.onFullScorecard) },
         icon(ClipboardList), "Full scorecard"),
       props.shotLedger && h("button", { type: "button", ref: ledgerButton, className: "btn secondary", onClick: openLedger },
@@ -247,8 +300,27 @@ function RoundToolsMainMenu({ props, detailsButton, ledgerButton, conditionButto
   );
 }
 
-function RoundToolsPanelBody({ panel, props, detailsButton, ledgerButton, conditionButton, teeButton, pinButton, showPanel, backToMain, close, closeThen, openLedger }) {
+function RoundToolsPanelBody({ panel, props, detailsButton, ledgerButton, conditionButton, bagButton, caddieButton, teeButton, pinButton, showPanel, backToMain, close, closeThen, openLedger }) {
   if (panel === "sharing") return h(RoundSharing, { api: props.roundSharingApi, onCopyWatch: props.onCopyWatch });
+  if (panel === "bag-caddie") {
+    return h(BagCaddiePanel, {
+      bagDiscs: props.bagDiscs,
+      bagThrowGroups: props.bagThrowGroups,
+      gpsFix: props.gpsFix,
+      hole: props.hole,
+      remainingFt: props.remainingFt,
+      weather: props.weather,
+      onQuickLogDisc: props.onQuickLogDisc ? (pick) => { close(); props.onQuickLogDisc(pick); } : null,
+      onBack: () => backToMain(bagButton),
+    });
+  }
+  if (panel === "caddie-book") {
+    return h(CaddieBookPanel, {
+      holes: props.holes,
+      currentHole: props.hole?.hole,
+      onBack: () => backToMain(caddieButton),
+    });
+  }
   if (panel === "survey-tee" || panel === "survey-pin") {
     const kind = panel === "survey-tee" ? "tee" : "target";
     const backRef = kind === "tee" ? teeButton : pinButton;
@@ -278,6 +350,7 @@ function RoundToolsPanelBody({ panel, props, detailsButton, ledgerButton, condit
     return h(React.Fragment, null,
       h(ShotLedgerPanel, {
         key: `${props.scorerIndex}:${props.hole.hole}`, model: props.shotLedger, score: props.ledgerScore,
+        bagDiscs: props.bagDiscs,
         onSave: props.onSaveShots, onDiscard: props.onDiscardRecovery, getFix: props.getShotFix, enableGps: props.enableGps,
         measured: props.shotMeasurement,
       }),
@@ -288,7 +361,7 @@ function RoundToolsPanelBody({ panel, props, detailsButton, ledgerButton, condit
       props.roundDetails,
       h("button", { type: "button", className: "btn secondary", onClick: () => backToMain(detailsButton) }, "Back to round tools"));
   }
-  return h(RoundToolsMainMenu, { props, detailsButton, ledgerButton, conditionButton, teeButton, pinButton, showPanel, closeThen, openLedger });
+  return h(RoundToolsMainMenu, { props, detailsButton, ledgerButton, conditionButton, bagButton, caddieButton, teeButton, pinButton, showPanel, closeThen, openLedger });
 }
 
 export function RoundTools(props) {
@@ -299,12 +372,18 @@ export function RoundTools(props) {
   const ledgerButton = React.useRef(null);
   const detailsButton = React.useRef(null);
   const conditionButton = React.useRef(null);
+  const bagButton = React.useRef(null);
+  const caddieButton = React.useRef(null);
   const teeButton = React.useRef(null);
   const pinButton = React.useRef(null);
   function close() { setPanel("main"); setOpen(false); }
   function openSharing() {
     if (props.roundSharingApi) { setPanel("sharing"); setOpen(true); }
     else props.onWatchShare?.();
+  }
+  function openBagCaddie() {
+    setPanel("bag-caddie");
+    setOpen(true);
   }
   const dialog = useAccessibleDialog({ open, onClose: close, labelledBy: titleId, label: "Round tools" });
   const closeThen = (action) => (...args) => { close(); action?.(...args); };
@@ -322,7 +401,7 @@ export function RoundTools(props) {
   }
   const heading = panel === "shots" ? `Shot details · Hole ${props.hole.hole}` : (PANEL_TITLES[panel] || "Round tools");
   return h(React.Fragment, null,
-    h(RoundToolsQuickBar, { props, openSharing, openTools: () => setOpen(true) }),
+    h(RoundToolsQuickBar, { props, openSharing, openBagCaddie, openTools: () => setOpen(true) }),
     open && createPortal(h("dialog", {
       className: "sheet round-tools-sheet", "data-a11y-dialog": "true",
       "aria-modal": dialog.isolated ? "true" : undefined,
@@ -331,7 +410,7 @@ export function RoundTools(props) {
       h("div", { className: "grab" }),
       h("h2", { id: titleId, className: "section", ref: titleRef, tabIndex: -1 }, heading),
       h(React.Suspense, { fallback: null },
-        h(RoundToolsPanelBody, { panel, props, detailsButton, ledgerButton, conditionButton, teeButton, pinButton, showPanel, backToMain, close, closeThen, openLedger })),
+        h(RoundToolsPanelBody, { panel, props, detailsButton, ledgerButton, conditionButton, bagButton, caddieButton, teeButton, pinButton, showPanel, backToMain, close, closeThen, openLedger })),
       h("button", { type: "button", className: "btn secondary sheet-close", onClick: close }, "Back to round"),
     ), document.body),
   );

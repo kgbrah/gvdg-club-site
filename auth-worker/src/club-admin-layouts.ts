@@ -1,6 +1,7 @@
 import type { Env } from "./env.js";
 import * as db from "./db.js";
 import { enrichHoles, verifiedOf, type LayoutHole } from "./layouts.js";
+import { enrichHolesElevation } from "./elevation.js";
 import { json, readJson } from "./http.js";
 import { asInt, asStr, sanitizeHoles } from "./input.js";
 
@@ -30,13 +31,30 @@ export async function handleAdminLayouts(
   seg: string[],
   id: number | null,
 ): Promise<Response | null> {
+  if (method === "POST" && seg.length === 4 && seg[3] === "refresh-elevation" && id != null) {
+    const existing = (await db.getLayout(env.DB, id)) as { holes?: string } | null;
+    if (!existing) return json({ error: "not_found" }, 404, origin);
+    let parsed: LayoutHole[] = [];
+    try { parsed = JSON.parse(existing.holes ?? "[]") as LayoutHole[]; } catch { parsed = []; }
+    if (!Array.isArray(parsed) || !parsed.length) return json({ error: "invalid_layout" }, 400, origin);
+    const enrichedBase = enrichHoles(parsed).holes;
+    const forceHoles = new Set(enrichedBase.map((h) => Number(h.hole)).filter((n) => Number.isFinite(n)));
+    const { holes: withElev, updated } = await enrichHolesElevation(enrichedBase, { forceHoles });
+    const { holes, total_par } = enrichHoles(withElev);
+    const row = await db.updateLayout(env.DB, id, { holes, total_par });
+    return row ? json({ layout: row, updated }, 200, origin) : json({ error: "not_found" }, 404, origin);
+  }
   if (method === "POST" && seg.length === 2) {
     const b = await readJson(request);
     const courseId = b && asInt(b.course_id);
     const clean = b && Array.isArray(b.holes) ? sanitizeHoles(b.holes) : null;
     if (!b || courseId == null || !clean || clean.length === 0) return json({ error: "invalid_layout" }, 400, origin);
-    const { holes, total_par } = enrichHoles(clean);
-    const row = await db.createLayout(env.DB, { course_id: courseId, name: asStr(b.name, 60) ?? "Main", holes, total_par });
+    let enriched = enrichHoles(clean);
+    if (b.fetch_elevation === true) {
+      const { holes: withElev } = await enrichHolesElevation(enriched.holes);
+      enriched = enrichHoles(withElev);
+    }
+    const row = await db.createLayout(env.DB, { course_id: courseId, name: asStr(b.name, 60) ?? "Main", holes: enriched.holes, total_par: enriched.total_par });
     return json({ layout: row }, 201, origin);
   }
   if (method === "PATCH" && seg.length === 3 && id != null) {
@@ -44,6 +62,7 @@ export async function handleAdminLayouts(
     let holes: LayoutHole[] | undefined;
     let total_par: number | undefined;
     const changedPins: { hole: number; kind: "tee" | "target" }[] = [];
+    const changedPinHoles = new Set<number>();
     if (Array.isArray(b.holes)) {
       const clean = sanitizeHoles(b.holes);
       if (!clean || clean.length === 0) return json({ error: "invalid_layout" }, 400, origin);
@@ -82,10 +101,22 @@ export async function handleAdminLayouts(
           h.udisc_distance_ft = udiscDistByHole.get(holeNum);
         }
         const prevHole = prevHolesByNum.get(holeNum);
-        if (pinChanged(prevHole?.tee, h.tee)) changedPins.push({ hole: holeNum, kind: "tee" });
-        if (pinChanged(prevHole?.target, h.target)) changedPins.push({ hole: holeNum, kind: "target" });
+        const teeMoved = pinChanged(prevHole?.tee, h.tee);
+        const targetMoved = pinChanged(prevHole?.target, h.target);
+        if (teeMoved) { changedPins.push({ hole: holeNum, kind: "tee" }); changedPinHoles.add(holeNum); }
+        if (targetMoved) { changedPins.push({ hole: holeNum, kind: "target" }); changedPinHoles.add(holeNum); }
+        if (!teeMoved && !targetMoved && prevHole) {
+          if (h.tee_elevation_m == null && prevHole.tee_elevation_m != null) h.tee_elevation_m = prevHole.tee_elevation_m;
+          if (h.target_elevation_m == null && prevHole.target_elevation_m != null) h.target_elevation_m = prevHole.target_elevation_m;
+          if (h.elevation_delta_ft == null && prevHole.elevation_delta_ft != null) h.elevation_delta_ft = prevHole.elevation_delta_ft;
+        }
       }
-      ({ holes, total_par } = enrichHoles(clean));
+      let enriched = enrichHoles(clean);
+      if (b.fetch_elevation === true) {
+        const { holes: withElev } = await enrichHolesElevation(enriched.holes, { forceHoles: changedPinHoles });
+        enriched = enrichHoles(withElev);
+      }
+      ({ holes, total_par } = enriched);
     }
     const row = await db.updateLayout(env.DB, id, { name: asStr(b.name, 60), holes, total_par });
     if (row && changedPins.length > 0) {

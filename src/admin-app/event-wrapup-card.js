@@ -1,5 +1,5 @@
 import React from "react";
-import { Copy, ExternalLink, FileText, Wallet } from "lucide-react";
+import { Copy, ExternalLink, FileText, RefreshCw, Wallet } from "lucide-react";
 
 import { resolveApiBase } from "../shared/api-base.js";
 import { adminRequest } from "./admin-api.js";
@@ -9,6 +9,7 @@ const h = React.createElement;
 export function AdminEventWrapUpCard({ event, eventId }) {
   const [recapSlug, setRecapSlug] = React.useState("");
   const [recapBusy, setRecapBusy] = React.useState(false);
+  const [syncBusy, setSyncBusy] = React.useState(false);
   const [status, setStatus] = React.useState("");
 
   React.useEffect(() => {
@@ -67,6 +68,26 @@ export function AdminEventWrapUpCard({ event, eventId }) {
     }
   }
 
+  async function syncPdgaResults() {
+    if (syncBusy || !eventId) return;
+    setSyncBusy(true);
+    setStatus("Syncing results from PDGA Live…");
+    try {
+      const response = await adminRequest(`/admin/events/${encodeURIComponent(String(eventId))}/pdga-sync-results`, { method: "POST" });
+      const body = await response.json().catch(() => ({}));
+      if (response.ok) {
+        setStatus(`Synced ${body.synced || 0} players across ${body.divisions || 1} division${body.divisions === 1 ? "" : "s"} (${body.matchedMembers || 0} matched members).`);
+        window.dispatchEvent(new CustomEvent("gvdg:admin-events-refresh-request"));
+      } else {
+        setStatus(body?.error === "pdga_results_not_ready" ? "PDGA results aren't posted yet." : "Couldn't sync PDGA results right now.");
+      }
+    } catch {
+      setStatus("Couldn't reach PDGA results sync.");
+    } finally {
+      setSyncBusy(false);
+    }
+  }
+
   function openPayouts() {
     window.dispatchEvent(new CustomEvent("gvdg:admin-tab-request", {
       detail: { tab: "registration", eventId: String(eventId) },
@@ -97,6 +118,17 @@ export function AdminEventWrapUpCard({ event, eventId }) {
         h(Wallet, { "aria-hidden": "true", key: "i", size: 15 }),
         " Payouts & store credit",
       ]),
+      event?.pdga_event_id ? h("button", {
+        className: "admin-btn secondary",
+        "data-wrapup-pdga-sync": "true",
+        disabled: syncBusy,
+        key: "pdga-sync",
+        onClick: () => { void syncPdgaResults(); },
+        type: "button",
+      }, [
+        h(RefreshCw, { "aria-hidden": "true", key: "i", size: 15 }),
+        syncBusy ? " Syncing PDGA…" : " Sync PDGA results",
+      ]) : null,
       recapSlug
         ? h("a", {
           className: "admin-btn secondary",

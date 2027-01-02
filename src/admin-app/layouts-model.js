@@ -1,3 +1,5 @@
+import { sanitizeCaddieNote, sanitizeCaddieTags } from "../shared/caddie-book.js";
+
 const PAR_FT = { 2: 120, 3: 250, 4: 400, 5: 600, 6: 800 };
 
 export function objectOrEmpty(value) {
@@ -68,6 +70,12 @@ export function rowFromHole(hole, index = 0) {
     parSource: source.par_source,
     target: positionFromHole(source.target),
     tee: positionFromHole(source.tee),
+    teeElevationM: finiteNumber(source.tee_elevation_m),
+    targetElevationM: finiteNumber(source.target_elevation_m),
+    elevationDeltaFt: finiteNumber(source.elevation_delta_ft),
+    playsLikeFt: finiteNumber(source.plays_like_ft),
+    caddieTags: sanitizeCaddieTags(source.caddie_tags),
+    caddieNote: sanitizeCaddieNote(source.caddie_note) || "",
     verified,
   };
 }
@@ -79,6 +87,12 @@ export function newHoleRow(index = 0) {
     par: "3",
     target: null,
     tee: null,
+    teeElevationM: null,
+    targetElevationM: null,
+    elevationDeltaFt: null,
+    playsLikeFt: null,
+    caddieTags: [],
+    caddieNote: "",
     verified: null,
   };
 }
@@ -202,11 +216,18 @@ export function layoutPayload(rows) {
   return rows.map((row, index) => {
     const par = parseInt(row.par, 10);
     const parSource = row.parSource ? (par === Number(row.originalPar) ? row.parSource : "recorded") : null;
+    const caddieTags = sanitizeCaddieTags(row.caddieTags);
+    const caddieNote = sanitizeCaddieNote(row.caddieNote);
     return {
       hole: index + 1,
       manual_distance: parseNumber(row.manualDistance),
       par,
       ...(parSource ? { par_source: parSource } : {}),
+      ...(row.teeElevationM != null ? { tee_elevation_m: row.teeElevationM } : {}),
+      ...(row.targetElevationM != null ? { target_elevation_m: row.targetElevationM } : {}),
+      ...(row.elevationDeltaFt != null ? { elevation_delta_ft: row.elevationDeltaFt } : {}),
+      ...(caddieTags.length ? { caddie_tags: caddieTags } : {}),
+      ...(caddieNote ? { caddie_note: caddieNote } : {}),
       target: positionPayload(row.target),
       tee: positionPayload(row.tee),
     };

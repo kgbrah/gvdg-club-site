@@ -5,8 +5,10 @@ import test from "node:test";
 import {
   PIN_DRIFT_WARN_FT,
   holePinAudit,
+  layoutPayload,
   layoutPinAuditSummary,
   nudgeLatLng,
+  rowFromHole,
 } from "../src/admin-app/layouts-model.js";
 
 test("holePinAudit flags drift over 15 ft and missing GPS pins", () => {
@@ -57,4 +59,28 @@ test("pin calibrator keeps clean React patterns and wires into layouts builder",
   assert.match(builder, /Calibrate pins on map/);
   assert.match(manager, /courseAnchor/);
   assert.doesNotMatch(calibrator, /innerHTML|insertAdjacentHTML|replaceChildren|document\.createElement|querySelector|classList|textContent\s*=|—/);
+});
+
+test("rowFromHole and layoutPayload preserve elevation and caddie book fields", () => {
+  const row = rowFromHole({
+    hole: 1,
+    par: 3,
+    tee: { label: "T1", lat: 35.61, lng: -77.36 },
+    target: { label: "P1", lat: 35.6108, lng: -77.36 },
+    tee_elevation_m: 10,
+    target_elevation_m: 15,
+    elevation_delta_ft: 16,
+    plays_like_ft: 315,
+    caddie_tags: ["ob", "mando", "bogus"],
+    caddie_note: "  Keep it left of the creek.  ",
+  });
+  assert.deepEqual(row.caddieTags, ["ob", "mando"]);
+  assert.equal(row.caddieNote, "Keep it left of the creek.");
+  assert.equal(row.elevationDeltaFt, 16);
+  const payload = layoutPayload([row]);
+  assert.deepEqual(payload[0].caddie_tags, ["ob", "mando"]);
+  assert.equal(payload[0].caddie_note, "Keep it left of the creek.");
+  assert.equal(payload[0].tee_elevation_m, 10);
+  assert.equal(payload[0].target_elevation_m, 15);
+  assert.equal(payload[0].elevation_delta_ft, 16);
 });

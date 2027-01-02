@@ -4,7 +4,7 @@ type ShotCommon = { id: string; recordedAt?: number; landingLie: ShotLie; landin
 export type ShotRecord = (ShotCommon & { kind: "penalty" }) | (ShotCommon & {
   kind: "throw"; attempt: "unknown" | "throw" | "putt"; outcome: "unknown" | "missed" | "made";
   originLie: ShotLie; origin?: ShotPoint; distanceFt?: number; distanceSource?: "gps" | "manual";
-  puttDistanceFt?: number; fairway?: boolean; outOfBounds?: boolean;
+  puttDistanceFt?: number; fairway?: boolean; outOfBounds?: boolean; discId?: string; discLabel?: string;
 });
 export type ShotLedger = {
   revision: string; version: number; targetId: string; binding: string; scope: "player" | "team"; label: string;

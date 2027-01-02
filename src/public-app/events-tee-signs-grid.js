@@ -2,6 +2,8 @@ import React from "react";
 
 import { HoleMap } from "../shared/hole-map.js";
 import { TeeSignSvg } from "../shared/tee-sign-svg.js";
+import { caddieTagLabel, holeHasCaddieInfo, sanitizeCaddieTags } from "../shared/caddie-book.js";
+import { formatElevationSummary } from "../shared/hole-elevation.js";
 
 const h = React.createElement;
 
@@ -23,6 +25,10 @@ export function TeeSignGroup({ holes, layout, courseName, apiBase, first }) {
       const bits = [];
       if (hole.par != null) bits.push(`Par ${hole.par}`);
       if (hole.distance_ft != null) bits.push(`${hole.distance_ft} ft`);
+      const elev = formatElevationSummary(hole.elevation_delta_ft, hole.distance_ft);
+      if (elev) bits.push(elev.shortText + (elev.playsLikeText ? ` · ${elev.playsLikeText}` : ""));
+      const tags = sanitizeCaddieTags(hole.caddie_tags);
+      const hasCaddie = holeHasCaddieInfo(hole);
       return h("div", { className, key: String(hole.hole) }, [
         h(HoleMap, { compact: true, hole, key: "map", layoutId: layout && (layout.id || layout.layout_id) }),
         hole.signId != null
@@ -42,6 +48,13 @@ export function TeeSignGroup({ holes, layout, courseName, apiBase, first }) {
           h("span", { className: "ts-hole-num", key: "hole" }, `Hole ${hole.hole}`),
           bits.length ? ` · ${bits.join(" · ")}` : "",
         ]),
+        hasCaddie ? h("div", { className: "ts-hole-caddie", key: "caddie" }, [
+          tags.length ? h("div", { className: "ts-caddie-tags", key: "tags" }, tags.map((tag) => h("span", {
+            className: "ts-caddie-tag" + (tag === "ob" || tag === "mando" || tag === "hazard" ? " is-ob" : ""),
+            key: tag,
+          }, caddieTagLabel(tag)))) : null,
+          hole.caddie_note ? h("p", { className: "ts-caddie-note", key: "note" }, hole.caddie_note) : null,
+        ]) : null,
       ]);
     })) : null,
   ]);
