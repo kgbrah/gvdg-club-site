@@ -2,6 +2,7 @@ import React from "react";
 import { Ellipsis } from "lucide-react";
 
 import { adminConfirm } from "./admin-dialogs.js";
+import { syncPdgaEventResultsAction } from "./pdga-sync-action.js";
 import {
   bucketAdminEvents,
   calendarEntries,
@@ -58,6 +59,7 @@ function AdminEventRow({ event }) {
   const safeStatus = EVENT_STATUSES.includes(event.status) ? event.status : "scheduled";
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [selectValue, setSelectValue] = React.useState(safeStatus);
+  const [syncBusy, setSyncBusy] = React.useState(false);
   const when = formatAdminEventWhen(event);
   const place = formatAdminEventPlace(event);
 
@@ -78,6 +80,16 @@ function AdminEventRow({ event }) {
     }
     setSelectValue(status);
     dispatchRequest("gvdg:admin-event-status-request", { event: event.source, status });
+  }
+
+  async function requestPdgaSync() {
+    if (syncBusy || !event.id) return;
+    setSyncBusy(true);
+    try {
+      await syncPdgaEventResultsAction(event.id);
+    } finally {
+      setSyncBusy(false);
+    }
   }
 
   async function requestDelete() {
@@ -142,6 +154,14 @@ function AdminEventRow({ event }) {
         onClick: () => requestTab("registration", { eventId: event.id }),
         type: "button",
       }, "Registration"),
+      event.source?.pdga_event_id ? h("button", {
+        className: "admin-btn secondary",
+        "data-event-row-pdga-sync": event.id,
+        disabled: syncBusy,
+        key: "pdga-sync",
+        onClick: () => { void requestPdgaSync(); },
+        type: "button",
+      }, syncBusy ? "Syncing PDGA…" : "Sync PDGA results") : null,
       h("button", {
         className: "admin-btn danger",
         key: "delete",

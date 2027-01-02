@@ -9,6 +9,7 @@ import {
   formatAdminEventWhen,
   normalizeAdminEvent,
   pickTodayEvent,
+  pickWrapUpEvents,
 } from "../src/admin-app/admin-events-model.js";
 import { clubToday } from "../src/shared/events-model.js";
 
@@ -87,4 +88,39 @@ test("admin today, more, and player theme are wired into the admin shell", () =>
   assert.match(controller, /await scSelectEventFromReact\(\{ eventId: selected \}\)/);
   assert.match(controller, /await rgSelectEventFromReact\(\{ eventId: route.eventId \}\)/);
   assert.match(controller, /adminSwitch\(tab, event\.detail \|\| \{\}\)\.catch/);
+});
+
+test("pickWrapUpEvents keeps recent past-date scheduled events and skips finished, live, future, and stale ones", () => {
+  const now = new Date("2027-01-02T17:00:00.000Z");
+  const events = [
+    normalizeAdminEvent({ id: 1053, name: "Hangover Classic", status: "scheduled", date: "2027-01-01", pdga_event_id: 109488 }),
+    normalizeAdminEvent({ id: 1050, name: "Last week league", status: "scheduled", date: "2026-12-26" }),
+    normalizeAdminEvent({ id: 1049, name: "Already finalized", status: "final", date: "2027-01-01" }),
+    normalizeAdminEvent({ id: 1048, name: "Cancelled round", status: "cancelled", date: "2027-01-01" }),
+    normalizeAdminEvent({ id: 1047, name: "Still live", status: "live", date: "2026-12-30" }),
+    normalizeAdminEvent({ id: 1054, name: "Today round", status: "scheduled", date: "2027-01-02" }),
+    normalizeAdminEvent({ id: 1055, name: "Future round", status: "scheduled", date: "2027-01-09" }),
+    normalizeAdminEvent({ id: 1001, name: "Too old", status: "scheduled", date: "2026-12-10" }),
+  ];
+  assert.deepEqual(pickWrapUpEvents(events, now).map((ev) => ev.id), ["1053", "1050"]);
+});
+
+test("PDGA sync helper and tournament rating-limit layout classes are wired", () => {
+  const today = readFileSync("src/admin-app/today-dashboard.js", "utf8");
+  const list = readFileSync("src/admin-app/events-list.js", "utf8");
+  const scoring = readFileSync("src/admin-app/scoring-panel.js", "utf8");
+  const wrapup = readFileSync("src/admin-app/event-wrapup-card.js", "utf8");
+  const tournament = readFileSync("src/admin-app/tournament-panel.js", "utf8");
+
+  assert.match(today, /pickWrapUpEvents/);
+  assert.match(today, /Needs wrap-up/);
+  assert.match(today, /syncPdgaEventResultsAction/);
+  assert.match(list, /syncPdgaEventResultsAction/);
+  assert.match(scoring, /syncPdgaEventResultsAction/);
+  assert.match(wrapup, /syncPdgaEventResultsAction/);
+  assert.match(tournament, /syncPdgaEventResultsAction/);
+  assert.match(tournament, /tournament-rating-limits/);
+  assert.match(tournament, /tournament-rating-limits-grid/);
+  assert.match(tournament, /tournament-rating-limit-row/);
+  assert.match(tournament, /tournament-toggle/);
 });

@@ -3,6 +3,7 @@ import React from "react";
 import { useSettledWhileLoading } from "../shared/settled-state.js";
 
 import { eventConfig, isPutting, layoutLabel, normalizeConfig, playableEvents } from "./scoring-model.js";
+import { syncPdgaEventResultsAction } from "./pdga-sync-action.js";
 import { AdminTdCommandStrip } from "./scoring-td-strip.js";
 import { PdgaCredit } from "../shared/pdga-credit.js";
 
@@ -402,6 +403,12 @@ function LiveControls({ state }) {
 export function AdminScoringPanel() {
   const [eventsState, setEventsState] = React.useState(() => normalizeEventsState(EMPTY_EVENTS_STATE));
   const [state, setState] = React.useState(() => normalizeScoringState(EMPTY_SCORING_STATE));
+  const [pdgaSyncBusy, setPdgaSyncBusy] = React.useState(false);
+  const [pdgaSyncNote, setPdgaSyncNote] = React.useState("");
+
+  React.useEffect(() => {
+    setPdgaSyncNote("");
+  }, [state.eventId]);
 
   React.useEffect(() => {
     function updateEvents(event) {
@@ -426,9 +433,39 @@ export function AdminScoringPanel() {
   const isFinal = Boolean(state.eventId) && (selected?.status === "final" || state.status === "final");
   const pdgaResults = selected && selected.pdga_event_id && isFinal;
 
+  async function syncPdgaResults() {
+    if (pdgaSyncBusy || !state.eventId) return;
+    setPdgaSyncBusy(true);
+    setPdgaSyncNote("Syncing results from PDGA Live…");
+    try {
+      const res = await syncPdgaEventResultsAction(state.eventId);
+      setPdgaSyncNote(res.text);
+    } finally {
+      setPdgaSyncBusy(false);
+    }
+  }
+
   return h("div", { className: "admin-scoring-card", "data-react-admin-scoring": state.status }, [
     h(React.Suspense, { fallback: null, key: "casual-rounds" }, h(AdminLiveRounds)),
     h("div", { className: "admin-scoring-card-block", key: "events" }, h(EventSelector, { eventsState: eventsView, selectedId: state.eventId })),
+    state.eventId && selected?.pdga_event_id && !isFinal ? h("div", {
+      className: "admin-surface admin-pdga-sync-banner",
+      "data-admin-scoring-pdga-sync": "ready",
+      key: `pdga-sync-${state.eventId}`,
+    }, [
+      h("div", { className: "admin-pdga-sync-copy", key: "copy" }, [
+        h("strong", { className: "al-h", key: "title" }, "PDGA tournament linked"),
+        h("p", { className: "al-note", key: "desc" }, "Pull completed rounds from PDGA Live to populate results and finalize this event."),
+        pdgaSyncNote ? h("p", { className: "al-note", key: "note", role: "status" }, pdgaSyncNote) : null,
+      ].filter(Boolean)),
+      h("button", {
+        className: "admin-btn",
+        disabled: pdgaSyncBusy,
+        key: "sync",
+        onClick: () => { void syncPdgaResults(); },
+        type: "button",
+      }, pdgaSyncBusy ? "Syncing PDGA…" : "Sync PDGA results"),
+    ]) : null,
     state.status === "loading" ? h("p", { className: "al-note", key: "loading", role: "status" }, "Loading live scoring…") : null,
     state.status === "error" ? h("p", { className: "al-note err", key: "error", role: "alert" }, state.message || "Unable to load live scoring.") : null,
     state.status === "start" ? h("div", { className: "admin-scoring-card-block", key: `start-${state.eventId}` }, h(StartControls, { key: JSON.stringify([state.eventId, state.layoutId ?? "", state.config ?? null]), state })) : null,

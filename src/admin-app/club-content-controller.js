@@ -507,6 +507,7 @@ export function installClubContentController({
   });
   window.addEventListener('gvdg:admin-events-refresh-request', () => {
     adminLoadEvents();
+    reloadScoringEvents();
   });
 
   return {

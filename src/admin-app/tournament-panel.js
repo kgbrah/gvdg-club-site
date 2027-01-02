@@ -5,6 +5,7 @@
 import React from "react";
 import { adminRequest } from "./admin-api.js";
 import { adminConfirm } from "./admin-dialogs.js";
+import { syncPdgaEventResultsAction } from "./pdga-sync-action.js";
 import { PdgaCredit, PdgaLink, pdgaEventHref, pdgaPlayerHref } from "../shared/pdga-credit.js";
 import { formatPdgaTier, STANDARD_DIVISION_LIMITS } from "../shared/pdga-divisions.js";
 
@@ -117,36 +118,72 @@ function Settings({ eventId, settings, onSaved }) {
   const divisions = settings?.divisions || [];
   const hasStandardDivisions = divisions.some((division) => STANDARD_DIVISION_LIMITS[division] != null);
   return h("form", { className: "course-operator-fields tournament-settings", onSubmit: save }, [
-    h("label", { key: "pdga" }, ["PDGA event number", h("input", { key: "input", inputMode: "numeric", value: form.pdgaEventId,
-      onChange: (e) => setForm({ ...form, pdgaEventId: e.target.value.replace(/\D/g, "") }), onBlur: lookUp })]),
+    h("label", { className: "tournament-field", key: "pdga" }, [
+      h("span", { className: "tournament-field-label", key: "label" }, "PDGA event number"),
+      h("input", { key: "input", inputMode: "numeric", value: form.pdgaEventId,
+        onChange: (e) => setForm({ ...form, pdgaEventId: e.target.value.replace(/\D/g, "") }), onBlur: lookUp }),
+    ]),
     pdgaEvent ? h("p", { className: "al-note", key: "event" }, [
       h(PdgaLink, { href: pdgaEventHref(pdgaEvent.id), key: "link" }, pdgaEvent.name),
       `${pdgaEvent.tier ? ` · ${formatPdgaTier(pdgaEvent.tier)}` : ""}${pdgaEvent.startDate ? ` · ${pdgaEvent.startDate}` : ""}${pdgaEvent.director ? ` · TD ${pdgaEvent.director}` : ""}`,
     ]) : null,
     pdgaEvent && !settings?.pdgaEventId ? h(PdgaCredit, { key: "preview-credit" }) : null,
-    h("label", { key: "cap" }, ["Player cap (blank = no cap)", h("input", { key: "input", inputMode: "numeric", value: form.playerCap,
-      onChange: (e) => setForm({ ...form, playerCap: e.target.value.replace(/\D/g, "") }) })]),
-    h("label", { key: "members" }, [h("input", { key: "box", type: "checkbox", checked: form.membersOnly, onChange: set("membersOnly") }), " Current PDGA members only"]),
-    h("label", { key: "fee" }, ["Non-member fee ($, for players who aren't current PDGA members)", h("input", { key: "input", inputMode: "decimal", value: form.nonMemberFee, onChange: set("nonMemberFee") })]),
-    divisions.length ? h("fieldset", { key: "limits" }, [
-      h("legend", { key: "legend" }, "Highest rating allowed (blank = no limit)"),
-      ...divisions.map((division) => h("label", { key: division }, [division, h("input", { key: "input", inputMode: "numeric", value: form.limits[division] ?? "",
-        onChange: (e) => setForm({ ...form, limits: { ...form.limits, [division]: e.target.value.replace(/\D/g, "") } }) })])),
-      hasStandardDivisions ? h("button", {
-        className: "admin-btn secondary", type: "button", key: "fill-caps",
-        onClick: () => setForm((prev) => {
-          const limits = { ...prev.limits };
-          for (const div of divisions) {
-            if (STANDARD_DIVISION_LIMITS[div] != null) limits[div] = String(STANDARD_DIVISION_LIMITS[div]);
-          }
-          return { ...prev, limits };
+    h("label", { className: "tournament-field", key: "cap" }, [
+      h("span", { className: "tournament-field-label", key: "label" }, "Player cap (blank = no cap)"),
+      h("input", { key: "input", inputMode: "numeric", value: form.playerCap,
+        onChange: (e) => setForm({ ...form, playerCap: e.target.value.replace(/\D/g, "") }) }),
+    ]),
+    h("label", { className: "tournament-toggle", key: "members" }, [
+      h("input", { key: "box", type: "checkbox", checked: form.membersOnly, onChange: set("membersOnly") }),
+      h("span", { key: "label" }, "Current PDGA members only"),
+    ]),
+    h("label", { className: "tournament-field", key: "fee" }, [
+      h("span", { className: "tournament-field-label", key: "label" }, "Non-member fee ($, non-PDGA members)"),
+      h("input", { key: "input", inputMode: "decimal", value: form.nonMemberFee, onChange: set("nonMemberFee") }),
+    ]),
+    divisions.length ? h("fieldset", { className: "tournament-rating-limits", key: "limits" }, [
+      h("legend", { className: "tournament-rating-limits-legend", key: "legend" }, "Highest rating allowed (blank = no limit)"),
+      h("div", { className: "tournament-rating-limits-grid", key: "grid" }, divisions.map((division) => h("label", { className: "tournament-rating-limit-row", key: division }, [
+        h("span", { className: "tournament-rating-limit-div", key: "div" }, division),
+        h("input", {
+          "aria-label": `${division} highest rating allowed`,
+          inputMode: "numeric",
+          key: "input",
+          maxLength: 4,
+          placeholder: "No limit",
+          value: form.limits[division] ?? "",
+          onChange: (e) => setForm({ ...form, limits: { ...form.limits, [division]: e.target.value.replace(/\D/g, "") } }),
         }),
-      }, "Fill PDGA standard caps") : null,
+      ]))),
+      hasStandardDivisions ? h("div", { className: "tournament-rating-limits-actions", key: "actions" }, [
+        h("button", {
+          className: "admin-btn secondary", type: "button", key: "fill-caps",
+          onClick: () => setForm((prev) => {
+            const limits = { ...prev.limits };
+            for (const div of divisions) {
+              if (STANDARD_DIVISION_LIMITS[div] != null) limits[div] = String(STANDARD_DIVISION_LIMITS[div]);
+            }
+            return { ...prev, limits };
+          }),
+        }, "Fill PDGA standard caps"),
+      ]) : null,
     ]) : h("p", { className: "al-note", key: "no-divisions" }, "Add divisions in the event's registration settings to set rating limits."),
-    h("label", { key: "passthrough" }, [h("input", { key: "box", type: "checkbox", checked: form.paypalFeePassthrough, onChange: set("paypalFeePassthrough") }), " Players cover PayPal's fee"]),
-    h("label", { key: "zelle" }, ["Zelle to (email or phone; blank = no Zelle)", h("input", { key: "input", value: form.zelleTo, onChange: set("zelleTo") })]),
-    h("label", { key: "zelle-name" }, ["Zelle account name", h("input", { key: "input", value: form.zelleName, onChange: set("zelleName") })]),
-    h("label", { key: "td" }, ["TD email (withdrawals go here)", h("input", { key: "input", type: "email", value: form.tdEmail, onChange: set("tdEmail") })]),
+    h("label", { className: "tournament-toggle", key: "passthrough" }, [
+      h("input", { key: "box", type: "checkbox", checked: form.paypalFeePassthrough, onChange: set("paypalFeePassthrough") }),
+      h("span", { key: "label" }, "Players cover PayPal's fee"),
+    ]),
+    h("label", { className: "tournament-field", key: "zelle" }, [
+      h("span", { className: "tournament-field-label", key: "label" }, "Zelle to (email or phone; blank = no Zelle)"),
+      h("input", { key: "input", value: form.zelleTo, onChange: set("zelleTo") }),
+    ]),
+    h("label", { className: "tournament-field", key: "zelle-name" }, [
+      h("span", { className: "tournament-field-label", key: "label" }, "Zelle account name"),
+      h("input", { key: "input", value: form.zelleName, onChange: set("zelleName") }),
+    ]),
+    h("label", { className: "tournament-field", key: "td" }, [
+      h("span", { className: "tournament-field-label", key: "label" }, "TD email (withdrawals go here)"),
+      h("input", { key: "input", type: "email", value: form.tdEmail, onChange: set("tdEmail") }),
+    ]),
     h("div", { className: "course-operator-actions", key: "actions" }, h("button", { className: "admin-btn", type: "submit", disabled: busy }, busy ? "Saving…" : "Save tournament settings")),
     message ? h("p", { className: "al-note", role: "status", key: "message" }, message) : null,
   ]);
@@ -283,6 +320,8 @@ export function PdgaResults({ eventId }) {
 export function AdminTournamentPanel({ eventId }) {
   const [state, setState] = React.useState({ status: "loading", settings: null, registrations: [] });
   const [copied, setCopied] = React.useState(false);
+  const [syncBusy, setSyncBusy] = React.useState(false);
+  const [syncNote, setSyncNote] = React.useState("");
   const load = React.useCallback(async () => {
     const [settings, registrations] = await Promise.all([
       call(`/admin/events/${eventId}/tournament`), call(`/admin/events/${eventId}/registrations`),
@@ -330,6 +369,34 @@ export function AdminTournamentPanel({ eventId }) {
       h("a", { href: "data:text/csv;charset=utf-8," + encodeURIComponent(csv), download: `pdga-${state.settings.pdgaEventId}-registrations.csv`, key: "a" }, "Download the list (CSV)"),
     ]) : null,
     linked ? h(PdgaPaste, { eventId, kind: "players", key: "players" }) : null,
+    linked ? h("div", {
+      className: "admin-surface admin-pdga-sync-banner",
+      "data-admin-tournament-pdga-sync": "ready",
+      key: "pdga-sync",
+    }, [
+      h("div", { className: "admin-pdga-sync-copy", key: "copy" }, [
+        h("strong", { className: "al-h", key: "title" }, "Import results from PDGA Live"),
+        h("p", { className: "al-note", key: "desc" }, "Sync completed rounds into club results and finalize this event."),
+        syncNote ? h("p", { className: "al-note", key: "note", role: "status" }, syncNote) : null,
+      ].filter(Boolean)),
+      h("button", {
+        className: "admin-btn secondary",
+        disabled: syncBusy,
+        key: "sync-btn",
+        onClick: async () => {
+          if (syncBusy) return;
+          setSyncBusy(true);
+          setSyncNote("Syncing results from PDGA Live…");
+          try {
+            const res = await syncPdgaEventResultsAction(eventId);
+            setSyncNote(res.text);
+          } finally {
+            setSyncBusy(false);
+          }
+        },
+        type: "button",
+      }, syncBusy ? "Syncing PDGA…" : "Sync PDGA results"),
+    ]) : null,
     linked ? h(PdgaResults, { eventId, key: "results" }) : null,
     linked ? h(PdgaCredit, { key: "credit" }) : null,
   ]);

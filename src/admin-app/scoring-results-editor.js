@@ -42,6 +42,16 @@ export function AdminEventResultsTable({ event = null, eventId }) {
     void load();
   }, [load]);
 
+  const handleEventsRefresh = React.useEffectEvent((event) => {
+    const detailId = event.detail?.eventId;
+    if (!detailId || String(detailId) === String(eventId)) void load();
+  });
+
+  React.useEffect(() => {
+    window.addEventListener("gvdg:admin-events-refresh-request", handleEventsRefresh);
+    return () => window.removeEventListener("gvdg:admin-events-refresh-request", handleEventsRefresh);
+  }, []);
+
   async function copyRecap() {
     if (copying || !eventId || !rows.length) return;
     const base = resolveApiBase();
