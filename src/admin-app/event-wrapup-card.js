@@ -3,6 +3,7 @@ import { Copy, ExternalLink, FileText, RefreshCw, Wallet } from "lucide-react";
 
 import { resolveApiBase } from "../shared/api-base.js";
 import { adminRequest } from "./admin-api.js";
+import { syncPdgaEventResultsAction } from "./pdga-sync-action.js";
 
 const h = React.createElement;
 
@@ -73,16 +74,8 @@ export function AdminEventWrapUpCard({ event, eventId }) {
     setSyncBusy(true);
     setStatus("Syncing results from PDGA Live…");
     try {
-      const response = await adminRequest(`/admin/events/${encodeURIComponent(String(eventId))}/pdga-sync-results`, { method: "POST" });
-      const body = await response.json().catch(() => ({}));
-      if (response.ok) {
-        setStatus(`Synced ${body.synced || 0} players across ${body.divisions || 1} division${body.divisions === 1 ? "" : "s"} (${body.matchedMembers || 0} matched members).`);
-        window.dispatchEvent(new CustomEvent("gvdg:admin-events-refresh-request"));
-      } else {
-        setStatus(body?.error === "pdga_results_not_ready" ? "PDGA results aren't posted yet." : "Couldn't sync PDGA results right now.");
-      }
-    } catch {
-      setStatus("Couldn't reach PDGA results sync.");
+      const res = await syncPdgaEventResultsAction(eventId);
+      setStatus(res.text);
     } finally {
       setSyncBusy(false);
     }

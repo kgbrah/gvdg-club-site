@@ -11,7 +11,9 @@ import {
   formatAdminEventWhen,
   normalizeAdminEvent,
   pickTodayEvent,
+  pickWrapUpEvents,
 } from "./admin-events-model.js";
+import { syncPdgaEventResultsAction } from "./pdga-sync-action.js";
 import { nextWeekOffer } from "./repeat-draft.js";
 import { clubToday } from "../shared/events-model.js";
 import { AdminPushCard } from "./admin-push.js";
@@ -360,7 +362,7 @@ export function AdminTodayDashboard() {
   const [state, setState] = React.useState(EMPTY_STATE);
   const [orderRows, setOrderRows] = React.useState([]);
   const [repeatBusy, setRepeatBusy] = React.useState(false);
-  const [pdgaSyncBusy, setPdgaSyncBusy] = React.useState(false);
+  const [pdgaSyncId, setPdgaSyncId] = React.useState("");
   const repeatRequest = React.useRef("");
 
   React.useEffect(() => {
@@ -399,6 +401,7 @@ export function AdminTodayDashboard() {
   const appNeedCount = needItems.find((item) => item.id === "applications")?.count || 0;
   const donationNeedCount = needItems.find((item) => item.id === "donations")?.count || 0;
   const next = view.status === "loading" ? null : pickTodayEvent(view.events);
+  const wrapUp = view.status === "loading" ? [] : pickWrapUpEvents(view.events).slice(0, 5);
   const conditions = useRecentCourseConditions(resolveApiBase(), { enabled: Boolean(next) });
   const conditionAlert = next ? matchEventCourseCondition(next, conditions) : null;
 
@@ -420,34 +423,20 @@ export function AdminTodayDashboard() {
   const place = next ? formatAdminEventPlace(next) : "";
 
   async function syncPdgaResults(targetEvent) {
-    if (!targetEvent?.id || pdgaSyncBusy) return;
-    setPdgaSyncBusy(true);
-    publishAdminMessageState({ text: "Syncing PDGA results…", ok: true });
+    const targetId = targetEvent?.id ? String(targetEvent.id) : "";
+    if (!targetId || pdgaSyncId) return;
+    setPdgaSyncId(targetId);
     try {
-      const response = await adminRequest(`/admin/events/${encodeURIComponent(String(targetEvent.id))}/pdga-sync-results`, { method: "POST" });
-      const body = await response.json().catch(() => ({}));
-      if (response.ok) {
-        publishAdminMessageState({
-          text: `Synced ${body.synced || 0} players across ${body.divisions || 1} division${body.divisions === 1 ? "" : "s"} (${body.matchedMembers || 0} matched members).`,
-          ok: true,
-        });
-        dispatchRequest("gvdg:admin-events-refresh-request");
-      } else {
-        const msg = body?.error === "pdga_results_not_ready"
-          ? "PDGA results aren't posted yet."
-          : body?.error === "not_pdga_event"
-            ? "This event isn't linked to a PDGA event."
-            : "Couldn't sync PDGA results right now.";
-        publishAdminMessageState({ text: msg, ok: false });
-      }
-    } catch {
-      publishAdminMessageState({ text: "Couldn't reach PDGA results sync.", ok: false });
+      await syncPdgaEventResultsAction(targetId);
     } finally {
-      setPdgaSyncBusy(false);
+      setPdgaSyncId("");
     }
   }
 
-  return h("div", { "data-react-admin-today": view.status === "error" ? "error" : next ? "ready" : "empty" }, [
+  return h("div", { "data-react-admin-today": view.status === "error" ? "error" : (next || wrapUp.length) ? "ready" : "empty" }, [
+    view.status === "error"
+      ? h("div", { className: "admin-surface", key: "error", role: "alert" }, "Couldn’t load today’s events.")
+      : null,
     next
       ? h("div", { className: "admin-today-card admin-today-feature", "data-event-status": next.status, "data-admin-event-id": next.id, key: "next" }, [
         statusChip(next.status === "live" ? "live" : "scheduled"),
@@ -470,16 +459,66 @@ export function AdminTodayDashboard() {
           }, "Check-in"),
           next.source?.pdga_event_id && next.status !== "final" ? h("button", {
             className: "admin-btn secondary",
-            disabled: pdgaSyncBusy,
+            disabled: Boolean(pdgaSyncId),
             key: "pdga-sync",
             onClick: () => { void syncPdgaResults(next); },
             type: "button",
-          }, pdgaSyncBusy ? "Syncing PDGA…" : "Sync PDGA results") : null,
+          }, pdgaSyncId === next.id ? "Syncing PDGA…" : "Sync PDGA results") : null,
         ]),
         deskEvent ? h(MorningDesk, { event: next, key: `morning-${next.id}` }) : null,
       ].filter(Boolean))
-      : h("div", { className: "admin-surface", key: "empty", role: view.status === "error" ? "alert" : "status" },
-        view.status === "error" ? "Couldn’t load today’s events." : "No active or scheduled events."),
+      : null,
+    wrapUp.length
+      ? h("div", {
+        className: next ? "admin-today-card admin-today-wrapup" : "admin-today-card admin-today-feature admin-today-wrapup",
+        "data-admin-today-wrapup": "ready",
+        key: "wrapup",
+      }, [
+        h("span", { className: "admin-badge wrapup", key: "badge" }, "Needs wrap-up"),
+        ...wrapUp.map((ev) => {
+          const evWhen = formatAdminEventWhen(ev);
+          const evPlace = formatAdminEventPlace(ev);
+          const hasPdga = Boolean(ev.source?.pdga_event_id);
+          return h("div", { className: "admin-today-wrapup-item", "data-admin-event-id": ev.id, key: ev.id }, [
+            h("div", { className: "ev-name", key: "name" }, ev.name),
+            evWhen ? h("div", { className: "admin-event-meta", key: "when" }, evWhen) : null,
+            evPlace ? h("div", { className: "admin-event-meta", key: "place" }, evPlace) : null,
+            h("div", { className: "admin-today-actions", key: "actions" }, hasPdga ? [
+              h("button", {
+                className: "admin-btn",
+                "data-today-wrapup-pdga-sync": ev.id,
+                disabled: Boolean(pdgaSyncId),
+                key: "pdga-sync",
+                onClick: () => { void syncPdgaResults(ev); },
+                type: "button",
+              }, pdgaSyncId === ev.id ? "Syncing PDGA…" : "Sync PDGA results"),
+              h("button", {
+                className: "admin-btn secondary",
+                key: "score",
+                onClick: () => requestTab("scoring", { eventId: ev.id }),
+                type: "button",
+              }, "Scoring & results"),
+            ] : [
+              h("button", {
+                className: "admin-btn",
+                key: "score",
+                onClick: () => requestTab("scoring", { eventId: ev.id }),
+                type: "button",
+              }, "Scoring & results"),
+              h("button", {
+                className: "admin-btn secondary",
+                key: "roster",
+                onClick: () => requestTab("check-in", { eventId: ev.id }),
+                type: "button",
+              }, "Check-in"),
+            ]),
+          ].filter(Boolean));
+        }),
+      ])
+      : null,
+    !next && !wrapUp.length && view.status !== "error"
+      ? h("div", { className: "admin-surface", key: "empty", role: "status" }, "No active or scheduled events.")
+      : null,
     h(NeedsYou, { key: "needs" }),
     (appNeedCount > 0 || donationNeedCount > 0)
       ? h(React.Suspense, { fallback: null, key: "quick-triage" }, h(AdminTodayQuickTriage, {

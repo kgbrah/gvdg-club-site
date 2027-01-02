@@ -60,7 +60,13 @@ export function installScoringController({
     let events = [];
     try { const r = await api('/events'); if (r.ok) events = (await r.json()).events || []; } catch (e) {}
     setAdminScoringEventsState({ status: 'ready', events });
-    if (scEventId) scSelectedEvent = scEventById(scEventId) || scSelectedEvent;
+    if (scEventId) {
+      const prevStatus = scSelectedEvent && scSelectedEvent.status;
+      scSelectedEvent = scEventById(scEventId) || scSelectedEvent;
+      if (scSelectedEvent && scSelectedEvent.status === 'final' && prevStatus !== 'final') {
+        await scRefresh();
+      }
+    }
   }
 
   async function scSelectEventFromReact(detail) {

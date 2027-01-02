@@ -64,6 +64,27 @@ export function pickTodayEvent(events, now = new Date()) {
     || null;
 }
 
+function subtractCalendarDays(dayIso, days) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dayIso || ""));
+  if (!match) return "";
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  if (Number.isNaN(date.getTime())) return "";
+  date.setUTCDate(date.getUTCDate() - days);
+  return date.toISOString().slice(0, 10);
+}
+
+export function pickWrapUpEvents(events, now = new Date(), windowDays = 14) {
+  const { past } = bucketAdminEvents(events);
+  const today = clubToday(now);
+  const earliest = subtractCalendarDays(today, windowDays);
+  return past.filter((event) => {
+    if (event.status !== "scheduled") return false;
+    const day = eventClubCalendarDay(event.source) || event.date || "";
+    if (!day || day >= today) return false;
+    return !earliest || day >= earliest;
+  });
+}
+
 export function formatAdminEventWhen(event) {
   const day = formatEventDate(event?.date);
   const clock = formatClubClock(event?.startsAt);
