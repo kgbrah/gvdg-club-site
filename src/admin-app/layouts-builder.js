@@ -1,5 +1,7 @@
 import React from "react";
 
+import { holeHasCaddieInfo, parseBulkHoleDistances } from "../shared/caddie-book.js";
+import { formatElevationSummary } from "../shared/hole-elevation.js";
 import { estimateHole, holePinAudit, layoutPayload, layoutPinAuditSummary, newHoleRow, normalizePosition } from "./layouts-model.js";
 import { AdminPinCalibrator } from "./pin-calibrator.js";
 
@@ -47,6 +49,8 @@ function PositionSelect({ "aria-label": ariaLabel, current, kind, onChange, pool
 function BuilderRow({ index, onCalibrate, onRemove, onUpdate, pool, row }) {
   const estimate = estimateHole(row);
   const audit = holePinAudit(row);
+  const elev = formatElevationSummary(row.elevationDeltaFt, estimate.ft);
+  const hasCaddie = holeHasCaddieInfo(row);
   const rowClass = row.verified ? "al-row-verified" : undefined;
   const update = (patch) => onUpdate({ ...row, ...patch });
 
@@ -90,6 +94,8 @@ function BuilderRow({ index, onCalibrate, onRemove, onUpdate, pool, row }) {
       row.verified ? h("span", { className: "al-verified", key: "verified" }, "verified") : null,
       h("span", { key: "feet" }, estimate.ft == null ? "none" : `${estimate.ft} ft`),
       estimate.source ? h("span", { className: "src", key: "source" }, ` ${estimate.source}`) : null,
+      elev ? h("span", { className: "al-elev-tag", key: "elev" }, ` ${elev.shortText}`) : null,
+      hasCaddie ? h("span", { className: "al-rules-badge", key: "rules" }, (row.caddieTags || []).includes("ob") ? "OB" : "Rules") : null,
       audit.status === "drift"
         ? h("span", { className: "al-drift", key: "drift" }, ` ${audit.driftFt > 0 ? "+" : ""}${audit.driftFt} ft vs ${audit.refSource}`)
         : null,
@@ -101,9 +107,11 @@ function BuilderRow({ index, onCalibrate, onRemove, onUpdate, pool, row }) {
   ]);
 }
 
-export function AdminLayoutBuilder({ courseAnchor, editingId, name, onNameChange, onReset, onRowsChange, onSave, pending, pool, rows }) {
+export function AdminLayoutBuilder({ courseAnchor, editingId, name, onNameChange, onRefreshElevation, onReset, onRowsChange, onSave, pending, pool, rows }) {
   const normalizedPool = pool.map(normalizePosition);
   const [calibratingHole, setCalibratingHole] = React.useState(null);
+  const [bulkText, setBulkText] = React.useState("");
+  const [bulkNote, setBulkNote] = React.useState("");
   const auditSummary = layoutPinAuditSummary(rows);
 
   function updateRow(index, row) {
@@ -111,7 +119,20 @@ export function AdminLayoutBuilder({ courseAnchor, editingId, name, onNameChange
   }
 
   function save() {
-    onSave({ id: editingId, name, holes: layoutPayload(rows) });
+    onSave({ id: editingId, name, holes: layoutPayload(rows), fetchElevation: true });
+  }
+
+  function applyBulkDistances() {
+    const parsed = parseBulkHoleDistances(bulkText, rows.length || 18);
+    if (!parsed.matched) {
+      setBulkNote("No valid distances found. Paste lines like \"1: 297\" or \"297 345 412\".");
+      return;
+    }
+    onRowsChange(rows.map((row, idx) => {
+      const ft = parsed.updates.get(idx + 1);
+      return ft != null ? { ...row, manualDistance: String(ft) } : row;
+    }));
+    setBulkNote(`Applied ${parsed.matched} hole distance${parsed.matched === 1 ? "" : "s"}. Save layout to keep them.`);
   }
 
   function openCalibrator() {
@@ -141,7 +162,26 @@ export function AdminLayoutBuilder({ courseAnchor, editingId, name, onNameChange
       h("span", { className: "al-note", key: "mapped" }, `${auditSummary.mapped}/${auditSummary.total} holes mapped`),
       auditSummary.drifted > 0 ? h("span", { className: "al-drift", key: "drifted" }, `${auditSummary.drifted} off by >15 ft`) : null,
       rows.length > 0 ? h("button", { className: "admin-btn secondary", key: "cal", onClick: openCalibrator, type: "button" }, "Calibrate pins on map") : null,
+      editingId && typeof onRefreshElevation === "function"
+        ? h("button", { className: "admin-btn secondary", key: "elev", onClick: onRefreshElevation, type: "button" }, "Refresh elevation")
+        : null,
     ]),
+    rows.length > 0 ? h("details", { className: "al-bulk-dist", key: "bulk" }, [
+      h("summary", { key: "sum" }, "Bulk paste official distances"),
+      h("p", { className: "al-note", key: "help" }, "Paste tee-sign footage (\"1: 297\" per line, or a space/comma list) to light up >15 ft pin drift."),
+      h("textarea", {
+        "aria-label": "Official hole distances",
+        key: "input",
+        onChange: (event) => setBulkText(event.target.value),
+        placeholder: "1: 297\n2: 345\n3: 412",
+        rows: 3,
+        value: bulkText,
+      }),
+      h("div", { className: "al-row", key: "actions" }, [
+        h("button", { className: "admin-btn secondary", key: "apply", onClick: applyBulkDistances, type: "button" }, "Apply distances"),
+        bulkNote ? h("span", { className: "al-note", key: "note", role: "status" }, bulkNote) : null,
+      ]),
+    ]) : null,
     calibratingHole != null && rows.length > 0 ? h(AdminPinCalibrator, {
       courseAnchor,
       holeIndex: calibratingHole,

@@ -66,6 +66,10 @@ function parseRow(raw) {
   const outOfBounds = common.landingLie === "ob";
   const fairway = common.landingLie === "fairway" ? true
     : common.landingLie === "rough" || outOfBounds ? false : null;
+  const discId = typeof raw.discId === "string" && SHOT_ID.test(raw.discId) ? raw.discId : null;
+  const discLabel = typeof raw.discLabel === "string"
+    ? raw.discLabel.replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 80) || null
+    : null;
   return {
     kind: "throw", ...common, attempt, outcome, originLie,
     ...(origin ? { origin } : {}),
@@ -73,6 +77,8 @@ function parseRow(raw) {
     ...(raw.puttDistanceFt != null ? { puttDistanceFt: Number(raw.puttDistanceFt.toFixed(1)) } : {}),
     ...(fairway != null ? { fairway } : {}),
     ...(outOfBounds ? { outOfBounds } : {}),
+    ...(discId ? { discId } : {}),
+    ...(discLabel ? { discLabel } : {}),
   };
 }
 
@@ -115,6 +121,7 @@ export function describeShot(row) {
   const attempt = row.attempt === "unknown" ? "Stroke" : SHOT_LABELS[row.attempt];
   const description = row.kind === "penalty" ? "Penalty" : `${attempt} · ${row.outcome === "unknown" ? "Outcome unknown" : SHOT_LABELS[row.outcome]}`;
   const parts = [description];
+  if (row.kind === "throw" && row.discLabel) parts.push(row.discLabel);
   if (row.originLie && row.originLie !== "unknown") parts.push("from " + SHOT_LABELS[row.originLie].toLowerCase());
   if (row.landingLie !== "unknown") parts.push("to " + SHOT_LABELS[row.landingLie].toLowerCase());
   if (Number.isFinite(row.puttDistanceFt)) parts.push(row.puttDistanceFt + " ft to basket");

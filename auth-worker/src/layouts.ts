@@ -4,6 +4,7 @@
 // target. Distance precedence is delegated to estimateDistance (tee_sign > manual > geo > par > none).
 
 import { estimateDistance, type DistanceSource, type LatLng } from "./distance.js";
+import { computePlaysLikeFt } from "../../src/shared/hole-elevation.js";
 
 /** A tee-sign-confirmed (verified) par/distance for a hole. Set only via the tee-sign approve flow;
  *  authoritative and STICKY — a layout edit / re-enrichment never recomputes it away. */
@@ -25,6 +26,12 @@ export interface LayoutHole {
   verified?: VerifiedHole | null;
   distance_ft?: number | null;
   distance_source?: DistanceSource | null;
+  tee_elevation_m?: number | null;
+  target_elevation_m?: number | null;
+  elevation_delta_ft?: number | null;
+  plays_like_ft?: number | null;
+  caddie_tags?: string[] | null;
+  caddie_note?: string | null;
 }
 
 export interface EnrichedLayout {
@@ -61,7 +68,11 @@ export function enrichHoles(holes: LayoutHole[]): EnrichedLayout {
       udisc: h.udisc_distance_ft ?? null,
       par,
     });
-    return { ...h, par, verified: verified ?? null, distance_ft, distance_source: source };
+    const playsLike = computePlaysLikeFt(distance_ft, h.elevation_delta_ft ?? null);
+    const outHole: LayoutHole = { ...h, par, verified: verified ?? null, distance_ft, distance_source: source };
+    if (playsLike != null) outHole.plays_like_ft = playsLike;
+    else delete outHole.plays_like_ft;
+    return outHole;
   });
   return { holes: out, total_par };
 }

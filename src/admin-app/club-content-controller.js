@@ -505,6 +505,9 @@ export function installClubContentController({
   window.addEventListener('gvdg:admin-nearby-courses-import-request', async (event) => {
     await adminImportNearbyCoursesFromReact(event.detail || {});
   });
+  window.addEventListener('gvdg:admin-events-refresh-request', () => {
+    adminLoadEvents();
+  });
 
   return {
     getCourses: () => adminCoursesCache,

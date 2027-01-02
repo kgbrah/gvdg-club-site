@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { useAccessibleDialog } from "../shared/a11y.js";
+import { caddieTagLabel, holeHasCaddieInfo, sanitizeCaddieTags } from "../shared/caddie-book.js";
+import { formatElevationSummary } from "../shared/hole-elevation.js";
 import { HoleMap } from "../shared/hole-map.js";
 import { gpsAccuracyLabel, stepGpsFilter } from "../shared/gps-filter.js";
 import { GPS_WATCH_OPTIONS, gpsErrorPolicy, gpsHudPrompt, withSelfLocation } from "../shared/hole-map-model.js";
@@ -288,7 +290,34 @@ function HoleMediaEmpty({ offline, canSurvey, onThrows, throws, onMarkLie, onUnd
   ]);
 }
 
-function TeeSignDialog({ teeSign, signId, signDialog, onClose }) {
+function HoleCaddieBlock({ hole }) {
+  const tags = sanitizeCaddieTags(hole?.caddie_tags);
+  const elev = formatElevationSummary(hole?.elevation_delta_ft, hole?.distance_ft);
+  const note = typeof hole?.caddie_note === "string" ? hole.caddie_note.trim() : "";
+  if (!tags.length && !note && !elev) return null;
+  return h("div", { className: "hole-caddie-block" }, [
+    elev ? h("p", { className: "hole-caddie-elev", key: "elev" }, elev.shortText + (elev.playsLikeText ? ` · ${elev.playsLikeText}` : "")) : null,
+    tags.length ? h("div", { className: "hole-caddie-tags", key: "tags" }, tags.map((tag) => h("span", {
+      className: "caddie-tag" + (tag === "ob" || tag === "mando" || tag === "hazard" ? " is-ob" : ""),
+      key: tag,
+    }, caddieTagLabel(tag)))) : null,
+    note ? h("p", { className: "hole-caddie-note", key: "note" }, note) : null,
+  ]);
+}
+
+function HoleCaddieDialog({ hole, caddieId, caddieDialog, onClose }) {
+  return createPortal(h("dialog", {
+    className: "sheet score-tee-sign", "data-a11y-dialog": "true", key: "caddie-dialog",
+    ref: caddieDialog.panelRef, "aria-modal": caddieDialog.isolated ? "true" : undefined,
+    "aria-labelledby": caddieId, tabIndex: -1,
+  },
+    h("h2", { className: "section", id: caddieId }, `Caddie notes · Hole ${hole.hole}`),
+    h(HoleCaddieBlock, { hole }),
+    h("button", { className: "btn secondary sheet-close", type: "button", onClick: onClose }, "Close caddie notes"),
+  ), document.body);
+}
+
+function TeeSignDialog({ hole, teeSign, signId, signDialog, onClose }) {
   return createPortal(h("dialog", {
     className: "sheet score-tee-sign", "data-a11y-dialog": "true", key: "tee-sign",
     ref: signDialog.panelRef, "aria-modal": signDialog.isolated ? "true" : undefined,
@@ -297,35 +326,47 @@ function TeeSignDialog({ teeSign, signId, signDialog, onClose }) {
     h("h2", { className: "section", id: signId }, `Tee sign · Hole ${teeSign.hole}`),
     h("img", { alt: teeSign.alt, src: teeSign.src, width: 640, height: 400,
       style: teeSign.highlightColor ? { outlineColor: teeSign.highlightColor } : undefined }),
+    h(HoleCaddieBlock, { hole }),
     h("button", { className: "btn secondary sheet-close", type: "button", onClick: onClose }, "Close tee sign"),
   ), document.body);
 }
 
 export function HoleMedia(props) {
   const [signOpen, setSignOpen] = React.useState(false);
+  const [caddieOpen, setCaddieOpen] = React.useState(false);
   const mapRef = React.useRef(null);
   const loc = props.weather?.location;
   const courseAnchor = !props.offline && pointReady(loc) && !(Number(loc.lat) === 0 && Number(loc.lng) === 0) ? loc : null;
   const hasMap = holeHasMap(props.hole) || pointReady(props.hole?.tee) || pointReady(props.hole?.target) || Boolean(courseAnchor);
   const hasSign = Boolean(props.teeSign);
+  const hasCaddie = holeHasCaddieInfo(props.hole);
+  const caddieTags = sanitizeCaddieTags(props.hole?.caddie_tags);
   const signId = React.useId();
+  const caddieId = React.useId();
   const signDialog = useAccessibleDialog({ open: signOpen && hasSign, onClose: () => setSignOpen(false), labelledBy: signId });
+  const caddieDialog = useAccessibleDialog({ open: caddieOpen && !hasSign && hasCaddie, onClose: () => setCaddieOpen(false), labelledBy: caddieId });
   const size = useHoleMediaSize(mapRef, hasMap);
   React.useEffect(() => {
     if (!size || props.offline || !navigator.onLine) return;
     preloadRoundMaps(props.holes, { activeIndex: props.activeHoleIndex, ahead: 1, size, fitViewport: true });
   }, [size, props.holes, props.activeHoleIndex, props.offline]);
   const canSurvey = typeof props.onMarkTee === "function" || typeof props.onMarkPin === "function";
-  if (!hasMap && !hasSign && !canSurvey && !props.offline) return null;
-  const signButton = hasSign && h("button", {
-    "aria-haspopup": "dialog", className: "hole-media-chip", key: "sign", type: "button", onClick: () => setSignOpen(true),
-  }, "Tee sign");
+  if (!hasMap && !hasSign && !hasCaddie && !canSurvey && !props.offline) return null;
+  const accessoryButton = hasSign
+    ? h("button", {
+      "aria-haspopup": "dialog", className: "hole-media-chip", key: "sign", type: "button", onClick: () => setSignOpen(true),
+    }, "Tee sign")
+    : (hasCaddie
+      ? h("button", {
+        "aria-haspopup": "dialog", className: "hole-media-chip", key: "caddie", type: "button", onClick: () => setCaddieOpen(true),
+      }, caddieTags.includes("ob") ? "OB" : "Caddie")
+      : null);
 
   return h("div", { className: "hole-media", key: "media" }, [
     hasMap
       ? h("div", { className: "hole-media-map-wrap", key: "map-wrap", ref: mapRef }, [
         size && h(HoleMap, {
-          compact: true, courseAnchor, size, fitted: true, controlAccessory: signButton, focus: props.mapFocus,
+          compact: true, courseAnchor, size, fitted: true, controlAccessory: accessoryButton, focus: props.mapFocus,
           hole: props.hole, layoutId: props.layoutId, schematic: props.offline,
           hud: h(RangeHud, {
             gpsStatus: props.gpsStatus, hud: props.rangeHud, lastThrow: props.lastThrow,
@@ -341,7 +382,8 @@ export function HoleMedia(props) {
         canSurvey, key: "empty", offline: props.offline, onMarkLie: props.onMarkLie,
         onThrows: props.onThrows, onUndoThrow: props.onUndoThrow, throws: props.throws,
       }),
-    !hasMap && signButton,
-    signOpen && hasSign ? h(TeeSignDialog, { key: "tee-sign", onClose: () => setSignOpen(false), signDialog, signId, teeSign: props.teeSign }) : null,
+    !hasMap && accessoryButton,
+    signOpen && hasSign ? h(TeeSignDialog, { hole: props.hole, key: "tee-sign", onClose: () => setSignOpen(false), signDialog, signId, teeSign: props.teeSign }) : null,
+    caddieOpen && !hasSign && hasCaddie ? h(HoleCaddieDialog, { caddieDialog, caddieId, hole: props.hole, key: "caddie-dialog", onClose: () => setCaddieOpen(false) }) : null,
   ]);
 }

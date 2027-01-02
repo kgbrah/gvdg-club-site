@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createRoundJournal, roundRecoveryScope } from "../src/score-app/round-recovery.js";
 import { shotLedgerState, statsFromShotLedgers } from "../src/score-app/shot-ledger-model.js";
-import { parseShotRows, shotLedgerQuality } from "../src/shared/shot-ledger.js";
+import { describeShot, parseShotRows, shotLedgerQuality } from "../src/shared/shot-ledger.js";
 import { holePlayStats } from "../src/shared/shot-stats-model.js";
 
 const uuid = (n) => `11111111-1111-4111-a111-00000000000${n}`;
@@ -56,6 +56,19 @@ test("uses explicit ace, throw-in and penalty semantics while omitting uncertain
   assert.equal(ob.c2Putt, null);
   const throwIn = [{ ...shots[0], outOfBounds: false }, stroke(2, { outcome: "made", origin: drop })];
   assert.equal(holePlayStats(fixture, throwIn, 2).c1Putt, null);
+});
+
+test("preserves optional discId and discLabel on throws and includes disc in describeShot", () => {
+  const discUuid = "22222222-2222-4222-a222-000000000001";
+  const parsed = parseShotRows([
+    stroke(1, { originLie: "tee", landingLie: "fairway", discId: discUuid, discLabel: "Champion Thunderbird" }),
+    stroke(2, { attempt: "putt", outcome: "made", discId: "bad-id", discLabel: "  " }),
+  ]);
+  assert.equal(parsed[0].discId, discUuid);
+  assert.equal(parsed[0].discLabel, "Champion Thunderbird");
+  assert.match(describeShot(parsed[0]), /Champion Thunderbird/);
+  assert.equal(parsed[1].discId, undefined);
+  assert.equal(parsed[1].discLabel, undefined);
 });
 
 function testStorage() {

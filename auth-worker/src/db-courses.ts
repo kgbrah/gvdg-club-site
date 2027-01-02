@@ -3,6 +3,7 @@ import { fallbackCourse, fallbackCourses, fallbackLayout, fallbackLayoutNames, f
 import { readD1OrFallback } from "./d1-retry.js";
 import { bustCourseCatalogCache } from "./course-catalog-cache.js";
 import { COVERAGE_ORDER, layoutQuality, layoutRevision, layoutRows, mapCoordinates, type Coverage, type Quality } from "../../src/shared/course-quality.js";
+import { sanitizeCaddieNote, sanitizeCaddieTags } from "../../src/shared/caddie-book.js";
 
 export interface CourseInput {
   name: string;
@@ -314,6 +315,10 @@ export interface ScorableHole {
   tee_sign_id: number | null;
   tee: HoleMarker | null;
   target: HoleMarker | null;
+  elevation_delta_ft?: number | null;
+  plays_like_ft?: number | null;
+  caddie_tags?: string[];
+  caddie_note?: string | null;
 }
 
 function finiteCoord(value: unknown): number | null {
@@ -354,8 +359,16 @@ export function parseScorableHoles(holesJson: string | unknown): ScorableHole[] 
         tee_sign_id?: number | null;
         tee?: unknown;
         target?: unknown;
+        elevation_delta_ft?: unknown;
+        plays_like_ft?: unknown;
+        caddie_tags?: unknown;
+        caddie_note?: unknown;
       };
-      return {
+      const elevDelta = finiteCoord(hole.elevation_delta_ft);
+      const playsLike = finiteCoord(hole.plays_like_ft);
+      const caddieTags = sanitizeCaddieTags(hole.caddie_tags);
+      const caddieNote = sanitizeCaddieNote(hole.caddie_note);
+      const out: ScorableHole = {
         hole: Number(hole.hole),
         par: Number(hole.par),
         distance_ft: hole.distance_ft == null ? null : Number(hole.distance_ft),
@@ -363,6 +376,11 @@ export function parseScorableHoles(holesJson: string | unknown): ScorableHole[] 
         tee: holeMarker(hole.tee),
         target: holeMarker(hole.target),
       };
+      if (elevDelta != null) out.elevation_delta_ft = Math.round(elevDelta);
+      if (playsLike != null && playsLike > 0) out.plays_like_ft = Math.round(playsLike);
+      if (caddieTags.length) out.caddie_tags = caddieTags;
+      if (caddieNote) out.caddie_note = caddieNote;
+      return out;
     })
     .filter((hole) => Number.isFinite(hole.hole) && Number.isFinite(hole.par));
 }

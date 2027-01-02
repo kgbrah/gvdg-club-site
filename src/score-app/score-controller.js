@@ -61,7 +61,7 @@ export function startScoreApp(options) {
     const notifications = createScoreNotificationsRenderer();
     const scoreBody = options && options.body;
     const scoreShell = options && options.shell;
-    const S = { holes: [], cardId: null, myIndex: null, scorerIndex: null, cardmates: [], joinRequests: [], snap: null, holeIdx: 0, ws: null, wsTimer: null, status: null, conflicts: [], missing: [], courseName: null, layoutName: null, lastRev: -1, liveWriteSeen: false, udiscCourseId: null, roundConfig: null, scoreTargets: [], scoreTargetError: null, weather: null, pots: null, playerLocations: [], cardLocked: false, cardAttestation: { agreedIndexes: [], neededIndexes: [], complete: false }, finishConfirmOpen: false, handicaps: null, handicapLayoutId: null, handicapLoading: false, handicapTicket: 0 };
+    const S = { holes: [], cardId: null, myIndex: null, scorerIndex: null, cardmates: [], joinRequests: [], snap: null, holeIdx: 0, ws: null, wsTimer: null, status: null, conflicts: [], missing: [], courseName: null, layoutName: null, lastRev: -1, liveWriteSeen: false, udiscCourseId: null, roundConfig: null, scoreTargets: [], scoreTargetError: null, weather: null, pots: null, playerLocations: [], cardLocked: false, cardAttestation: { agreedIndexes: [], neededIndexes: [], complete: false }, finishConfirmOpen: false, handicaps: null, handicapLayoutId: null, handicapLoading: false, handicapTicket: 0, bagDiscs: [], bagThrowGroups: [], bagLoadedFor: null };
     const wakeLock = createWakeLock();
     let phoneActivitySession = null;
     let mineRequest = 0;
@@ -343,8 +343,26 @@ export function startScoreApp(options) {
         };
     }
 
+    function ensureBagLoaded() {
+        const token = memberToken();
+        if (!token || WATCH || S.bagLoadedFor === token) return;
+        S.bagLoadedFor = token;
+        void api('/me/practice', { timeout: 6000 }).then((r) => {
+            if (!r || !r.ok || !r.data) return;
+            const discs = Array.isArray(r.data.discs) ? r.data.discs : [];
+            const throwGroups = Array.isArray(r.data.throwGroups) ? r.data.throwGroups : [];
+            S.bagDiscs = discs.filter((item) => {
+                const rec = item && (item.record || item);
+                return rec && rec.model && rec.inBag !== false && rec.archived !== true;
+            });
+            S.bagThrowGroups = throwGroups;
+            if (S.holes.length) renderHole();
+        }).catch(() => {});
+    }
+
     function renderHole() {
         if (!S.holes.length) return;
+        ensureBagLoaded();
         const h = holeMeta(S.holeIdx);
         const scorerIndex = currentScorerIndex();
         const recovery = getRecovery();
@@ -391,6 +409,9 @@ export function startScoreApp(options) {
             onRefreshShots: refreshShotLedgers,
             onSaveShots: shotLedger && recovery && !finishing && !S.cardLocked && S.status === 'live'
                 ? (model, rows) => postShots(h, scorerIndex, model, rows) : null,
+            bagDiscs: S.bagDiscs,
+            bagThrowGroups: S.bagThrowGroups,
+            onQuickLogToast: toast,
             onMapMark: memberToken() && S.status !== 'final' ? postMapMark : null,
             onCtpVote: EVENT_ID && !WATCH ? postCtpVote : null,
             onOpenFinish: WATCH ? null : openFinishConfirm,

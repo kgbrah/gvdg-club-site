@@ -136,6 +136,11 @@ export function AdminLayoutsManager() {
     dispatchRequest(REQUEST_EVENTS.saveLayout, { courseId: selectedCourseId, layout, requestId });
   }
 
+  function refreshElevation() {
+    if (!editingId) return;
+    dispatchRequest("gvdg:admin-course-layout-elevation-request", { courseId: selectedCourseId, layoutId: editingId });
+  }
+
   const selected = Boolean(selectedCourseId);
   const selectedCourse = courses.find((course) => course.id === selectedCourseId) || null;
   const rawLat = selectedCourse?.source?.lat;
@@ -170,6 +175,7 @@ export function AdminLayoutsManager() {
         key: "builder",
         name: layoutName,
         onNameChange: setLayoutName,
+        onRefreshElevation: refreshElevation,
         onReset: resetBuilder,
         onRowsChange: setRows,
         onSave: saveLayout,

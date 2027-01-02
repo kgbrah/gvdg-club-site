@@ -1,6 +1,7 @@
 import React from "react";
 
 import { addThrow, currentRangeHud, HOLE_MAP_COMPACT_SIZE, lastThrow, lastThrowHud, nextTeeHud, remainingFt, resolveMapFocus, undoThrow } from "../shared/hole-map-model.js";
+import { shotPoint } from "../shared/shot-ledger.js";
 import { dismissUndoToast, showUndoToast } from "../shared/undo-toast.js";
 import { preloadRoundMaps } from "../shared/satellite-preload.js";
 import { holePlayStats, holeStatChips, liveRoundStatsFromCard } from "../shared/play-stats.js";
@@ -355,9 +356,34 @@ export function ScorecardView(props) {
     props.showPots ? h(PotsStrip, { key: "pots", pots: props.pots }) : null,
     props.potsAceHint ? h("p", { className: "pots-ace-hint", key: "ace-hint" }, props.potsAceHint) : null,
   ];
+  function onQuickLogDisc(pick) {
+    if (!props.onSaveShots || !props.shotLedger || !pick) return;
+    const currentFix = shotPoint(gps.getShotFix() || gps.fix);
+    const row = {
+      id: crypto.randomUUID(),
+      kind: "throw",
+      attempt: "throw",
+      outcome: "unknown",
+      originLie: "unknown",
+      landingLie: "unknown",
+      recordedAt: Date.now(),
+      ...(currentFix ? { origin: currentFix } : {}),
+      ...(pick.id ? { discId: pick.id } : {}),
+      ...(pick.label ? { discLabel: pick.label } : {}),
+    };
+    const nextRows = [...(props.shotLedger.rows || []), row];
+    void Promise.resolve(props.onSaveShots(props.shotLedger, nextRows)).then((ok) => {
+      if (ok && typeof props.onQuickLogToast === "function") {
+        props.onQuickLogToast(`Logged ${pick.label} on Hole ${holeNumber}`);
+      }
+    });
+  }
   const tools = h(RoundTools, {
     ...props, onMarkPin, onMarkTee, key: "round-tools", clipDrafts, measureLabel, measuring, rangeLockOn, getShotFix: gps.getShotFix,
     subscribeFixes: gps.subscribeFixes,
+    gpsFix: gps.fix,
+    remainingFt: remaining,
+    onQuickLogDisc: props.onSaveShots && props.shotLedger ? onQuickLogDisc : null,
     onSubmitMapMark: typeof props.onMapMark === "function" ? onMapMark : null,
     enableGps: gps.enableGps, shotMeasurement: measure?.b ? remainingFt(measure.a, measure.b) : null, wrist, roundDetails,
     onMeasure, onToggleLock, onWrist: () => setWrist(true),

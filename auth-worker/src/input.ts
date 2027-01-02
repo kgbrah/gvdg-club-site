@@ -1,6 +1,7 @@
 import * as db from "./db.js";
 import { EVENT_FORMATS, EVENT_STATUSES, EVENT_TYPES } from "./db.js";
 import type { LayoutHole } from "./layouts.js";
+import { sanitizeCaddieNote, sanitizeCaddieTags } from "../../src/shared/caddie-book.js";
 
 export interface WindowQuery {
   readonly limit: number | null;
@@ -141,12 +142,22 @@ export function sanitizeHoles(raw: unknown[]): LayoutHole[] | null {
     if (hole == null || par == null || par < 1 || par > 15) return null;
     const md = asNum(o.manual_distance);
     const ud = asNum(o.udisc_distance_ft);
+    const teeElev = asNum(o.tee_elevation_m);
+    const targetElev = asNum(o.target_elevation_m);
+    const elevDelta = asNum(o.elevation_delta_ft);
+    const caddieTags = sanitizeCaddieTags(o.caddie_tags);
+    const caddieNote = sanitizeCaddieNote(o.caddie_note);
     const parSource = o.par_source === "placeholder" || o.par_source === "udisc" || o.par_source === "recorded" ? o.par_source : null;
     out.push({
       hole,
       par,
       ...(parSource ? { par_source: parSource } : {}),
       ...(ud != null && ud > 0 && ud <= 30_000 ? { udisc_distance_ft: Math.round(ud) } : {}),
+      ...(teeElev != null && teeElev >= -500 && teeElev <= 9000 ? { tee_elevation_m: Number(teeElev.toFixed(1)) } : {}),
+      ...(targetElev != null && targetElev >= -500 && targetElev <= 9000 ? { target_elevation_m: Number(targetElev.toFixed(1)) } : {}),
+      ...(elevDelta != null && elevDelta >= -2000 && elevDelta <= 2000 ? { elevation_delta_ft: Math.round(elevDelta) } : {}),
+      ...(caddieTags.length ? { caddie_tags: caddieTags } : {}),
+      ...(caddieNote ? { caddie_note: caddieNote } : {}),
       tee: cleanPosition(o.tee),
       target: cleanPosition(o.target),
       manual_distance: md != null && md > 0 ? md : null,

@@ -157,9 +157,10 @@ export function installCourseLayoutsController({ api, adminApi, adminMsg }) {
     if (!holes.length) { adminMsg('Add at least one hole', false); finishCourseLayoutsAction(detail.requestId, false); return; }
     if (holes.some((h) => !(h.par >= 1 && h.par <= 15))) { adminMsg('Every hole needs a par 1-15', false); finishCourseLayoutsAction(detail.requestId, false); return; }
     try {
+      const fetchElevation = layout.fetchElevation === true;
       const r = layout.id
-        ? await adminApi('/admin/layouts/' + encodeURIComponent(layout.id), { method: 'PATCH', body: { name, holes } })
-        : await adminApi('/admin/layouts', { method: 'POST', body: { course_id: Number(courseId), name, holes } });
+        ? await adminApi('/admin/layouts/' + encodeURIComponent(layout.id), { method: 'PATCH', body: { name, holes, ...(fetchElevation ? { fetch_elevation: true } : {}) } })
+        : await adminApi('/admin/layouts', { method: 'POST', body: { course_id: Number(courseId), name, holes, ...(fetchElevation ? { fetch_elevation: true } : {}) } });
       let msg = (layout.id ? 'Updated' : 'Saved') + ' layout "' + name + '"';
       if (!r.ok) {
         const payload = await r.json().catch(() => ({}));
@@ -211,6 +212,19 @@ export function installCourseLayoutsController({ api, adminApi, adminMsg }) {
   });
   window.addEventListener('gvdg:admin-course-layout-delete-request', async (event) => {
     await adminDeleteCourseLayoutFromReact(event.detail || {});
+  });
+  window.addEventListener('gvdg:admin-course-layout-elevation-request', async (event) => {
+    const detail = event.detail || {};
+    if (!detail.layoutId) return;
+    try {
+      adminMsg('Refreshing elevation data…', true);
+      const r = await adminApi('/admin/layouts/' + encodeURIComponent(detail.layoutId) + '/refresh-elevation', { method: 'POST' });
+      const payload = r.ok ? await r.json().catch(() => ({})) : {};
+      adminMsg(r.ok ? `Updated elevation for ${payload.updated || 0} holes.` : 'Elevation refresh failed (' + r.status + ')', r.ok);
+      if (r.ok && detail.courseId) await loadCourseLayouts({ courseId: detail.courseId });
+    } catch {
+      adminMsg('Elevation refresh failed', false);
+    }
   });
 
   return { loadCourseLayouts };

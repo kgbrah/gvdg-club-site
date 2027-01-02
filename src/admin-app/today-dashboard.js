@@ -360,6 +360,7 @@ export function AdminTodayDashboard() {
   const [state, setState] = React.useState(EMPTY_STATE);
   const [orderRows, setOrderRows] = React.useState([]);
   const [repeatBusy, setRepeatBusy] = React.useState(false);
+  const [pdgaSyncBusy, setPdgaSyncBusy] = React.useState(false);
   const repeatRequest = React.useRef("");
 
   React.useEffect(() => {
@@ -418,6 +419,34 @@ export function AdminTodayDashboard() {
   const when = next ? formatAdminEventWhen(next) : "";
   const place = next ? formatAdminEventPlace(next) : "";
 
+  async function syncPdgaResults(targetEvent) {
+    if (!targetEvent?.id || pdgaSyncBusy) return;
+    setPdgaSyncBusy(true);
+    publishAdminMessageState({ text: "Syncing PDGA results…", ok: true });
+    try {
+      const response = await adminRequest(`/admin/events/${encodeURIComponent(String(targetEvent.id))}/pdga-sync-results`, { method: "POST" });
+      const body = await response.json().catch(() => ({}));
+      if (response.ok) {
+        publishAdminMessageState({
+          text: `Synced ${body.synced || 0} players across ${body.divisions || 1} division${body.divisions === 1 ? "" : "s"} (${body.matchedMembers || 0} matched members).`,
+          ok: true,
+        });
+        dispatchRequest("gvdg:admin-events-refresh-request");
+      } else {
+        const msg = body?.error === "pdga_results_not_ready"
+          ? "PDGA results aren't posted yet."
+          : body?.error === "not_pdga_event"
+            ? "This event isn't linked to a PDGA event."
+            : "Couldn't sync PDGA results right now.";
+        publishAdminMessageState({ text: msg, ok: false });
+      }
+    } catch {
+      publishAdminMessageState({ text: "Couldn't reach PDGA results sync.", ok: false });
+    } finally {
+      setPdgaSyncBusy(false);
+    }
+  }
+
   return h("div", { "data-react-admin-today": view.status === "error" ? "error" : next ? "ready" : "empty" }, [
     next
       ? h("div", { className: "admin-today-card admin-today-feature", "data-event-status": next.status, "data-admin-event-id": next.id, key: "next" }, [
@@ -439,6 +468,13 @@ export function AdminTodayDashboard() {
             onClick: () => requestTab("check-in", { eventId: next.id }),
             type: "button",
           }, "Check-in"),
+          next.source?.pdga_event_id && next.status !== "final" ? h("button", {
+            className: "admin-btn secondary",
+            disabled: pdgaSyncBusy,
+            key: "pdga-sync",
+            onClick: () => { void syncPdgaResults(next); },
+            type: "button",
+          }, pdgaSyncBusy ? "Syncing PDGA…" : "Sync PDGA results") : null,
         ]),
         deskEvent ? h(MorningDesk, { event: next, key: `morning-${next.id}` }) : null,
       ].filter(Boolean))

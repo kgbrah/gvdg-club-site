@@ -1,4 +1,5 @@
 import { aceHint, buildLivePots } from "../shared/live-pots-model.js";
+import { formatElevationSummary } from "../shared/hole-elevation.js";
 
 import { requiredMatchPlayHoles } from "../shared/match-play-order.js";
 
@@ -185,6 +186,11 @@ export function buildScorecardViewState({ state, mode, roundCode, scorerIndex, t
     ? playingRating - official
     : null;
 
+  const holeElev = isPuttingScoring(state) ? null : formatElevationSummary(hole.elevation_delta_ft, hole.distance_ft);
+  const holeElevText = holeElev
+    ? ` · ${holeElev.shortText}${holeElev.playsLikeFt != null ? ` (plays ~${holeElev.playsLikeFt})` : ""}`
+    : "";
+
   return {
     atEnd: playPos.pos >= playPos.order.length - 1,
     atStart: playPos.pos <= 0,
@@ -202,7 +208,7 @@ export function buildScorecardViewState({ state, mode, roundCode, scorerIndex, t
     holeGrid,
     holeMeta: isPuttingScoring(state)
       ? ((hole.distance_ft ? hole.distance_ft + " ft · " : "") + hole.par + " putts" + (Number(hole.points) > 1 ? " · " + hole.points + " pts each" : ""))
-      : "Par " + hole.par + (hole.distance_ft ? " · " + hole.distance_ft + " ft" : "") + (hole.overridden ? " (today)" : "") + ctpMeta,
+      : "Par " + hole.par + (hole.distance_ft ? " · " + hole.distance_ft + " ft" : "") + holeElevText + (hole.overridden ? " (today)" : "") + ctpMeta,
     putting: isPuttingScoring(state),
     matchStatus: isMatchplayScoring(state) ? matchStatusText(state) : "",
     nextHole: nextPlayHole(state.holes, state.holeIdx, startHole),

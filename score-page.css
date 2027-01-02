@@ -535,6 +535,27 @@
         .pin-survey-status.is-locked { color: var(--under); }
         .pin-survey-status.is-weak { color: var(--warning); }
         .pin-survey-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+        .hole-caddie-block { display: grid; gap: 0.45rem; padding: 0.65rem 0.75rem; border-radius: 10px; border: 1px solid var(--border-color); background: var(--bg-tertiary); margin-top: 0.5rem; }
+        .hole-caddie-elev { margin: 0; font-size: 0.84rem; font-weight: 700; color: var(--info); }
+        .hole-caddie-tags { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+        .caddie-tag {
+            font-size: 0.7rem; font-weight: 800; padding: 0.08rem 0.5rem; border-radius: 999px;
+            background: var(--bg-secondary); border: 1px solid var(--border-color); color: var(--text-primary);
+        }
+        .caddie-tag.is-ob { background: var(--over-soft); border-color: var(--over); color: var(--over); }
+        .hole-caddie-note { margin: 0; font-size: 0.86rem; color: var(--text-primary); line-height: 1.35; }
+        .caddie-book-panel, .bag-caddie-panel { display: grid; gap: 0.65rem; }
+        .caddie-book-hole { display: grid; gap: 0.35rem; padding: 0.65rem 0.75rem; border-radius: 10px; border: 1px solid var(--border-color); background: var(--bg-tertiary); }
+        .caddie-book-hole.is-current { border-color: var(--primary); }
+        .caddie-book-head, .bag-caddie-pick-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; }
+        .bag-caddie-context { margin: 0; font-size: 0.88rem; font-weight: 700; color: var(--text-primary); }
+        .bag-caddie-eff { margin: -0.35rem 0 0; font-size: 0.8rem; }
+        .bag-caddie-list { display: grid; gap: 0.55rem; }
+        .bag-caddie-pick { display: grid; gap: 0.3rem; padding: 0.7rem 0.8rem; border-radius: 10px; border: 1px solid var(--border-color); background: var(--bg-tertiary); }
+        .bag-caddie-pick.is-top { border-color: var(--primary); }
+        .bag-caddie-flight { font-size: 0.74rem; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+        .bag-caddie-reason { margin: 0; font-size: 0.82rem; color: var(--text-muted); }
+        .bag-caddie-empty { display: grid; gap: 0.55rem; justify-items: start; }
         .score-glove-stage .hole-map-caption,
         .score-glove-stage .hole-map-credit { display: none; }
         .score-glove-stage .hole-media-empty {

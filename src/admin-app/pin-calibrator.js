@@ -2,6 +2,8 @@ import React from "react";
 
 import { HoleMap } from "../shared/hole-map.js";
 import { SURVEY_TARGET_SAMPLES, accuracyFeet, summarizeSurveySamples } from "../shared/gps-filter.js";
+import { CADDIE_TAGS, sanitizeCaddieTags } from "../shared/caddie-book.js";
+import { formatElevationSummary } from "../shared/hole-elevation.js";
 import { holePinAudit, nudgeLatLng } from "./layouts-model.js";
 
 const h = React.createElement;
@@ -157,6 +159,18 @@ export function AdminPinCalibrator({
     onSelectHole(nextIndex);
   }
 
+  function toggleTag(tagId) {
+    const current = sanitizeCaddieTags(row.caddieTags);
+    const next = current.includes(tagId) ? current.filter((id) => id !== tagId) : current.concat([tagId]);
+    onUpdateRow(safeIndex, { ...row, caddieTags: next });
+  }
+
+  function updateCaddieNote(value) {
+    onUpdateRow(safeIndex, { ...row, caddieNote: value.slice(0, 280) });
+  }
+
+  const elevSummary = formatElevationSummary(row.elevationDeltaFt, audit.geoFt || audit.refFt);
+  const activeTags = sanitizeCaddieTags(row.caddieTags);
   const mapHole = {
     hole: holeNumber,
     par: Number(row.par) || 3,
@@ -174,6 +188,7 @@ export function AdminPinCalibrator({
         h("span", { className: "pin-cal-metrics", key: "m" }, [
           audit.geoFt != null ? `Geo: ${audit.geoFt} ft` : "Geo: missing pin",
           audit.refFt != null ? ` · ${audit.refSource}: ${audit.refFt} ft` : "",
+          elevSummary ? ` · ${elevSummary.shortText}${elevSummary.playsLikeText ? ` (${elevSummary.playsLikeText})` : ""}` : "",
           audit.driftFt != null ? h("span", { className: audit.status === "drift" ? "al-drift" : "pin-cal-delta", key: "d" }, ` ${audit.driftFt > 0 ? "+" : ""}${audit.driftFt} ft`) : null,
         ]),
       ]),
@@ -270,6 +285,27 @@ export function AdminPinCalibrator({
         activePoint?.lat != null && activePoint?.lng != null
           ? `${kind === "tee" ? "Tee" : "Basket"}: ${round6(activePoint.lat)}, ${round6(activePoint.lng)}`
           : `${kind === "tee" ? "Tee" : "Basket"}: no GPS yet`),
+    ]),
+    h("div", { className: "pin-cal-caddie", key: "caddie" }, [
+      h("label", { className: "al-h", htmlFor: `pinCalNote-${holeNumber}`, key: "title" }, "Caddie book and hole rules"),
+      h("div", { className: "pin-cal-tags", key: "tags", role: "group", "aria-label": "Hole rules tags" },
+        CADDIE_TAGS.map((tag) => h("button", {
+          "aria-pressed": activeTags.includes(tag.id) ? "true" : "false",
+          className: "pin-cal-tag-btn" + (activeTags.includes(tag.id) ? " is-active" : ""),
+          key: tag.id,
+          onClick: () => toggleTag(tag.id),
+          type: "button",
+        }, tag.label))),
+      h("textarea", {
+        className: "pin-cal-note",
+        id: `pinCalNote-${holeNumber}`,
+        key: "note",
+        maxLength: 280,
+        onChange: (event) => updateCaddieNote(event.target.value),
+        placeholder: "e.g. Road and beyond OB. Mando left of pine; drop zone short left.",
+        rows: 2,
+        value: row.caddieNote || "",
+      }),
     ]),
   ]);
 }

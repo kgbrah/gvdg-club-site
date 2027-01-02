@@ -300,6 +300,26 @@
         }
         .pin-cal-map .hole-map-frame { min-height: 280px; }
         .pin-cal-coords { margin-left: auto; font-variant-numeric: tabular-nums; }
+        .pin-cal-caddie { display: grid; gap: 0.4rem; padding-top: 0.45rem; border-top: 1px solid var(--border-color); }
+        .pin-cal-tags { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+        .pin-cal-tag-btn {
+            min-height: 32px; padding: 0 0.65rem; border-radius: 999px;
+            border: 1px solid var(--border-color); background: var(--bg-primary); color: var(--text-primary);
+            font: 700 0.74rem Archivo, sans-serif; cursor: pointer;
+        }
+        .pin-cal-tag-btn.is-active { background: var(--primary); border-color: var(--primary); color: var(--light); }
+        .pin-cal-note, .al-bulk-dist textarea {
+            box-sizing: border-box; width: 100%; padding: 0.45rem 0.55rem; border-radius: 8px;
+            border: 1px solid var(--border-color); background: var(--bg-primary); color: var(--text-primary);
+            font: 500 0.88rem Archivo, sans-serif;
+        }
+        .al-bulk-dist { margin: 0.5rem 0; padding: 0.55rem 0.75rem; border: 1px dashed var(--border-color); border-radius: 8px; display: grid; gap: 0.45rem; }
+        .al-bulk-dist summary { cursor: pointer; font-weight: 700; font-size: 0.86rem; }
+        .al-rules-badge {
+            display: inline-block; font-size: 0.68rem; font-weight: 800; color: var(--over);
+            background: var(--over-soft); border-radius: 999px; padding: 0.05rem 0.4rem; margin-left: 0.25rem;
+        }
+        .al-elev-tag { display: inline-block; font-size: 0.7rem; color: var(--info); font-weight: 700; margin-left: 0.2rem; }
         tr.al-row-verified .al-par, tr.al-row-verified .al-manual { opacity: 0.6; }
         .al-poolitem { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--text-primary); background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 999px; padding: 0.2rem 0.6rem; margin: 0.15rem; font-size: 0.78rem; }
         .al-poolitem button { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 0.9rem; line-height: 1; }

@@ -46,13 +46,20 @@ function LocationCapture({ label, point, onCapture, onClear }) {
     point && h("button", { className: "btn secondary", type: "button", onClick: onClear }, "Clear " + label.toLowerCase() + " position"));
 }
 
-function ShotEditor({ edit, getFix, enableGps, measured, onCancel, onSave }) {
+function ShotEditor({ bagDiscs, edit, getFix, enableGps, measured, onCancel, onSave }) {
   const [draft, setDraft] = React.useState(edit.row);
   const [notice, setNotice] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [confirmRemove, setConfirmRemove] = React.useState(false);
   const update = (patch) => setDraft((current) => ({ ...current, ...patch }));
   const isThrow = draft.kind === "throw";
+  const discOptions = React.useMemo(() => (Array.isArray(bagDiscs) ? bagDiscs : []).map((entry) => {
+    const rec = entry?.record || entry;
+    if (!rec || !rec.model) return null;
+    const label = [rec.plastic, rec.model].filter(Boolean).join(" ") || rec.model;
+    return { id: entry.id || rec.id || "", label };
+  }).filter(Boolean), [bagDiscs]);
+  const discSelectId = React.useId();
   const formRef = React.useRef(null);
   React.useEffect(() => { formRef.current?.focus(); }, []);
 
@@ -88,6 +95,20 @@ function ShotEditor({ edit, getFix, enableGps, measured, onCancel, onSave }) {
     h("fieldset", { disabled: busy, className: "shot-editor-fields" },
       isThrow && h(SelectField, { label: "Stroke type", options: SHOT_ATTEMPTS, value: draft.attempt,
         onChange: (attempt) => update({ attempt, ...(attempt !== "putt" ? { puttDistanceFt: undefined } : {}) }) }),
+      isThrow && discOptions.length > 0 && h("div", null,
+        h("label", { className: "lbl", htmlFor: discSelectId }, "Disc thrown"),
+        h("select", {
+          className: "field", id: discSelectId, value: draft.discId || draft.discLabel || "",
+          onChange: (event) => {
+            const val = event.target.value;
+            if (!val) { update({ discId: undefined, discLabel: undefined }); return; }
+            const chosen = discOptions.find((opt) => (opt.id || opt.label) === val);
+            update({ discId: chosen?.id || undefined, discLabel: chosen?.label || undefined });
+          },
+        }, [
+          h("option", { key: "none", value: "" }, "None selected"),
+          ...discOptions.map((opt) => h("option", { key: opt.id || opt.label, value: opt.id || opt.label }, opt.label)),
+        ])),
       isThrow && h(SelectField, { label: "Outcome", options: SHOT_OUTCOMES, value: draft.outcome, onChange: (outcome) => update({ outcome }) }),
       isThrow && h(SelectField, { label: "Starting lie", options: SHOT_LIES, value: draft.originLie, onChange: (originLie) => update({ originLie }) }),
       h(SelectField, { label: isThrow ? "Landing or resting lie" : "Lie after penalty", options: SHOT_LIES, value: draft.landingLie,
@@ -113,7 +134,7 @@ function ShotEditor({ edit, getFix, enableGps, measured, onCancel, onSave }) {
         : h("button", { className: "btn ghost shot-remove", type: "button", onClick: () => setConfirmRemove(true) }, "Remove shot"))));
 }
 
-export function ShotLedgerPanel({ model, score, getFix, enableGps, measured, onSave, onDiscard }) {
+export function ShotLedgerPanel({ bagDiscs, model, score, getFix, enableGps, measured, onSave, onDiscard }) {
   const [edit, setEdit] = React.useState(null);
   if (!model) return null;
   const { rows, target } = model;
@@ -149,7 +170,7 @@ export function ShotLedgerPanel({ model, score, getFix, enableGps, measured, onS
       h("ol", { style: listStyle }, model.review.body.ledger.rows.map((row) => h("li", { key: row.id }, describeShot(row)))),
       ["error", "auth"].includes(model.review.state) && h("button", { className: "btn secondary", type: "button",
         onClick: () => onDiscard?.(model.review.id) }, "Discard saved change")),
-    edit ? h(ShotEditor, { key: edit.row.id, edit, getFix, enableGps, measured, onSave: save, onCancel: () => setEdit(null) })
+    edit ? h(ShotEditor, { bagDiscs, key: edit.row.id, edit, getFix, enableGps, measured, onSave: save, onCancel: () => setEdit(null) })
       : h(React.Fragment, null,
         rows.length > 0 && h("ol", { className: "shot-ledger-list" }, rows.map((row, index) => h("li", { key: row.id },
           h("p", null, describeShot(row)),
